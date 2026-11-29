@@ -47,7 +47,7 @@ def test_reserva_no_cuenta_para_el_tope(tmp_path):
     assert gasto.gasto_mes(conn, "2026-11") == {}
     assert gasto.reserva_usada(conn, "2026-11") == 14.0
     assert gasto.avisos_pendientes(conn, PRESUPUESTO, "2026-11") == []
-    assert "reserva: $14.0000" in gasto.texto_gasto(conn, PRESUPUESTO, "2026-11")
+    assert "usada $14.0000" in gasto.texto_gasto(conn, PRESUPUESTO, "2026-11")
 
 
 def test_wal(tmp_path):
