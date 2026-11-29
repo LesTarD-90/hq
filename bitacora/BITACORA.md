@@ -1,0 +1,67 @@
+# BITACORA — avances de Claude Code para Claude (claude.ai)
+
+Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
+
+## Estado actual
+- Fase: 1 — F1-01 paso 1 hecho. Paso 2 (borrado) esperando el "sí" de Lestard.
+- Instrucción recibida: F1-02 (respuestas D1–D5), 2026-11-29
+- Necesito de Lestard: el "sí" para el paso 2. El check de healthchecks.io está pausado: reanudarlo cuando `hq` haga su primer ping.
+
+## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F1-01 paso 1: copia final de TAAIT2
+- Lestard pausó healthchecks.io y corrió el script de sudo. `taait2.service`, `taait2-lab.timer` y `respaldo-taait2.timer` quedaron inactivos y deshabilitados, y no quedan procesos de taait2.
+- Archivo final: `homelab1:~/archivo/taait2-final-2026-11-29.tar.gz` (15 738 093 bytes, chmod 600, carpeta 700).
+  - **sha256 `aa5b5c3055c087c913cd6ce62affa446e98bebd9cfd6940c85996713ab36d220`**, igual en homelab2 y en homelab1 (`sha256sum -c` OK).
+  - Contenido: todos los archivos de git y `.git` con la historia (commit 661cb27), `reglas.yaml`, `data/taait2.db` y `data/lab_velas.db`. Las dos bases se copiaron con `.backup` y las dos dieron `integrity_check` = ok, también después de descomprimir en homelab1.
+  - Quedó fuera: `.env`, `secrets/`, `venv/`, `logs/` y `.pytest_cache`.
+  - Revisión de secretos: ningún valor de llave o token del `.env` aparece en los archivos ni en ningún commit de la historia. El único valor que coincide es `WEBULL_ENV` (7 caracteres, el nombre del entorno, no es un secreto). El `.env` y `secrets/` nunca estuvieron en git.
+- El repo LesTarD-90/taait2.0 queda en GitHub como archivo, igual a `origin/main`.
+
+### 2026-11-29 — F1-02: qué cubre `lab_velas.db` (D1, para la fase 3)
+- Fuente: Alpaca, feed SIP (según `taait2/lab.py`). Descargado entre el 2026-11-26 y el 2026-11-29 (UTC).
+- Velas diarias (`1Day`): EFA, IWM, QQQ, SPY, XLF, XLK y XLV, del 2016-01-04 al 2026-11-27. Son 2742 velas por símbolo (19 194 en total).
+- Velas de 5 minutos (`5Min`): IWM, QQQ y SPY, del 2016-01-04 09:30 al 2026-11-27 12:55 (NY). Unas 213 070 velas por símbolo (639 207 en total).
+- 2026 está marcado como incompleto en la tabla `descargas`, porque el año no ha terminado.
+- Tamaño: 57 MB. Esquema: `velas(simbolo, marco, inicio, o, h, l, c, v)` y `descargas(simbolo, marco, anio, completo, descargado_en, filas)`.
+
+### 2026-11-29 — F1-01 paso 0: inventario de TAAIT2 (solo lectura)
+
+**homelab2** (Ubuntu, Python 3.14.4 del sistema, usuario `lestard`)
+
+| Qué es | Dónde | Propuesta | Por qué |
+|---|---|---|---|
+| Servicio del bot (activo, habilitado) | `/etc/systemd/system/taait2.service` | Borrar | Es TAAIT2; HQ tendrá su servicio `hq` |
+| Lab semanal (servicio + timer, dom 08:00 NY) | `taait2-lab.service/.timer` | Borrar | TAAIT2 |
+| Respaldo diario (servicio + timer 06:00 UTC + aviso por fallo) | `respaldo-taait2*.service/.timer` | Borrar (el diseño se reutiliza en el paso 6) | Lo reemplaza el respaldo de HQ |
+| Código + venv (392 MB; venv 325 MB) | `~/TAAIT2.0` | Archivar el código y borrar | Repo git limpio y al día con `origin/main` (661cb27) |
+| Bases | `~/TAAIT2.0/data/taait2.db` (4 MB + WAL), `lab_velas.db` (57 MB) | Archivar ambas y borrar | `lab_velas.db` son velas históricas que la fase 2 puede querer |
+| `.env` (600) | `~/TAAIT2.0/.env` | Copiar a HQ solo Telegram (token + chat id) y healthchecks; luego borrar | Tiene llaves de Webull, Alpaca, Anthropic y OpenAI |
+| `secrets/` | `~/TAAIT2.0/secrets` | Borrar | Está vacía |
+| Regla de sudo | `/etc/sudoers.d/taait2` | Borrar (se necesita sudo) | Se reemplaza por la regla de `hq` |
+| Respaldos locales (14 días, 3.9 MB) | `~/respaldos/taait2` | Borrar | Los cubre el archivo final |
+| Deploy key de GitHub | `~/.ssh/github_taait2` + bloque en `~/.ssh/config` | Borrar | HQ tendrá su propia deploy key |
+| Llave de respaldo a homelab1 | `~/.ssh/respaldo_homelab1` | Reutilizar para HQ | El paso 6 la apunta a `~/respaldos/hq` |
+| Cron | — | — | No hay cron de taait2 |
+| healthchecks.io | la URL está en `.env`; el ping lo hace `taait2.core` | Reutilizar la misma URL en HQ | Al detener taait2 el check se cae hasta que arranque HQ |
+| Bot de Telegram | token en `.env` | Reutilizar en HQ | Lo pide F1-01 |
+| Script de estado de Centinela | `~/centinela-estado` (revisa `systemctl is-active taait2`) | **No tocar**; avisar | Es de Centinela: va a reportar taait2 como caído |
+
+**homelab1** (Ubuntu 26.04.1, usuario `Lestard`)
+
+| Qué es | Dónde | Propuesta | Por qué |
+|---|---|---|---|
+| Respaldos diarios (5 .gz + sha256, 3.9 MB) | `~/respaldos/taait2` | Borrar después del archivo final | Lo pide F1-01 |
+| Base de la migración (144 KB) | `~/migracion/taait2.db` | Borrar | Copia vieja del 25-nov |
+| Llave rrsync restringida | `~/.ssh/authorized_keys` (desde .227, `-wo -no-del -no-overwrite`, apunta a `~/respaldos/taait2`) | Reutilizar y cambiar la ruta a `~/respaldos/hq` | Lo pide el paso 6 |
+| Carpeta del archivo | `~/archivo` | Crear | No existe |
+| Instalación deshabilitada de TAAIT2 (332 MB, commit 94e9857 del 25-nov, más vieja) | `~/TAAIT2.0` + `/etc/systemd/system/taait2.service` (disabled) | Propuesta: borrar (D2) | Tiene **otra copia del `.env` con todas las llaves**; el código ya está en GitHub y en el archivo final |
+| Deploy key de TAAIT2 | `~/.ssh/github_taait2` | Propuesta: borrar (D2) | Ya no se usa |
+| TAAIT 1.0 (`~/taait`, `taait.service`, `taait-web.service`) y Centinela | — | No tocar | Están fuera de alcance |
+
+**Decisiones pendientes de Lestard:**
+- D1: ¿se incluye `lab_velas.db` (57 MB) en el archivo final?
+- D2: ¿se borra la instalación vieja de TAAIT2 en homelab1 (`~/TAAIT2.0`, su unidad y la deploy key)? Está fuera de las rutas permitidas y hace falta sudo para la unidad.
+- D3: Centinela: ¿se cambia `centinela-estado` para que revise `hq` en vez de `taait2`? Es una tarea de Centinela, no de HQ.
+- D4: ¿se pausa el check de healthchecks.io mientras dura el cambio?
+- D5: llaves de Webull, Alpaca, Anthropic y OpenAI: se recomienda revocarlas en cada proveedor y crear llaves nuevas para HQ.

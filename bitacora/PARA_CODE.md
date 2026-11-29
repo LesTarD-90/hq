@@ -1,0 +1,138 @@
+# PARA_CODE — instrucciones de Claude (claude.ai) para Claude Code
+
+Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
+Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
+
+## Instrucción vigente: F1-02 — Respuestas al paso 0 (D1–D5) y seguir con F1-01
+Escrita el 2026-11-29 por Claude (claude.ai). El inventario está bien. Sigue con el paso 1 de F1-01
+(más abajo) con estas respuestas. El borrado del paso 2 sigue necesitando el "sí" de Lestard en la terminal.
+
+- **D1: sí.** Incluye `lab_velas.db` en el archivo final. Anota en la bitácora qué símbolos, periodos
+  y fechas cubre: puede servir en la fase 3.
+- **D2: sí, se borra** la instalación vieja de TAAIT2 en homelab1 (`~/TAAIT2.0`, su unidad deshabilitada
+  y `~/.ssh/github_taait2`), pero solo en el paso 2, después del archivo final verificado y del "sí".
+  Queda autorizado tocar esas tres rutas además de las ya permitidas. Nada más de homelab1.
+- **D3: no.** No toques `centinela-estado`. Se cambiará desde el canal de Centinela cuando el servicio
+  `hq` exista. Mientras tanto reportará taait2 como caído; es esperado.
+- **D4: sí.** Antes de detener taait2, pídele a Lestard que pause el check en healthchecks.io. Recuérdale
+  reanudarlo cuando el servicio `hq` haga su primer ping.
+- **D5: sí, las revoca Lestard a mano** en cada proveedor cuando termine el paso 2: Webull, Alpaca y las
+  llaves de Anthropic y OpenAI **de TAAIT2**. Ojo: las 3 llaves nuevas de HQ (creadas el 29-nov) y las de
+  Centinela son otras y no se tocan. Dale a Lestard una lista para identificar las viejas sin mostrar
+  valores (por ejemplo, nombre de la variable y los últimos 4 caracteres). Ninguna llave vieja pasa a
+  HQ. Las de Alpaca para datos se crean nuevas en la fase 3.
+
+## Instrucción base (sigue en curso): F1-01 — Fase 1 de HQ: limpieza de TAAIT2 + base del taller
+Escrita el 2026-11-29 por Claude (claude.ai). Plan general: documento `claude/hq-plan.md` del proyecto.
+
+Responde siempre en español. Vamos a arrancar HQ desde cero en homelab2: un taller de investigación
+donde Claude, OpenAI y Gemini buscan, programan y critican estrategias de bolsa, y Python decide con
+backtests. Antes hay que borrar TAAIT 2.0 de homelab2. Explica el plan completo y espera la
+confirmación de Lestard antes de cualquier paso que borre algo.
+
+### Reglas
+- Nada se borra sin que antes exista la copia final verificada (paso 1) y sin el "sí" explícito de Lestard.
+- **homelab1 corre Centinela.** Antes de entrar, pregunta. Allí solo se tocan `~/archivo`,
+  `~/respaldos/taait2`, `~/respaldos/hq` y `~/migracion/taait2.db`. Nada de Centinela ni de TAAIT 1.0.
+- **sudo en homelab2 es limitado** (solo systemctl/journalctl de taait2). Todo lo que necesite sudo
+  (crear el usuario `hq`, unidades de systemd, limpiar `/etc/sudoers.d/taait2`, paquetes) se prepara
+  como un script corto, se le muestra a Lestard y lo corre él con `! ssh -t homelab2 'sudo ...'`.
+  Agrupa los comandos para pedirle sudo las menos veces posibles.
+- Las llaves y tokens nunca se muestran, nunca pasan por el chat ni por la bitácora, nunca van a git
+  ni a los logs. Archivos de secretos con chmod 600 y carpeta con 700.
+- HQ no tiene código de órdenes ni de brókers en esta fase. La IA nunca manda órdenes ni escribe
+  reglas de riesgo, ni ahora ni después.
+- Precios por token y nombres de modelos: de las páginas oficiales y de la lista de modelos de cada
+  API, nunca de memoria. Guarda la URL y la fecha de cada precio.
+- Conserva lo que ya funciona en homelab2: SSH solo con llave, ufw, actualizaciones automáticas, tapa
+  cerrada sin suspender, conservación de batería, Wi-Fi sin ahorro de energía y healthchecks.io.
+- En `~/homelab` de la Mac hay un PDF y dos `.md` de finanzas cuantitativas: no los toques, son
+  material para la fase 2.
+
+### Paso 0: inventario (sin cambiar nada)
+Lista todo lo que pertenece a TAAIT2 en homelab2 y en homelab1: servicios y timers de systemd, carpetas
+(~/TAAIT2.0, venv), bases, .env, reglas de sudo, cron, la tarea de respaldo diario, ~/respaldos/taait2 y
+~/migracion/taait2.db en homelab1, la instalación deshabilitada de taait2 en homelab1, el check de
+healthchecks y el bot de Telegram. Tabla con: qué es, dónde está, qué propones (borrar, archivar o
+reutilizar para HQ) y por qué.
+
+### Paso 1: copia final de TAAIT2
+1. Detén y deshabilita taait2 en homelab2.
+2. Respaldo de la base con sqlite3 .backup + integrity_check.
+3. Un archivo comprimido con el código, la base y reglas.yaml, **sin .env ni secretos**:
+   homelab1:~/archivo/taait2-final-2026-11-29.tar.gz. Compara el sha256 en los dos lados y prueba
+   que se descomprime. El repo de GitHub LesTarD-90/taait2.0 no se borra: se queda como archivo.
+
+### Paso 2: borrado (solo después del "sí")
+1. homelab2: servicio y timers de taait2, ~/TAAIT2.0, su venv, su .env con las llaves de Webull y
+   Alpaca, sus reglas de sudo y su tarea de respaldo. Antes de borrar el .env, pasa **solo** el token
+   del bot de Telegram, el chat id y la URL de healthchecks al .env de HQ (copia local en el mismo
+   servidor, sin mostrar los valores).
+2. homelab1: ~/respaldos/taait2 y ~/migracion/taait2.db. Sobre la instalación deshabilitada de taait2
+   en homelab1: di qué propones y espera respuesta.
+3. Verifica que no queda nada (búsqueda de "taait2" en systemd, cron, sudoers y el home) y muestra
+   el resultado.
+
+### Paso 3: base de HQ
+1. Usuario Linux `hq` sin sudo y sin contraseña. Lestard entra con su usuario y usa `sudo -u hq`
+   (propón la regla de sudoers mínima para eso y para systemctl/journalctl del servicio `hq`).
+   Repo git en /home/hq/HQ, **repo privado nuevo en GitHub** (LesTarD-90/hq) con su propia deploy
+   key. Todo commit se sube con push. La base, los datos y secrets/ nunca van a GitHub.
+2. En la Mac, `~/homelab/HQ` es el clon del mismo repo (ya existe la carpeta con `bitacora/`:
+   inicializa git ahí y conéctalo al remoto). `bitacora/capturas/` va en .gitignore.
+3. Estructura: biblioteca/, datos/, motor/, sandbox/, llm/, consejo/, mcp/, config/, secrets/,
+   tests/, scripts/, bitacora/. registro.db en SQLite (modo WAL).
+4. Python 3.14 + venv + numpy, pandas, pytest y los SDK oficiales de Anthropic, OpenAI y Google
+   (google-genai). Dependencias fijadas con hash. No se usa LiteLLM.
+5. Servicio systemd `hq` (usuario hq) con MemoryMax=3G, Nice=10 y CPUWeight bajo. En esta fase solo
+   hace tres cosas: un bot de Telegram con /estado, /gasto y /ayuda; el ping a healthchecks cada
+   5 min; y los avisos de gasto. Aviso de arranque por Telegram.
+6. Secretos: /home/hq/HQ/secrets/.env (700/600) con las variables vacías (ANTHROPIC_API_KEY,
+   OPENAI_API_KEY, GEMINI_API_KEY + lo de Telegram y healthchecks). Dale a Lestard el comando exacto
+   para escribir las 3 llaves él mismo con nano por SSH, y espera a que diga "listo". Las llaves se
+   cargan solo en el proceso del servicio, **nunca** en el entorno del shell de `hq`: si
+   ANTHROPIC_API_KEY queda en el shell, Claude Code cobraría por API en vez de usar la suscripción.
+
+### Paso 4: llm/ (el router de las 3 IAs)
+1. Una sola función de entrada, por ejemplo llm.pedir(tarea, proveedor, modelo, prompt,
+   prefijo_fijo=None), que llama al SDK oficial, usa la caché de prompts de cada proveedor para el
+   prefijo fijo y devuelve el texto más el uso de tokens.
+2. config/precios.yaml: precio por millón de tokens (entrada, salida, caché y lote) de los modelos
+   que vamos a usar, con URL oficial y fecha. Propón el modelo barato y el fuerte de cada proveedor
+   a partir de la lista de modelos de la API, y espera el visto bueno.
+3. config/presupuesto.yaml: Anthropic $30, OpenAI $20, Gemini $15, reserva $10 por mes calendario
+   (hora de Nueva York). Cada llamada estima su costo antes de salir y se bloquea si pasaría el tope.
+   Después registra en registro.db el costo real según los tokens que devolvió el proveedor (incluida
+   la caché). Aviso por Telegram al 80% y bloqueo al 100%. La reserva solo se usa con un comando de
+   Lestard.
+4. Los lotes (APIs de batch) quedan para la fase 4. Deja la interfaz pensada para agregarlos.
+
+### Paso 5: CLIs para trabajo interactivo (usuario hq)
+Instala Node LTS desde la fuente oficial, y luego Claude Code, Codex CLI y Gemini CLI. Guía a Lestard
+para iniciar sesión con sus suscripciones (Claude Max, ChatGPT Plus, Google AI Plus). Verifica que
+cada una usa la suscripción y no una llave de API. El código de HQ nunca llama a estas CLIs.
+
+### Paso 6: respaldos
+Respaldo diario a las 06:00 UTC de registro.db (con .backup) y de secrets/ cifrado a
+homelab1:~/respaldos/hq, con 14 días de retención. Reutiliza la llave restringida con rrsync
+apuntándola a la carpeta nueva. Aviso por Telegram si falla. Haz una prueba de restauración.
+
+### Paso 7: pruebas
+- Tests: el tope bloquea, la cuenta del costo cuadra con precios.yaml, el aviso del 80% sale una sola
+  vez por mes, ningún secreto aparece en logs ni en `git ls-files`, y no existe código de órdenes ni
+  de brókers.
+- Prueba real: una llamada mínima a cada proveedor (menos de $0.01 cada una), registrada con su
+  costo. /gasto en Telegram la muestra.
+
+### Paso 8: documentación
+CLAUDE.md del repo con las reglas de HQ (las IAs proponen y Python decide, contar cada intento, topes
+de gasto, nada de órdenes, bitácora compartida) y un README. Actualiza `~/homelab/CLAUDE.md` en la
+Mac: HQ en homelab2, TAAIT2 archivado, sudoers nuevo.
+
+### Al final
+En BITACORA.md: tabla de lo que quedó listo, lo borrado y lo archivado (con el sha256), los modelos y
+precios elegidos con su fuente, el gasto de la prueba y lo que le toca hacer a Lestard.
+
+## Historial
+- 2026-11-29: F1-01 creada.
+- 2026-11-29: F1-02, respuestas D1–D5 del paso 0.

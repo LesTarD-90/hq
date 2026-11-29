@@ -1,0 +1,17 @@
+# Nunca a GitHub: secretos, bases, datos y capturas
+secrets/
+*.env
+.env*
+!.env.ejemplo
+*.db
+*.db-wal
+*.db-shm
+datos/
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+logs/
+bitacora/capturas/
+.DS_Store
