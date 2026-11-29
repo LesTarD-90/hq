@@ -17,7 +17,7 @@ from datetime import datetime, timezone
 
 import httpx
 
-from llm import gasto
+from llm import gasto, precios, router
 from . import registro, secretos
 from .telegram import Telegram, despachar
 
@@ -38,14 +38,15 @@ class Servicio:
         gasto.abrir().close()  # crea el esquema si falta
 
     # ---- comandos ----
-    def cmd_ayuda(self) -> str:
+    def cmd_ayuda(self, args=()) -> str:
         return ("HQ — comandos:\n"
                 "/estado  servidor, servicio, healthchecks y llaves cargadas\n"
                 "/gasto   gasto de IA del mes contra los topes\n"
+                "/reserva <proveedor> <monto>  habilita reserva este mes (máx. $10 en total)\n"
                 "/ayuda   esta lista\n\n"
                 "Fase 1: HQ no llama a IAs por su cuenta y no tiene código de órdenes.")
 
-    def cmd_estado(self) -> str:
+    def cmd_estado(self, args=()) -> str:
         ahora = datetime.now(timezone.utc)
         horas = (ahora - self.inicio).total_seconds() / 3600
         c1, c5, _ = os.getloadavg()
@@ -67,9 +68,37 @@ class Servicio:
                 f"disco libre: {disco.free / 1e9:.0f} GB\n"
                 f"healthchecks: {ping}\n"
                 f"Llaves de IA cargadas — {llaves}\n"
-                f"registro.db: {tam:.2f} MB")
+                f"registro.db: {tam:.2f} MB" + self._texto_bloqueados())
 
-    def cmd_gasto(self) -> str:
+    def _texto_bloqueados(self) -> str:
+        conn = gasto.abrir()
+        try:
+            b = gasto.modelos_bloqueados(conn)
+        finally:
+            conn.close()
+        return ("\nModelos bloqueados: " + ", ".join(f"{p}/{m}" for p, m in b)) if b else ""
+
+    def cmd_reserva(self, args) -> str:
+        if len(args) != 2:
+            return "Uso: /reserva <anthropic|openai|gemini> <monto en dólares>, por ejemplo /reserva openai 2"
+        proveedor = args[0].lower()
+        try:
+            monto = round(float(args[1].replace(",", ".").lstrip("$")), 2)
+        except ValueError:
+            return "Monto inválido. Ejemplo: /reserva openai 2"
+        conn = gasto.abrir()
+        try:
+            queda = gasto.habilitar_reserva(conn, self.presupuesto, gasto.mes_ny(), proveedor, monto,
+                                            "telegram")
+        except ValueError as e:
+            return f"No se habilitó la reserva: {e}"
+        finally:
+            conn.close()
+        log.info("reserva habilitada por Telegram: %s $%.2f", proveedor, monto)
+        return (f"Reserva habilitada: ${monto:.2f} para {proveedor} este mes. "
+                f"Quedan ${queda:.2f} de reserva sin habilitar.")
+
+    def cmd_gasto(self, args=()) -> str:
         conn = gasto.abrir()
         try:
             return gasto.texto_gasto(conn, self.presupuesto, gasto.mes_ny())
@@ -106,17 +135,57 @@ class Servicio:
         finally:
             conn.close()
 
+    def aviso_precios_mensual(self) -> None:
+        """En los primeros días de cada mes (NY), una vez: revisar precios.yaml."""
+        ahora = datetime.now(gasto.NY)
+        if ahora.day > 7:
+            return
+        conn = gasto.abrir()
+        try:
+            aviso = {"mes": ahora.strftime("%Y-%m"), "proveedor": "precios", "umbral": 0}
+            cur = conn.execute("INSERT OR IGNORE INTO avisos_gasto VALUES (?, 'precios', 0, ?)",
+                               (aviso["mes"], datetime.now(timezone.utc).isoformat(timespec="seconds")))
+            conn.commit()
+            if cur.rowcount == 1 and not self.tg.enviar(
+                    "HQ: mes nuevo. Revisar config/precios.yaml contra las páginas oficiales "
+                    "(Anthropic, OpenAI y Gemini) y anotar la fecha de consulta."):
+                gasto.desmarcar_aviso(conn, aviso)
+        finally:
+            conn.close()
+
+    def revisar_modelos(self) -> None:
+        """Al arrancar: los modelos aprobados que ya no salen en models.list quedan bloqueados."""
+        try:
+            disponibles = router.listar_modelos(self.sec)
+            conn = gasto.abrir()
+            try:
+                nuevos = router.revisar_modelos(conn, precios.leer(), disponibles)
+            finally:
+                conn.close()
+        except Exception:
+            log.exception("error revisando modelos")
+            return
+        if nuevos:
+            self.tg.enviar("HQ: estos modelos aprobados ya no aparecen en la lista de la API y quedan "
+                           "BLOQUEADOS: " + ", ".join(nuevos) + ". Revisar precios.yaml.")
+            log.warning("modelos bloqueados: %s", ", ".join(nuevos))
+        sin_lista = [p for p, ids in disponibles.items() if ids is None]
+        if sin_lista:
+            log.warning("no se pudo revisar la lista de modelos de: %s", ", ".join(sin_lista))
+
     def bucle_periodico(self) -> None:
+        self.revisar_modelos()
         while not self.parar.is_set():
             self.ping()
-            try:
-                self.revisar_avisos()
-            except Exception:
-                log.exception("error revisando avisos de gasto")
+            for tarea in (self.revisar_avisos, self.aviso_precios_mensual):
+                try:
+                    tarea()
+                except Exception:
+                    log.exception("error en %s", tarea.__name__)
             self.parar.wait(INTERVALO_PING)
 
     def bucle_telegram(self) -> None:
-        comandos = {"/estado": self.cmd_estado, "/gasto": self.cmd_gasto,
+        comandos = {"/estado": self.cmd_estado, "/gasto": self.cmd_gasto, "/reserva": self.cmd_reserva,
                     "/ayuda": self.cmd_ayuda, "/start": self.cmd_ayuda}
         espera = 5
         while not self.parar.is_set():

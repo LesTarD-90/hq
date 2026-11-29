@@ -43,6 +43,21 @@ CREATE TABLE IF NOT EXISTS avisos_gasto (
     ts_utc TEXT NOT NULL,
     PRIMARY KEY (mes_ny, proveedor, umbral)
 );
+CREATE TABLE IF NOT EXISTS reserva_habilitada (   -- solo la escribe /reserva (chat de Lestard)
+    id INTEGER PRIMARY KEY,
+    ts_utc TEXT NOT NULL,
+    mes_ny TEXT NOT NULL,
+    proveedor TEXT NOT NULL,
+    monto_usd REAL NOT NULL,
+    origen TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS modelos_bloqueados (   -- aprobados que ya no salen en models.list
+    proveedor TEXT NOT NULL,
+    modelo TEXT NOT NULL,
+    motivo TEXT NOT NULL,
+    ts_utc TEXT NOT NULL,
+    PRIMARY KEY (proveedor, modelo)
+);
 """
 
 
@@ -74,10 +89,46 @@ def gasto_mes(conn: sqlite3.Connection, mes: str) -> dict[str, float]:
     return {p: float(c) for p, c in filas}
 
 
-def reserva_usada(conn: sqlite3.Connection, mes: str) -> float:
-    (c,) = conn.execute("SELECT COALESCE(SUM(costo_usd), 0) FROM llamadas "
-                        "WHERE mes_ny = ? AND usa_reserva = 1", (mes,)).fetchone()
+def reserva_usada(conn: sqlite3.Connection, mes: str, proveedor: str | None = None) -> float:
+    sql = "SELECT COALESCE(SUM(costo_usd), 0) FROM llamadas WHERE mes_ny = ? AND usa_reserva = 1"
+    args: tuple = (mes,)
+    if proveedor:
+        sql, args = sql + " AND proveedor = ?", (mes, proveedor)
+    (c,) = conn.execute(sql, args).fetchone()
     return float(c)
+
+
+def reserva_habilitada(conn: sqlite3.Connection, mes: str) -> dict[str, float]:
+    filas = conn.execute("SELECT proveedor, SUM(monto_usd) FROM reserva_habilitada WHERE mes_ny = ? "
+                         "GROUP BY proveedor", (mes,)).fetchall()
+    return {p: float(m) for p, m in filas}
+
+
+def habilitar_reserva(conn: sqlite3.Connection, presupuesto: dict, mes: str, proveedor: str,
+                      monto: float, origen: str) -> float:
+    """Habilita `monto` de la reserva para `proveedor` este mes. Devuelve lo que queda de reserva.
+    La suma habilitada del mes no puede pasar de reserva_usd."""
+    if proveedor not in presupuesto["topes"]:
+        raise ValueError(f"proveedor desconocido: {proveedor}")
+    if not (0 < monto <= presupuesto["reserva"]):
+        raise ValueError(f"monto inválido: {monto}")
+    conn.execute("BEGIN IMMEDIATE")
+    try:
+        total = sum(reserva_habilitada(conn, mes).values())
+        if total + monto > presupuesto["reserva"] + 1e-9:
+            raise ValueError(f"solo quedan ${presupuesto['reserva'] - total:.2f} de reserva este mes")
+        conn.execute("INSERT INTO reserva_habilitada (ts_utc, mes_ny, proveedor, monto_usd, origen) "
+                     "VALUES (?, ?, ?, ?, ?)",
+                     (datetime.now(timezone.utc).isoformat(timespec="seconds"), mes, proveedor, monto, origen))
+        conn.execute("COMMIT")
+    except Exception:
+        conn.execute("ROLLBACK")
+        raise
+    return presupuesto["reserva"] - total - monto
+
+
+def modelos_bloqueados(conn: sqlite3.Connection) -> dict[tuple[str, str], str]:
+    return {(p, m): mot for p, m, mot in conn.execute("SELECT proveedor, modelo, motivo FROM modelos_bloqueados")}
 
 
 def avisos_pendientes(conn: sqlite3.Connection, presupuesto: dict, mes: str) -> list[dict]:
@@ -116,7 +167,11 @@ def texto_gasto(conn: sqlite3.Connection, presupuesto: dict, mes: str) -> str:
         marca = "  BLOQUEADO" if g >= tope else ("  aviso" if pct >= 80 else "")
         lineas.append(f"• {proveedor}: ${g:.4f} de ${tope:.0f} ({pct:.1f}%){marca}")
     r = reserva_usada(conn, mes)
-    lineas.append(f"• reserva: ${r:.4f} de ${presupuesto['reserva']:.0f} (solo con tu comando)")
+    hab = reserva_habilitada(conn, mes)
+    lineas.append(f"Reserva: habilitada ${sum(hab.values()):.2f} de ${presupuesto['reserva']:.0f}, "
+                  f"usada ${r:.4f} (se habilita con /reserva)")
+    for proveedor, monto in sorted(hab.items()):
+        lineas.append(f"   – {proveedor}: ${reserva_usada(conn, mes, proveedor):.4f} de ${monto:.2f}")
     lineas.append(f"Total: ${total + r:.4f}")
     (n,) = conn.execute("SELECT COUNT(*) FROM llamadas WHERE mes_ny = ?", (mes,)).fetchone()
     lineas.append(f"Llamadas este mes: {n}")

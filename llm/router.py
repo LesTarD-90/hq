@@ -40,6 +40,55 @@ class ErrorProveedor(Exception):
     pass
 
 
+# ---------- modelos disponibles (models.list) ----------
+
+def listar_modelos(sec: dict) -> dict[str, set[str] | None]:
+    """IDs que ofrece hoy cada API (listar no cuesta). None si no se pudo consultar."""
+    res: dict[str, set[str] | None] = {}
+    for prov in PROVEEDORES:
+        llave = sec.get(LLAVE[prov])
+        try:
+            if not llave:
+                raise ErrorProveedor("sin llave")
+            if prov == "anthropic":
+                import anthropic
+                ids = {m.id for m in anthropic.Anthropic(api_key=llave, timeout=60).models.list(limit=1000)}
+            elif prov == "openai":
+                import openai
+                ids = {m.id for m in openai.OpenAI(api_key=llave, timeout=60).models.list()}
+            else:
+                from google import genai
+                ids = {m.name.removeprefix("models/") for m in genai.Client(api_key=llave).models.list()}
+            res[prov] = ids
+        except Exception as e:
+            log.warning("no se pudo listar modelos de %s: %s", prov, type(e).__name__)
+            res[prov] = None
+    return res
+
+
+def revisar_modelos(conn, tabla_precios: dict, disponibles: dict[str, set[str] | None]) -> list[str]:
+    """Bloquea los modelos aprobados que ya no aparecen en models.list y desbloquea los que
+    volvieron. Devuelve los recién bloqueados ('proveedor/modelo')."""
+    ahora = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    nuevos = []
+    for prov, modelos in tabla_precios["modelos"].items():
+        ids = disponibles.get(prov)
+        if ids is None:
+            continue                        # no se pudo consultar: no se cambia nada
+        for modelo, p in modelos.items():
+            if p.get("estado") != "aprobado":
+                continue
+            if modelo in ids:
+                conn.execute("DELETE FROM modelos_bloqueados WHERE proveedor=? AND modelo=?", (prov, modelo))
+            else:
+                cur = conn.execute("INSERT OR IGNORE INTO modelos_bloqueados VALUES (?, ?, ?, ?)",
+                                   (prov, modelo, "no aparece en models.list", ahora))
+                if cur.rowcount == 1:
+                    nuevos.append(f"{prov}/{modelo}")
+    conn.commit()
+    return nuevos
+
+
 @dataclass
 class Respuesta:
     texto: str
@@ -54,13 +103,13 @@ class Respuesta:
 
 # ---------- llamadas a cada SDK (devuelven texto y Uso separado) ----------
 
-def _anthropic(llave, modelo, prompt, prefijo, max_salida):
+def _anthropic(llave, modelo, prompt, prefijo, max_salida, extra):
     import anthropic
     c = anthropic.Anthropic(api_key=llave, timeout=300, max_retries=2)
     args = dict(model=modelo, max_tokens=max_salida, messages=[{"role": "user", "content": prompt}])
     if prefijo:
         args["system"] = [{"type": "text", "text": prefijo, "cache_control": {"type": "ephemeral"}}]
-    r = c.messages.create(**args)
+    r = c.messages.create(**args, **extra)
     u = r.usage
     texto = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
     return texto, Uso(entrada=u.input_tokens or 0,
@@ -69,13 +118,13 @@ def _anthropic(llave, modelo, prompt, prefijo, max_salida):
                       salida=u.output_tokens or 0)
 
 
-def _openai(llave, modelo, prompt, prefijo, max_salida):
+def _openai(llave, modelo, prompt, prefijo, max_salida, extra):
     import openai
     c = openai.OpenAI(api_key=llave, timeout=300, max_retries=2)
     args = dict(model=modelo, input=prompt, max_output_tokens=max_salida)
     if prefijo:
         args["instructions"] = prefijo          # el prefijo va primero: la caché es automática
-    r = c.responses.create(**args)
+    r = c.responses.create(**args, **extra)
     u = r.usage
     det = getattr(u, "input_tokens_details", None)
     leidos = getattr(det, "cached_tokens", 0) or 0
@@ -85,11 +134,12 @@ def _openai(llave, modelo, prompt, prefijo, max_salida):
                                     salida=u.output_tokens or 0)   # incluye razonamiento
 
 
-def _gemini(llave, modelo, prompt, prefijo, max_salida):
+def _gemini(llave, modelo, prompt, prefijo, max_salida, extra):
     from google import genai
     from google.genai import types
     c = genai.Client(api_key=llave)
-    cfg = types.GenerateContentConfig(max_output_tokens=max_salida, system_instruction=prefijo or None)
+    cfg = types.GenerateContentConfig(max_output_tokens=max_salida, system_instruction=prefijo or None,
+                                      **extra)
     r = c.models.generate_content(model=modelo, contents=prompt, config=cfg)
     m = r.usage_metadata
     total = m.prompt_token_count or 0
@@ -105,9 +155,11 @@ LLAMADORES: dict[str, Callable] = {"anthropic": _anthropic, "openai": _openai, "
 
 def pedir(tarea: str, proveedor: str, modelo: str, prompt: str, prefijo_fijo: str | None = None,
           max_salida: int = MAX_SALIDA_POR_DEFECTO, usar_reserva: bool = False,
-          db=None, tabla_precios: dict | None = None, presupuesto: dict | None = None,
+          extra: dict | None = None, db=None, tabla_precios: dict | None = None, presupuesto: dict | None = None,
           sec: dict | None = None) -> Respuesta:
-    """Hace una llamada a una IA respetando los topes. usar_reserva=True solo por orden de Lestard."""
+    """Hace una llamada a una IA respetando los topes.
+    usar_reserva=True solo gasta lo que Lestard habilitó con /reserva para ese proveedor.
+    extra: argumentos adicionales para el SDK (p. ej. el esfuerzo de razonamiento)."""
     if proveedor not in PROVEEDORES:
         raise ValueError(f"proveedor desconocido: {proveedor}")
     tabla_precios = tabla_precios or precios.leer()
@@ -124,13 +176,16 @@ def pedir(tarea: str, proveedor: str, modelo: str, prompt: str, prefijo_fijo: st
     conn = db if db is not None else gasto.abrir()
     cerrar = db is None
     try:
+        bloqueo = gasto.modelos_bloqueados(conn).get((proveedor, modelo))
+        if bloqueo:
+            raise ValueError(f"{proveedor}/{modelo} está bloqueado: {bloqueo}")
         id_llamada = _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto)
         llave = (sec if sec is not None else secretos.leer(obligatorias=())).get(LLAVE[proveedor])
         if not llave:
             _cerrar_llamada(conn, id_llamada, "error", Uso(), 0.0, "falta la llave en secrets/.env")
             raise ErrorProveedor(f"falta {LLAVE[proveedor]} en secrets/.env")
         try:
-            texto, uso = LLAMADORES[proveedor](llave, modelo, prompt, prefijo_fijo, max_salida)
+            texto, uso = LLAMADORES[proveedor](llave, modelo, prompt, prefijo_fijo, max_salida, extra or {})
         except Exception as e:
             _cerrar_llamada(conn, id_llamada, "error", Uso(), 0.0, type(e).__name__)
             raise ErrorProveedor(f"{proveedor}: {type(e).__name__}") from None
@@ -154,8 +209,10 @@ def _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto) -
     mes = gasto.mes_ny(ahora)
     conn.execute("BEGIN IMMEDIATE")
     try:
-        if usar_reserva:
-            usado, tope, nombre = gasto.reserva_usada(conn, mes), presupuesto["reserva"], "reserva"
+        if usar_reserva:   # solo lo habilitado con /reserva para este proveedor
+            usado = gasto.reserva_usada(conn, mes, proveedor)
+            tope = gasto.reserva_habilitada(conn, mes).get(proveedor, 0.0)
+            nombre = f"reserva de {proveedor}"
         else:
             usado = gasto.gasto_mes(conn, mes).get(proveedor, 0.0)
             tope, nombre = presupuesto["topes"][proveedor], proveedor

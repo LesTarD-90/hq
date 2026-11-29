@@ -22,7 +22,7 @@ def entorno(tmp_path, monkeypatch):
     usos = {}
 
     def falso(prov):
-        def llamar(llave, modelo, prompt, prefijo, max_salida):
+        def llamar(llave, modelo, prompt, prefijo, max_salida, extra):
             assert llave == SEC[router.LLAVE[prov]]
             return "respuesta", usos.get(prov, Uso(entrada=5000, cache_lectura=15000, salida=2000))
         return llamar
@@ -86,17 +86,62 @@ def test_error_del_proveedor_no_cobra(entorno, monkeypatch):
 
 def test_modelo_no_aprobado_no_sale(entorno):
     _, _, kw = entorno
-    kw["tabla_precios"] = precios.leer()   # los del repo están en 'propuesto'
-    with pytest.raises(ValueError, match="no está aprobado"):
-        router.pedir("prueba", "openai", "gpt-6-luna", "hola", **kw)
+    kw["tabla_precios"] = precios.leer()   # en el repo, opus/astra/carbon siguen en 'propuesto'
+    for prov, modelo in (("anthropic", "claude-opus-5-5"), ("openai", "gpt-6.2-astra"),
+                         ("gemini", "gemini-4-carbon")):
+        with pytest.raises(ValueError, match="no está aprobado"):
+            router.pedir("prueba", prov, modelo, "hola", **kw)
 
 
-def test_reserva_tiene_su_propio_tope(entorno):
+def test_reserva_solo_con_lo_habilitado(entorno):
     conn, _, kw = entorno
-    router.pedir("prueba", "openai", "gpt-6-luna", "hola", usar_reserva=True, **kw)
     mes = gasto.mes_ny()
+    with pytest.raises(router.TopeAlcanzado):   # sin /reserva no hay nada habilitado
+        router.pedir("prueba", "openai", "gpt-6-luna", "hola", usar_reserva=True, **kw)
+    gasto.habilitar_reserva(conn, PRESUPUESTO, mes, "openai", 1.0, "telegram")
+    router.pedir("prueba", "openai", "gpt-6-luna", "hola", usar_reserva=True, **kw)
     assert gasto.gasto_mes(conn, mes) == {}
-    assert gasto.reserva_usada(conn, mes) == pytest.approx(0.00165)
+    assert gasto.reserva_usada(conn, mes, "openai") == pytest.approx(0.00165)
+    with pytest.raises(router.TopeAlcanzado):   # lo habilitado para openai no sirve para gemini
+        router.pedir("prueba", "gemini", "gemini-3.1-flash-lite", "hola", usar_reserva=True, **kw)
+
+
+def test_reserva_no_pasa_de_10_al_mes(entorno):
+    conn, _, _ = entorno
+    mes = gasto.mes_ny()
+    assert gasto.habilitar_reserva(conn, PRESUPUESTO, mes, "openai", 6, "telegram") == pytest.approx(4)
+    with pytest.raises(ValueError, match="quedan"):
+        gasto.habilitar_reserva(conn, PRESUPUESTO, mes, "anthropic", 4.01, "telegram")
+    gasto.habilitar_reserva(conn, PRESUPUESTO, mes, "anthropic", 4, "telegram")
+    for malo in (0, -1, 11):
+        with pytest.raises(ValueError):
+            gasto.habilitar_reserva(conn, PRESUPUESTO, mes, "gemini", malo, "telegram")
+    with pytest.raises(ValueError):
+        gasto.habilitar_reserva(conn, PRESUPUESTO, mes, "webull", 1, "telegram")
+    texto = gasto.texto_gasto(conn, PRESUPUESTO, mes)
+    assert "habilitada $10.00 de $10" in texto
+
+
+def test_modelo_que_desaparece_queda_bloqueado(entorno):
+    conn, _, kw = entorno
+    disp = {"anthropic": {"claude-haiku-5-5"}, "openai": None,
+            "gemini": {"gemini-3.1-flash-lite", "gemini-4-hydrogen"}}
+    nuevos = router.revisar_modelos(conn, kw["tabla_precios"], disp)
+    assert "anthropic/claude-sonnet-5-5" in nuevos
+    assert not any(n.startswith("openai/") for n in nuevos)   # no se pudo listar: no se toca
+    with pytest.raises(ValueError, match="bloqueado"):
+        router.pedir("prueba", "anthropic", "claude-sonnet-5-5", "hola", **kw)
+    assert router.revisar_modelos(conn, kw["tabla_precios"], disp) == []   # avisa una sola vez
+    disp["anthropic"].add("claude-sonnet-5-5")
+    router.revisar_modelos(conn, kw["tabla_precios"], disp)
+    router.pedir("prueba", "anthropic", "claude-sonnet-5-5", "hola", **kw)
+
+
+def test_precios_del_repo_aprobados_segun_F1_04():
+    t = precios.leer()["modelos"]
+    aprobados = {m for ms in t.values() for m, p in ms.items() if p["estado"] == "aprobado"}
+    assert aprobados == {"claude-haiku-5-5", "claude-sonnet-5-5", "gpt-6-luna", "gpt-6.2-sol",
+                         "gemini-3.1-flash-lite", "gemini-4-hydrogen"}
 
 
 def test_sin_llave_no_sale(entorno):

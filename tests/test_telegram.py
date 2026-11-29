@@ -21,7 +21,8 @@ def test_solo_atiende_al_chat_autorizado():
 
 
 def test_despachar():
-    cmds = {"/ayuda": lambda: "ayuda", "/gasto": lambda: "gasto"}
+    cmds = {"/ayuda": lambda a: "ayuda", "/gasto": lambda a: "gasto", "/reserva": lambda a: ",".join(a)}
     assert despachar("/gasto@HqBot", cmds) == "gasto"
+    assert despachar("/reserva openai 2", cmds) == "openai,2"
     assert despachar("hola", cmds) is None
     assert despachar("/rm -rf", cmds).endswith("ayuda")

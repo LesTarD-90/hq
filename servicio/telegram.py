@@ -46,11 +46,12 @@ class Telegram:
         return mensajes
 
 
-def despachar(texto: str, comandos: dict[str, Callable[[], str]]) -> str | None:
-    """'/gasto@HqBot extra' -> comandos['/gasto'](). Desconocido -> ayuda."""
+def despachar(texto: str, comandos: dict[str, Callable[[list[str]], str]]) -> str | None:
+    """'/reserva@HqBot openai 2' -> comandos['/reserva'](['openai', '2']). Desconocido -> ayuda."""
     if not texto or not texto.startswith("/"):
         return None
-    cmd = texto.split()[0].split("@")[0].lower()
+    partes = texto.split()
+    cmd = partes[0].split("@")[0].lower()
     if cmd in comandos:
-        return comandos[cmd]()
-    return "Comando desconocido.\n\n" + comandos["/ayuda"]()
+        return comandos[cmd](partes[1:])
+    return "Comando desconocido.\n\n" + comandos["/ayuda"]([])
