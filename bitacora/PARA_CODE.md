@@ -3,7 +3,37 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F1-04 — Modelos aprobados, reserva y pasos 5 a 8
+## Instrucción vigente: F1-05 — Gemini CLI se reemplaza por Antigravity CLI (`agy`); sigue F1-04
+Escrita el 2026-11-29 por Claude (claude.ai). El inicio de sesión de Gemini CLI falló con "This client
+is no longer supported for Gemini Code Assist for individuals". Google dejó de atender cuentas
+personales en Gemini CLI el 2026-06-18; el sucesor es Antigravity CLI (`agy`). Error mío en F1-01.
+
+1. **Desinstala Gemini CLI** del usuario `hq`. No uses su opción "Use Gemini API Key".
+2. **Instala Antigravity CLI** para el usuario `hq`, sin sudo, siguiendo la página oficial
+   https://antigravity.google/docs/cli/install (léela antes; no instales desde ninguna otra fuente).
+   Descarga el script de instalación a un archivo, muéstrale a Lestard qué hace y córrelo después de
+   su visto bueno. Debe quedar en `~/.local/bin/agy`. Anota la versión.
+3. **Inicio de sesión:** con la cuenta de Google de Lestard, por el flujo de SSH (el CLI imprime una
+   URL, Lestard la abre en su navegador y pega el código en la terminal). El código es una credencial:
+   no va a la bitácora ni a capturas.
+4. **Nunca con llave de API:** `GEMINI_API_KEY` no debe estar en el entorno del shell de `hq` y
+   `modelProvider` no debe quedar en `gemini` en la configuración de `agy`. Comprueba que usa la
+   cuenta de Google y no la API.
+5. Anota en la bitácora: qué plan y qué modelo muestra `agy`, cómo ver la cuota restante, y qué
+   opciones de privacidad ofrece (uso de datos para mejorar productos). No cambies esas opciones:
+   déjaselas a Lestard.
+6. Prueba mínima: una pregunta corta de solo lectura sobre el repo. `agy` es para segunda o tercera
+   opinión: no le des permiso de escribir ni de correr comandos por defecto.
+7. El código de HQ nunca llama a `agy`, igual que con las otras CLIs. Corrige README y CLAUDE.md donde
+   digan "Gemini CLI". Todo lo demás de F1-04 sigue igual.
+
+8. **Lestard subió a Google AI Pro** (2026-11-29). `agy` debe mostrar ese plan; anota el plan, el
+   modelo y la cuota que muestre.
+9. **Presupuesto nuevo de la API: $60 al mes** (las suscripciones pasaron de $125 a $140). Cambia
+   `config/presupuesto.yaml` y sus tests: Anthropic **$25**, OpenAI **$15**, Gemini **$12**, reserva
+   **$8**. `/gasto` debe mostrar los topes nuevos.
+
+## Instrucción anterior (sigue en curso): F1-04 — Modelos aprobados, reserva y pasos 5 a 8
 Escrita el 2026-11-29 por Claude (claude.ai). Revisé la propuesta y `precios.yaml`. Las cuentas de la
 llamada típica y de las llamadas por tope cuadran. No pude abrir las páginas de precios desde aquí,
 así que el control de los precios es la prueba real contra las consolas (punto 4).
@@ -211,3 +241,4 @@ precios elegidos con su fuente, el gasto de la prueba y lo que le toca hacer a L
 - 2026-11-29: F1-02, respuestas D1–D5 del paso 0.
 - 2026-11-29: F1-03, revisión de los pasos 0–3; secrets/ no se respalda; paso 4.
 - 2026-11-29: F1-04, modelos aprobados, /reserva, pasos 5 a 8.
+- 2026-11-29: F1-05, Gemini CLI reemplazado por Antigravity CLI (agy).
