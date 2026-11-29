@@ -3,15 +3,24 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1. Pasos 0–4 hechos, paso 5 casi listo (falta el inicio de sesión de `agy`) y paso 6 esperando el arreglo de sudo. Pasos 7–8 pendientes.
+- Fase: 1. Pasos 0–4 y 6 hechos. Paso 5 casi listo (falta el inicio de sesión de `agy`). Pasos 7–8 pendientes.
 - Instrucción recibida: F1-06 (2026-11-29)
 - **Necesito de Lestard:**
-  1. Correr `~/hq-respaldo-fix-sudo.sh` en homelab2 (contenido completo abajo).
-  2. Iniciar sesión en `agy`: `ssh -t homelab2 'sudo -u hq -i agy'`.
-  3. Decir si movió `~/homelab/CLAUDE.md` de la Mac. Al empezar hoy (2026-11-29) ese archivo ya no estaba.
-  4. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
+  1. Iniciar sesión en `agy`: `ssh -t homelab2 'sudo -u hq -i agy'` (detalle en la entrada "pedidos a Lestard").
+  2. Decir si movió `~/homelab/CLAUDE.md` de la Mac. Al empezar hoy (2026-11-29) ese archivo ya no estaba.
+  3. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — Paso 6 cerrado: respaldo OK y restauración probada
+- Lestard corrió `hq-respaldo-fix-sudo.sh`, que instaló la unidad corregida. El respaldo de las 18:32 salió bien: `registro-2026-11-29T2332Z.db.gz` (842 bytes) llegó a `homelab1:~/respaldos/hq`, y `sha256sum -c` dio OK en homelab1.
+- **Prueba de restauración:** se bajó la copia de homelab1 a la Mac.
+  - sha256 OK, `gunzip` OK y `PRAGMA integrity_check` = **ok**.
+  - Tablas: `avisos_gasto`, `llamadas`, `modelos_bloqueados` y `reserva_habilitada`.
+  - Filas iguales a la base en vivo: 0 llamadas y 0 avisos.
+  - La copia temporal se borró.
+- **Escritura de la unidad** (`systemctl show respaldo-hq.service`): `User=hq`, `ProtectSystem=strict`, `ProtectHome=read-only`, `ReadWritePaths=/home/hq/respaldos /home/hq/HQ/datos`. Solo puede escribir en su carpeta de respaldos y en `datos/`; esta última hace falta para el `-shm` de la base en modo WAL.
+- `respaldo-hq.timer` queda activo a las 06:00 UTC. El aviso por Telegram si falla quedó probado con el fallo de las 18:01.
 
 ### 2026-11-29 — F1-06: pedidos a Lestard (respaldo, `agy` y CLAUDE.md)
 **1. Script de sudo `homelab2:~/hq-respaldo-fix-sudo.sh`**, contenido completo:
@@ -31,7 +40,7 @@ Instala la unidad corregida del repo. El único cambio es `ReadWritePaths=/home/
 
 **3. `~/homelab/CLAUDE.md`:** al empezar la sesión de hoy (`ls ~/homelab/CLAUDE.md`) ya no existía. Si Lestard no lo movió, se reconstruye con el estado real: servidores, sudo, HQ y bitácora, sin TAAIT2 como proyecto activo.
 
-**Recomendación:** hacer los pasos 1 y 2. Con eso sigo con la prueba real de los 6 modelos (paso 7) y la documentación (paso 8).
+**Recomendación:** iniciar sesión en `agy`. El punto 1 (el script del respaldo) ya lo corrió Lestard a las 18:32. Después sigo con la prueba real de los 6 modelos (paso 7) y la documentación (paso 8).
 
 ### 2026-11-29 — F1-05/F1-06: Gemini CLI fuera, Antigravity CLI (`agy`) instalado
 - **Gemini CLI** se desinstaló (`npm uninstall -g @google/gemini-cli`). Se borró `/home/hq/.gemini/` entero, con lo que quedó del inicio de sesión fallido (había `oauth_creds.json`, `google_accounts.json`, `settings.json`, history y tmp). Lo autorizaba la F1-06.
