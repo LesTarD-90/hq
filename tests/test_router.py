@@ -1,0 +1,111 @@
+import pytest
+
+from llm import gasto, precios, router
+from llm.precios import Uso
+
+PRESUPUESTO = {"topes": {"anthropic": 30.0, "openai": 20.0, "gemini": 15.0},
+               "reserva": 10.0, "avisos": [80, 100]}
+SEC = {"ANTHROPIC_API_KEY": "a", "OPENAI_API_KEY": "o", "GEMINI_API_KEY": "g"}
+
+
+def _precios_aprobados():
+    t = precios.leer()
+    for ms in t["modelos"].values():
+        for p in ms.values():
+            p["estado"] = "aprobado"
+    return t
+
+
+@pytest.fixture
+def entorno(tmp_path, monkeypatch):
+    conn = gasto.abrir(tmp_path / "r.db")
+    usos = {}
+
+    def falso(prov):
+        def llamar(llave, modelo, prompt, prefijo, max_salida):
+            assert llave == SEC[router.LLAVE[prov]]
+            return "respuesta", usos.get(prov, Uso(entrada=5000, cache_lectura=15000, salida=2000))
+        return llamar
+    for prov in router.PROVEEDORES:
+        monkeypatch.setitem(router.LLAMADORES, prov, falso(prov))
+    kw = dict(db=conn, tabla_precios=_precios_aprobados(), presupuesto=PRESUPUESTO, sec=SEC)
+    return conn, usos, kw
+
+
+@pytest.mark.parametrize("prov,modelo,esperado", [
+    ("anthropic", "claude-haiku-5-5", 0.00165), ("anthropic", "claude-opus-5-5", 0.063),
+    ("openai", "gpt-6-luna", 0.00165), ("openai", "gpt-6.2-sol", 0.0315),
+    ("gemini", "gemini-3.1-flash-lite", 0.004625), ("gemini", "gemini-4-carbon", 0.063)])
+def test_costo_cuadra_con_precios_yaml(entorno, prov, modelo, esperado):
+    conn, _, kw = entorno
+    r = router.pedir("prueba", prov, modelo, "hola", prefijo_fijo="fijo", **kw)
+    assert r.costo_usd == pytest.approx(esperado)
+    fila = conn.execute("SELECT estado, costo_usd, tokens_cache_lectura FROM llamadas WHERE id=?",
+                        (r.id_llamada,)).fetchone()
+    assert fila == ("ok", pytest.approx(esperado), 15000)
+    assert r.costo_estimado_usd >= r.costo_usd
+
+
+def test_tope_bloquea_antes_de_llamar(entorno, monkeypatch):
+    conn, _, kw = entorno
+    conn.execute("INSERT INTO llamadas (ts_utc, mes_ny, proveedor, modelo, tarea, estado, costo_usd) "
+                 "VALUES ('x', ?, 'openai', 'm', 't', 'ok', 19.999)", (gasto.mes_ny(),))
+    conn.commit()
+    llamado = []
+    monkeypatch.setitem(router.LLAMADORES, "openai", lambda *a: llamado.append(1))
+    with pytest.raises(router.TopeAlcanzado):
+        router.pedir("prueba", "openai", "gpt-6.2-sol", "hola", max_salida=2000, **kw)
+    assert llamado == []
+    (estado,) = conn.execute("SELECT estado FROM llamadas ORDER BY id DESC LIMIT 1").fetchone()
+    assert estado == "bloqueada"
+    # otro proveedor no se ve afectado
+    router.pedir("prueba", "gemini", "gemini-3.1-flash-lite", "hola", **kw)
+
+
+def test_estimado_cuenta_mientras_esta_en_curso(entorno):
+    conn, _, kw = entorno
+    mes = gasto.mes_ny()
+    id1 = router._reservar(conn, "t", "anthropic", "m", 29.0, False, PRESUPUESTO)
+    assert gasto.gasto_mes(conn, mes)["anthropic"] == pytest.approx(29.0)
+    with pytest.raises(router.TopeAlcanzado):  # la segunda en paralelo no cabe
+        router._reservar(conn, "t", "anthropic", "m", 2.0, False, PRESUPUESTO)
+    router._cerrar_llamada(conn, id1, "ok", Uso(salida=10), 0.5, None)
+    assert gasto.gasto_mes(conn, mes)["anthropic"] == pytest.approx(0.5)
+
+
+def test_error_del_proveedor_no_cobra(entorno, monkeypatch):
+    conn, _, kw = entorno
+
+    def falla(*a):
+        raise RuntimeError("caído")
+    monkeypatch.setitem(router.LLAMADORES, "anthropic", falla)
+    with pytest.raises(router.ErrorProveedor):
+        router.pedir("prueba", "anthropic", "claude-haiku-5-5", "hola", **kw)
+    assert conn.execute("SELECT estado, costo_usd FROM llamadas").fetchone() == ("error", 0.0)
+
+
+def test_modelo_no_aprobado_no_sale(entorno):
+    _, _, kw = entorno
+    kw["tabla_precios"] = precios.leer()   # los del repo están en 'propuesto'
+    with pytest.raises(ValueError, match="no está aprobado"):
+        router.pedir("prueba", "openai", "gpt-6-luna", "hola", **kw)
+
+
+def test_reserva_tiene_su_propio_tope(entorno):
+    conn, _, kw = entorno
+    router.pedir("prueba", "openai", "gpt-6-luna", "hola", usar_reserva=True, **kw)
+    mes = gasto.mes_ny()
+    assert gasto.gasto_mes(conn, mes) == {}
+    assert gasto.reserva_usada(conn, mes) == pytest.approx(0.00165)
+
+
+def test_sin_llave_no_sale(entorno):
+    _, _, kw = entorno
+    kw["sec"] = {}
+    with pytest.raises(router.ErrorProveedor, match="falta"):
+        router.pedir("prueba", "gemini", "gemini-4-carbon", "hola", **kw)
+
+
+def test_lotes_quedan_para_fase_4():
+    with pytest.raises(NotImplementedError):
+        router.pedir_lote()
