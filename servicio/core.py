@@ -42,7 +42,7 @@ class Servicio:
         return ("HQ — comandos:\n"
                 "/estado  servidor, servicio, healthchecks y llaves cargadas\n"
                 "/gasto   gasto de IA del mes contra los topes\n"
-                "/reserva <proveedor> <monto>  habilita reserva este mes (máx. $10 en total)\n"
+                "/reserva <proveedor> <monto>  habilita reserva este mes (tope en presupuesto.yaml)\n"
                 "/ayuda   esta lista\n\n"
                 "Fase 1: HQ no llama a IAs por su cuenta y no tiene código de órdenes.")
 

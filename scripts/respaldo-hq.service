@@ -17,4 +17,5 @@ NoNewPrivileges=true
 PrivateTmp=true
 ProtectSystem=strict
 ProtectHome=read-only
-ReadWritePaths=/home/hq/respaldos
+# datos/ con escritura: leer una base en modo WAL necesita escribir su -shm
+ReadWritePaths=/home/hq/respaldos /home/hq/HQ/datos

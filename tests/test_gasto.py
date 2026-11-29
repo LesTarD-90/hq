@@ -15,8 +15,8 @@ def _llamada(conn, proveedor, costo, mes="2026-11", reserva=0):
 
 def test_presupuesto_del_repo():
     p = gasto.leer_presupuesto()
-    assert p["topes"] == {"anthropic": 30.0, "openai": 20.0, "gemini": 15.0}
-    assert p["reserva"] == 10.0 and p["avisos"] == [80, 100]
+    assert p["topes"] == {"anthropic": 25.0, "openai": 15.0, "gemini": 12.0}   # F1-05: $60 en total
+    assert p["reserva"] == 8.0 and p["avisos"] == [80, 100]
 
 
 def test_mes_de_nueva_york():
