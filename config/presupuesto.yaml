@@ -1,0 +1,10 @@
+# Topes de gasto de IA por mes calendario (hora de Nueva York), en dólares.
+# Cada llamada estima su costo antes de salir y se bloquea si pasaría el tope.
+# La reserva solo se usa con un comando explícito de Lestard.
+zona_horaria: America/New_York
+topes_mensuales_usd:
+  anthropic: 30
+  openai: 20
+  gemini: 15
+reserva_usd: 10
+avisos_porcentaje: [80, 100]   # 80 = aviso por Telegram; 100 = bloqueo (y aviso)

@@ -1,0 +1,36 @@
+# /etc/systemd/system/hq.service — servicio de HQ en homelab2 (fase 1)
+[Unit]
+Description=HQ - taller de investigación (bot de Telegram, healthchecks y avisos de gasto)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=hq
+Group=hq
+WorkingDirectory=/home/hq/HQ
+# Las llaves las lee el propio programa desde secrets/.env (600): no van al entorno.
+ExecStart=/home/hq/HQ/venv/bin/python -m servicio
+Environment=PYTHONUNBUFFERED=1
+Restart=always
+RestartSec=30
+# 78 = secrets/.env falta o está mal: no reintentar hasta que se corrija
+RestartPreventExitStatus=78
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=hq
+# Recursos: HQ comparte la máquina, prioridad baja
+MemoryMax=3G
+Nice=10
+CPUWeight=20
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
+# Endurecimiento: solo escribe en datos/ y logs/
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/hq/HQ/datos /home/hq/HQ/logs
+
+[Install]
+WantedBy=multi-user.target

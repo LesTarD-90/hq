@@ -1,0 +1,10 @@
+# Dependencias directas de HQ. requirements.txt se genera con hashes:
+#   ~/.herramientas/bin/pip-compile --generate-hashes --allow-unsafe -o requirements.txt requirements.in
+numpy
+pandas
+pytest
+pyyaml
+httpx
+anthropic
+openai
+google-genai
