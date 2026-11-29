@@ -3,11 +3,20 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — F1-01 paso 1 hecho. Paso 2 (borrado) esperando el "sí" de Lestard.
+- Fase: 1 — F1-01 paso 2 casi terminado (falta el script de sudo en homelab2). Paso 3 empezado.
 - Instrucción recibida: F1-02 (respuestas D1–D5), 2026-11-29
-- Necesito de Lestard: el "sí" para el paso 2. El check de healthchecks.io está pausado: reanudarlo cuando `hq` haga su primer ping.
+- Necesito de Lestard: correr `~/hq-paso2-sudo.sh` en homelab2, pegar 2 deploy keys en el repo `hq` y revocar las llaves viejas (D5). healthchecks.io sigue pausado.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F1-01 paso 2: borrado de TAAIT2 (con el "sí" de Lestard)
+- **Aviso:** Lestard informa que **el repo de GitHub LesTarD-90/taait2.0 ya está eliminado**, en contra de lo que decía F1-01 ("se queda como archivo"). La historia de git completa está dentro de `homelab1:~/archivo/taait2-final-2026-11-29.tar.gz`, que hoy es la única copia del código.
+- Antes de borrar se copiaron solo `TELEGRAM_BOT_TOKEN`, `TELEGRAM_CHAT_ID` y `HEALTHCHECKS_PING_URL` a `homelab2:~/hq-pendiente.env` (600), sin mostrar los valores. El script de sudo lo pasa a `/home/hq/HQ/secrets/.env` y lo destruye con `shred`.
+- Lestard recibió por el chat la lista para revocar las llaves viejas (D5): nombre de la variable y últimos 4 caracteres. No se copia aquí.
+- **Borrado en homelab2** (sin sudo): `~/TAAIT2.0` (se aplicó `shred` al `.env`), `~/respaldos/taait2`, la carpeta temporal `~/taait2-final`, la deploy key `~/.ssh/github_taait2` (con `shred`) y su bloque en `~/.ssh/config`. Se conservan: `~/.ssh/respaldo_homelab1` para el paso 6, los archivos de Centinela y `~/respaldos`, que quedó vacía.
+- **Borrado en homelab1:** `~/TAAIT2.0` (se aplicó `shred` al `.env`), `~/respaldos/taait2`, `~/migracion/taait2.db`, `~/.ssh/github_taait2` (con `shred`), el bloque `github-taait2` de `~/.ssh/config` (con el visto bueno de Lestard) y `/etc/systemd/system/taait2.service`. TAAIT 1.0 (`taait.service`, `taait-web.service`, `~/taait`) y Centinela no se tocaron. La línea de rrsync en `authorized_keys` se cambiará en el paso 6.
+- **Falta en homelab2:** `~/hq-paso2-sudo.sh` (lo corre Lestard). Borra las 6 unidades y `/etc/sudoers.d/taait2`, crea el usuario `hq` y `/etc/sudoers.d/hq`, arma `secrets/.env` (700/600) y genera la deploy key de homelab2. La verificación final ("taait2" en systemd, cron, sudoers y home) va después de correrlo.
+- **Paso 3 adelantado en la Mac:** `~/homelab/HQ` tiene git (`main`, remoto `git@github-hq:LesTarD-90/hq.git`) y `.gitignore` (secretos, bases, datos, venv, logs y `bitacora/capturas/`). Primer commit 487d782, todavía sin push. Deploy key de la Mac: `~/.ssh/github_hq_mac` (alias `github-hq`). Identidad de git del repo: `LesTarD-90 <LesTarD-90@users.noreply.github.com>`.
 
 ### 2026-11-29 — F1-01 paso 1: copia final de TAAIT2
 - Lestard pausó healthchecks.io y corrió el script de sudo. `taait2.service`, `taait2-lab.timer` y `respaldo-taait2.timer` quedaron inactivos y deshabilitados, y no quedan procesos de taait2.
