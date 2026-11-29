@@ -93,9 +93,16 @@ def avisos_pendientes(conn: sqlite3.Connection, presupuesto: dict, mes: str) -> 
                 cur = conn.execute("INSERT OR IGNORE INTO avisos_gasto VALUES (?, ?, ?, ?)",
                                    (mes, proveedor, umbral, ahora))
                 if cur.rowcount == 1:
-                    nuevos.append({"proveedor": proveedor, "umbral": umbral, "gasto": g, "tope": tope})
+                    nuevos.append({"mes": mes, "proveedor": proveedor, "umbral": umbral, "gasto": g, "tope": tope})
     conn.commit()
     return nuevos
+
+
+def desmarcar_aviso(conn: sqlite3.Connection, aviso: dict) -> None:
+    """Deshace la marca de un aviso que no se pudo enviar, para reintentarlo."""
+    conn.execute("DELETE FROM avisos_gasto WHERE mes_ny = ? AND proveedor = ? AND umbral = ?",
+                 (aviso["mes"], aviso["proveedor"], aviso["umbral"]))
+    conn.commit()
 
 
 def texto_gasto(conn: sqlite3.Connection, presupuesto: dict, mes: str) -> str:

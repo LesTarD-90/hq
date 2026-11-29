@@ -44,7 +44,7 @@ def test_aviso_80_sale_una_sola_vez_por_mes(tmp_path):
 def test_reserva_no_cuenta_para_el_tope(tmp_path):
     conn = gasto.abrir(tmp_path / "r.db")
     _llamada(conn, "gemini", 14.0, reserva=1)
-    assert gasto.gasto_mes(conn, "2026-11") == {"gemini": 0.0} or gasto.gasto_mes(conn, "2026-11") == {}
+    assert gasto.gasto_mes(conn, "2026-11") == {}
     assert gasto.reserva_usada(conn, "2026-11") == 14.0
     assert gasto.avisos_pendientes(conn, PRESUPUESTO, "2026-11") == []
     assert "reserva: $14.0000" in gasto.texto_gasto(conn, PRESUPUESTO, "2026-11")
@@ -53,3 +53,12 @@ def test_reserva_no_cuenta_para_el_tope(tmp_path):
 def test_wal(tmp_path):
     conn = gasto.abrir(tmp_path / "r.db")
     assert conn.execute("PRAGMA journal_mode").fetchone()[0] == "wal"
+
+
+def test_aviso_no_enviado_se_reintenta(tmp_path):
+    conn = gasto.abrir(tmp_path / "r.db")
+    _llamada(conn, "anthropic", 24.0)  # 80 % de 30
+    (a,) = gasto.avisos_pendientes(conn, PRESUPUESTO, "2026-11")
+    gasto.desmarcar_aviso(conn, a)  # Telegram falló
+    assert [x["umbral"] for x in gasto.avisos_pendientes(conn, PRESUPUESTO, "2026-11")] == [80]
+    assert gasto.avisos_pendientes(conn, PRESUPUESTO, "2026-11") == []

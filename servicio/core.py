@@ -96,8 +96,13 @@ class Servicio:
                 else:
                     txt = (f"HQ: {a['proveedor']} va en {a['umbral']}% del tope "
                            f"(${a['gasto']:.2f} de ${a['tope']:.0f}).")
-                self.tg.enviar(txt)
-                log.info("aviso de gasto enviado: %s %s%%", a["proveedor"], a["umbral"])
+                if self.tg.enviar(txt):
+                    log.info("aviso de gasto enviado: %s %s%%", a["proveedor"], a["umbral"])
+                else:
+                    # no salió: se desmarca para reintentar en la próxima vuelta (5 min)
+                    gasto.desmarcar_aviso(conn, a)
+                    log.warning("aviso de gasto no enviado, se reintenta: %s %s%%",
+                                a["proveedor"], a["umbral"])
         finally:
             conn.close()
 

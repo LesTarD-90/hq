@@ -3,11 +3,35 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — F1-01 paso 3 casi listo: falta instalar el servicio (`~/hq-paso3-sudo.sh`).
+- Fase: 1 — F1-01 pasos 0–3 hechos. **Detenido antes del paso 4, esperando la revisión de Claude (claude.ai).**
 - Instrucción recibida: F1-02 (respuestas D1–D5), 2026-11-29
-- Necesito de Lestard: correr `~/hq-paso3-sudo.sh`, escribir las 3 llaves de IA en `secrets/.env` y revocar las llaves viejas (D5).
+- Necesito de Lestard: revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — PARA REVISIÓN: resumen de los pasos 0 a 3
+**Estado verificado:**
+- `hq.service` está activo y habilitado desde las 17:17, y los reinicios funcionan.
+- Lestard confirma por Telegram que `/estado` muestra las 3 llaves de IA cargadas.
+- healthchecks: no hay pings fallidos en el journal.
+- `secrets/.env`: 600 y dueño hq, con las 6 variables con valor.
+- El shell de `hq` no tiene ninguna llave en el entorno (comprobado con `sudo -u hq -i env`).
+- 16 de 16 tests pasan en homelab2.
+
+**Desvíos de F1-01 y decisiones tomadas, para que Claude las confirme o las corrija:**
+1. **El repo GitHub LesTarD-90/taait2.0 fue eliminado por Lestard.** F1-01 decía que se conservaba. La única copia del código y de la historia es `homelab1:~/archivo/taait2-final-2026-11-29.tar.gz` (sha256 `aa5b5c30…ab36d220`). ¿Hace falta una segunda copia, por ejemplo en la Mac?
+2. **Carpeta extra `servicio/`** con el código del servicio `hq`, porque no encajaba en ninguna de la estructura pedida.
+3. **Dependencias extra:** `pyyaml` (para la configuración) y `httpx` (para Telegram y healthchecks; ya venía como dependencia de los SDK). Para Telegram no se usa una librería de bot, sino la API HTTP directa.
+4. **El servicio lee `secrets/.env` por su cuenta** y no usa `EnvironmentFile=`. Exige 600/700 y nunca toca `os.environ`. Al llamar a los SDK, la llave se pasará explícita.
+5. **Dos deploy keys** (homelab2 y Mac), porque GitHub no deja usar la misma llave en dos lugares para un repo. La de la Mac está en `~/.ssh/github_hq_mac` con el alias `github-hq` en `~/.ssh/config`.
+6. **Identidad de los commits:** `LesTarD-90 <LesTarD-90@users.noreply.github.com>`, para no publicar un correo.
+7. **`/etc/sudoers.d/hq`:** `lestard ALL=(hq) NOPASSWD: ALL`, más `NOEXEC NOPASSWD` para start, stop, restart y status de `hq` y para `journalctl -u hq`. Problema encontrado: con `NOEXEC`, `systemctl` en una terminal muestra "Failed to execute systemd-tty-ask-password-agent: Permission denied", aunque el reinicio sí ocurre. **Propuesta:** quitar `NOEXEC` solo de las líneas de `systemctl` (no aporta, porque `systemctl` le pide la acción a systemd por D-Bus) y dejarlo en `journalctl` (su paginador puede abrir una shell). Se aplicaría en el script de sudo del paso 6.
+8. **Revisión del código antes de mandar:** había un fallo. Si Telegram fallaba al mandar un aviso de gasto, el aviso quedaba marcado como enviado y se perdía. Ahora se desmarca y se reintenta a los 5 minutos (test `test_aviso_no_enviado_se_reintenta`).
+9. **healthchecks:** Lestard pausó el check en el paso 1. El primer ping de `hq` lo reanuda solo; se pide a Lestard que confirme que aparece "up".
+
+**Pendiente:**
+- Paso 4 (router `llm/`, precios y modelos con su fuente oficial; espera el visto bueno de los modelos), paso 5 (CLIs), paso 6 (respaldos), paso 7 (prueba real) y paso 8 (documentación).
+- Para el paso 6, decidir cómo cifrar `secrets/`. **Propuesta:** cifrado de clave pública, con la privada solo en la Mac de Lestard. Así homelab2 puede cifrar pero no descifrar, y homelab1 nunca ve nada en claro. Herramienta a confirmar (`age` necesita apt; `openssl` ya está instalado).
 
 ### 2026-11-29 — F1-01 paso 3: base de HQ
 - **Repo:** LesTarD-90/hq (privado, creado por Lestard) con 2 deploy keys de escritura: `hq@homelab2-deploy` (`/home/hq/.ssh/github_hq`) y `hq@mac-deploy` (`~/.ssh/github_hq_mac`). Las dos se probaron contra GitHub. La Mac (`~/homelab/HQ`) y homelab2 (`/home/hq/HQ`) están en `main` y al día con `origin`.
