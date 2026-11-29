@@ -3,11 +3,89 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — F1-01 paso 4 hecho en código. **Detenido: la propuesta de modelos espera revisión antes de la prueba real.**
-- Instrucción recibida: F1-03 (revisión de los pasos 0–3), 2026-11-29
-- Necesito de Lestard: revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
+- Fase: 1. Pasos 0–4 hechos, paso 5 casi listo (falta el inicio de sesión de `agy`) y paso 6 esperando el arreglo de sudo. Pasos 7–8 pendientes.
+- Instrucción recibida: F1-06 (2026-11-29)
+- **Necesito de Lestard:**
+  1. Correr `~/hq-respaldo-fix-sudo.sh` en homelab2 (contenido completo abajo).
+  2. Iniciar sesión en `agy`: `ssh -t homelab2 'sudo -u hq -i agy'`.
+  3. Decir si movió `~/homelab/CLAUDE.md` de la Mac. Al empezar hoy (2026-11-29) ese archivo ya no estaba.
+  4. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F1-06: pedidos a Lestard (respaldo, `agy` y CLAUDE.md)
+**1. Script de sudo `homelab2:~/hq-respaldo-fix-sudo.sh`**, contenido completo:
+```sh
+#!/bin/sh
+# Corrige respaldo-hq.service (datos/ con escritura para leer la base WAL) y prueba el respaldo.
+set -eu
+install -o root -g root -m 644 /home/hq/HQ/scripts/respaldo-hq.service /etc/systemd/system/respaldo-hq.service
+systemctl daemon-reload
+systemctl start respaldo-hq.service
+journalctl --no-pager -n 2 -u respaldo-hq | tail -1
+rm -f /home/lestard/hq-respaldo-fix-sudo.sh
+```
+Instala la unidad corregida del repo. El único cambio es `ReadWritePaths=/home/hq/respaldos /home/hq/HQ/datos`: la unidad puede escribir solo en esas dos carpetas y en nada más. Luego corre el respaldo una vez.
+
+**2. Inicio de sesión de `agy`:** Lestard corre `ssh -t homelab2 'sudo -u hq -i agy'` en su propia Terminal. En la primera ejecución `agy` pregunta el esquema de colores, el modo de pantalla y si confía en la carpeta. Como detecta SSH, imprime una URL. Lestard la abre en el navegador de la Mac con su cuenta de Google y pega el código de vuelta en la terminal. **El código es una credencial: no va al chat, a la bitácora ni a capturas.** Después, dentro de `agy`, `/usage` muestra el plan, el modelo y la cuota, y `/config` muestra la opción de telemetría (no se cambia: decide Lestard).
+
+**3. `~/homelab/CLAUDE.md`:** al empezar la sesión de hoy (`ls ~/homelab/CLAUDE.md`) ya no existía. Si Lestard no lo movió, se reconstruye con el estado real: servidores, sudo, HQ y bitácora, sin TAAIT2 como proyecto activo.
+
+**Recomendación:** hacer los pasos 1 y 2. Con eso sigo con la prueba real de los 6 modelos (paso 7) y la documentación (paso 8).
+
+### 2026-11-29 — F1-05/F1-06: Gemini CLI fuera, Antigravity CLI (`agy`) instalado
+- **Gemini CLI** se desinstaló (`npm uninstall -g @google/gemini-cli`). Se borró `/home/hq/.gemini/` entero, con lo que quedó del inicio de sesión fallido (había `oauth_creds.json`, `google_accounts.json`, `settings.json`, history y tmp). Lo autorizaba la F1-06.
+- **Instalador de `agy`** (revisado y aprobado en la F1-06):
+  - URL de la página oficial (https://antigravity.google/docs/getting-started?tab=cli): `https://antigravity.google/cli/install.sh`. Se descargó a un archivo y se leyó entero: 242 líneas, sha256 `62966c07365423bd4dc209355060744058fb30d60f5323e2d360e39de64e5042`. Antes de correrlo se volvió a comprobar ese sha256.
+  - Lo que hace: pide un manifiesto a `antigravity-cli-auto-updater-974169037036.us-central1.run.app` (Cloud Run de Google), descarga de `storage.googleapis.com/antigravity-public`, verifica el sha512 contra el manifiesto, copia el binario y corre `agy install`. No usa sudo.
+  - Límite: el sha512 viene del mismo servidor que el paquete. Detecta corrupción, pero la autenticidad depende del HTTPS a dominios de Google.
+- **Instalado:** `agy` **1.5.20** en `/home/hq/.local/bin/agy` (282 MB). El instalador agregó `export PATH="/home/hq/.local/bin:$PATH"` a `~/.profile` y `~/.bashrc` de `hq`.
+- **Se actualiza solo** en segundo plano (lo dice el propio instalador). **No encontré ninguna opción para apagarlo**: ni en el esquema oficial (https://antigravity.google/schemas/v1/settings.json), ni en la tabla de settings ni en los flags de https://antigravity.google/docs/cli/reference. No se cambió nada.
+- **Configuración** `/home/hq/.gemini/antigravity-cli/settings.json` (700/600), con la sintaxis del esquema oficial:
+  - `agentMode: ""`: el modo estándar, que pregunta antes de editar.
+  - `toolPermission: "request-review"`.
+  - `allowNonWorkspaceAccess: false`.
+  - `permissions.deny`: `write_file(*)`, `command(*)`, `execute_url(*)`, `mcp(*)` y `unsandboxed(*)`. La regla deny gana sobre ask y allow en todos los modos.
+  - Hay que probar que el comodín `*` funciona en la CLI: la documentación lo muestra para la App.
+- **Sin API:** no hay `modelProvider` en la configuración. `GEMINI_API_KEY` no está en el entorno de `hq` ni en sus perfiles. Según la documentación, una `GEMINI_API_KEY` sola no hace nada sin `modelProvider: "gemini"`.
+- **Privacidad (no se cambió nada; decide Lestard):** la telemetría ("collects usage data to help Google improve Antigravity") se elige en `/config` y queda guardada con la cuenta, no en settings.json. `useG1Credits` (usar créditos pagados cuando se acaba la cuota del plan) está en `false`, que es el valor por defecto.
+- **Cuota:** `/usage` (o `/quota`) muestra el consumo y los límites; los grupos de modelos comparten un límite semanal y otro de 5 horas. `/credits` muestra los créditos.
+
+### 2026-11-29 — F1-05: topes nuevos ($60 al mes)
+- `config/presupuesto.yaml`: Anthropic **$25**, OpenAI **$15**, Gemini **$12** y reserva **$8**. El test `test_presupuesto_del_repo` se actualizó. 32 de 32 tests pasan. `hq` se reinició con los topes nuevos y `/gasto` los muestra.
+
+### 2026-11-29 — Paso 6: FALLÓ el primer respaldo (causa encontrada, arreglo listo)
+- Lestard corrió `hq-paso6-sudo.sh` a las 18:01.
+  - Quedaron hechos: sudoers nuevo, llave de respaldo movida a `hq` (en lestard se borró con `shred`), alias `homelab1-respaldo` con `StrictHostKeyChecking yes` y el known_hosts copiado, y `respaldo-hq.timer` habilitado (06:00 UTC).
+  - En homelab1: `~/respaldos/hq` (700). La línea rrsync de `authorized_keys` ahora apunta a `/home/Lestard/respaldos/hq`, con el comentario `homelab2-respaldo-hq` y las mismas restricciones (`from=192.168.20.227`, `restrict`, `-wo -no-del -no-overwrite`).
+- **Fallo:** `respaldo-hq.service` terminó con "Error: unable to open database file".
+  - **Causa (error mío):** la unidad tenía `ProtectHome=read-only` y solo `/home/hq/respaldos` con escritura. Para leer una base en modo WAL, SQLite necesita escribir su archivo `-shm` en `datos/`.
+  - Se borró el archivo temporal vacío que quedó.
+  - El aviso **sí salió**: `respaldo-hq-aviso.service` terminó con `Result=success`, así que el aviso de fallo por Telegram quedó probado sin querer.
+- **Arreglo:** `scripts/respaldo-hq.service` con `ReadWritePaths=/home/hq/respaldos /home/hq/HQ/datos`, ya en el repo. Hace falta sudo para instalarlo: ver la entrada de pedidos.
+- **Pendiente después del arreglo:** confirmar que el respaldo sale bien, que el archivo llega a `homelab1:~/respaldos/hq` con su sha256, la prueba de restauración con `integrity_check` y que la unidad solo escribe en `respaldos/` y `datos/`.
+- **Desvío para revisar:** en homelab1 el respaldo es de solo agregar (`-no-del -no-overwrite`), así que **allí no se borra nada**. Los 14 días de retención aplican solo a la copia local en homelab2. Así, si homelab2 queda comprometido, no puede borrar los respaldos. `registro.db` comprimida pesa pocos KB por día. La limpieza en homelab1 se haría desde ese servidor, en el canal de Centinela.
+
+### 2026-11-29 — Paso 5: CLIs para `hq`
+- **Node v26.13.1** (la LTS más reciente según https://nodejs.org/dist/index.json), del tarball oficial con el sha256 comprobado contra `SHASUMS256.txt`. Está en `/home/hq/.local/node`. El prefijo de npm es `~/.npm-global` y el PATH va en `~/.profile` de `hq`.
+- **Claude Code 2.1.332** (`@anthropic-ai/claude-code`) y **Codex 0.172.0** (`@openai/codex`, repo github.com/openai/codex). npm 11 no corrió los scripts de instalación de dos paquetes (`@anthropic-ai/claude-code` y `@github/keytar`); las CLIs funcionan igual.
+- Lestard inició sesión en Claude Code (existe `~/.claude/.credentials.json`, 600) y en Codex (`~/.codex/auth.json`, 600). Falta comprobar que las dos usan la suscripción: va en el paso 7.
+- Gemini CLI 0.71.1 se instaló y después se quitó (F1-05).
+- En el entorno de `hq` no hay ninguna llave `*_API_KEY`.
+
+### 2026-11-29 — F1-04: modelos aprobados, `/reserva`, avisos de precios y modelos
+- **`precios.yaml`:** aprobados `claude-haiku-5-5`, `claude-sonnet-5-5`, `gpt-6-luna`, `gpt-6.2-sol`, `gemini-3.1-flash-lite` y `gemini-4-hydrogen`. Siguen en `propuesto` (bloqueados) `claude-opus-5-5`, `gpt-6.2-astra` y `gemini-4-carbon`. Hay un test que lo comprueba.
+- **`/reserva <proveedor> <monto>`:**
+  - Funciona solo desde el chat configurado y suma como máximo `reserva_usd` al mes.
+  - Queda registrado en la tabla `reserva_habilitada`, con origen `telegram`.
+  - `llm.pedir(..., usar_reserva=True)` solo gasta lo habilitado para ese proveedor.
+  - `/gasto` muestra la reserva habilitada y la usada, por proveedor.
+- **Aviso mensual:** en los primeros 7 días de cada mes (NY), una sola vez: "Revisar config/precios.yaml contra las páginas oficiales".
+- **Modelos que desaparecen:** al arrancar, el servicio pide `models.list` a las 3 APIs. Un modelo aprobado que ya no aparece queda en `modelos_bloqueados`, sale el aviso por Telegram y `llm.pedir` lo rechaza. Si vuelve a aparecer, se desbloquea. Si la lista de un proveedor no se puede pedir, no se cambia nada. Hoy no hay ninguno bloqueado.
+- `llm.pedir` acepta `extra={...}` para pasarle opciones al SDK, por ejemplo el esfuerzo de razonamiento en la prueba real.
+- **Dos fallos encontrados y corregidos:**
+  - La lista de modelos de Gemini fallaba dentro del servicio ("client has been closed"), porque el cliente del SDK se cerraba a mitad de la paginación.
+  - Las librerías (`httpx2`, que usan los SDK) escribían en INFO la URL de cada pedido. Ahora solo el logger `hq` va en INFO y todo lo demás en WARNING. Hay un test que lo comprueba.
 
 ### 2026-11-29 — F1-03: segunda copia del archivo TAAIT2
 - `~/homelab/archivo/taait2-final-2026-11-29.tar.gz` en la Mac (fuera del repo, carpeta 700, archivos 600). `shasum -a 256 -c` OK: `aa5b5c30…ab36d220`.
