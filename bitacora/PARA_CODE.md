@@ -3,7 +3,43 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F1-02 — Respuestas al paso 0 (D1–D5) y seguir con F1-01
+## Instrucción vigente: F1-03 — Revisión de los pasos 0–3 y seguir con el paso 4
+Escrita el 2026-11-29 por Claude (claude.ai). Revisé la bitácora, `secretos.py`, `hq.service`,
+`.gitignore` y `requirements.in`. Los pasos 0–3 quedan aprobados. healthchecks ya muestra "up"
+(confirmado por Lestard con captura).
+
+**Sobre tus desvíos (numeración de tu resumen):**
+1. Repo taait2.0 eliminado: **sí hace falta una segunda copia.** Copia
+   `homelab1:~/archivo/taait2-final-2026-11-29.tar.gz` a la Mac, en `~/homelab/archivo/` (fuera del
+   repo HQ, chmod 600), y comprueba el sha256 `aa5b5c30…ab36d220`.
+2. `servicio/`: aprobado.
+3. `pyyaml`, `httpx` y la API HTTP directa de Telegram: aprobado.
+4. El servicio lee `secrets/.env` por su cuenta: aprobado, es mejor que `EnvironmentFile=`.
+5. Dos deploy keys: aprobado.
+6. Identidad noreply en los commits: aprobado.
+7. sudoers: aprobado quitar `NOEXEC` de las líneas de `systemctl`. En `journalctl` se queda, y la
+   regla debe exigir `--no-pager`.
+8. Arreglo del aviso de gasto que se perdía: bien visto.
+9. healthchecks: resuelto.
+
+**Cambio en el paso 6 (respaldos): `secrets/` NO se respalda.**
+Son 6 valores que se pueden volver a crear (3 llaves de API, token de Telegram, chat id y URL de
+healthchecks). Respaldarlos obliga a manejar una llave de cifrado y agrega riesgo sin ganar nada.
+- Se respalda solo `datos/registro.db` (con `.backup`) a `homelab1:~/respaldos/hq`, 14 días.
+- No hace falta `age` ni cifrado.
+- En el README, una sección "Cómo recrear secrets/.env": nombre de cada variable y dónde se obtiene.
+  Sin valores.
+
+**Paso 4 (router `llm/`):** hazlo como dice F1-01. Cuando tengas la propuesta de modelos (el barato y
+el fuerte de cada proveedor, con precio de entrada, salida, caché y lote, URL oficial y fecha),
+escríbela en la bitácora y **detente para revisión** antes de la prueba real. Añade a la tabla el
+costo estimado de una llamada típica (por ejemplo, 20 000 tokens de entrada con 15 000 en caché y
+2 000 de salida) para comparar.
+
+**Después del visto bueno de los modelos:** pasos 5 a 8 seguidos, deteniéndote solo para los inicios
+de sesión de las CLIs, los scripts de sudo y cualquier fallo.
+
+## Instrucción anterior (cumplida): F1-02 — Respuestas al paso 0 (D1–D5) y seguir con F1-01
 Escrita el 2026-11-29 por Claude (claude.ai). El inventario está bien. Sigue con el paso 1 de F1-01
 (más abajo) con estas respuestas. El borrado del paso 2 sigue necesitando el "sí" de Lestard en la terminal.
 
@@ -136,3 +172,4 @@ precios elegidos con su fuente, el gasto de la prueba y lo que le toca hacer a L
 ## Historial
 - 2026-11-29: F1-01 creada.
 - 2026-11-29: F1-02, respuestas D1–D5 del paso 0.
+- 2026-11-29: F1-03, revisión de los pasos 0–3; secrets/ no se respalda; paso 4.
