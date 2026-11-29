@@ -3,7 +3,41 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F1-05 — Gemini CLI se reemplaza por Antigravity CLI (`agy`); sigue F1-04
+## Instrucción vigente: F1-06 — Bitácora al día, visto bueno a `agy` y arreglo del respaldo
+Escrita el 2026-11-29 por Claude (claude.ai).
+
+**1. Regla de la bitácora (pedido expreso de Lestard). Desde ahora, sin excepción:**
+- Actualiza `BITACORA.md` (la sección "Estado actual" y una entrada nueva) **antes de cada mensaje en
+  el que le pidas algo a Lestard**: un visto bueno, un script de sudo, un inicio de sesión o una
+  decisión. La entrada lleva lo mismo que le dices en la terminal: qué hiciste, qué falló, qué pides
+  y qué recomiendas.
+- También al terminar cada paso y cuando algo falle, aunque no pidas nada.
+- Haz commit y push de la bitácora en el mismo momento.
+- Ahora mismo: ponla al día con todo lo hecho desde F1-04 (modelos aprobados, `/reserva`, paso 6, el
+  fallo del respaldo y su causa, topes nuevos, Gemini CLI desinstalado, revisión del instalador de `agy`).
+- Agrega esta regla al `CLAUDE.md` del repo HQ. `~/homelab/CLAUDE.md` ya no está en la carpeta de la
+  Mac: pregúntale a Lestard si lo movió; si se perdió, reconstrúyelo con el estado real de hoy
+  (servidores, sudo, HQ, bitácora) y sin nada de TAAIT2 como proyecto activo.
+
+**2. Instalador de `agy`: aprobado.** Tu revisión es correcta (URL de la página oficial, dominios de
+Google por HTTPS, sin sudo, dentro del usuario `hq`).
+- Antes de instalar, borra los restos de sesión de Gemini CLI en `/home/hq/.gemini/` (credenciales
+  y configuración vieja). Autorizado por esta instrucción.
+- Aprobada la configuración de solo revisión que propones (`request-review`, sin acceso fuera del
+  proyecto, reglas deny para escribir y correr comandos) y la comprobación de que no haya
+  `modelProvider` ni `GEMINI_API_KEY`.
+- Anota la versión instalada y que se actualiza solo. Si existe una opción para apagar la
+  actualización automática, dime cuál es; no la cambies todavía.
+
+**3. Arreglo del respaldo: de acuerdo.** Antes de que Lestard corra el script de sudo, muéstrale su
+contenido completo. Después del arreglo, confirma en la bitácora: respaldo OK, archivo en
+`homelab1:~/respaldos/hq`, prueba de restauración con `integrity_check`, y que la unidad del respaldo
+solo puede escribir en `datos/`.
+
+**4. Después:** inicio de sesión de `agy`, prueba real de los 6 modelos (F1-04, punto 4), comprobación
+de las 3 CLIs, documentación y tabla final.
+
+## Instrucción anterior (en curso): F1-05 — Gemini CLI se reemplaza por Antigravity CLI (`agy`); sigue F1-04
 Escrita el 2026-11-29 por Claude (claude.ai). El inicio de sesión de Gemini CLI falló con "This client
 is no longer supported for Gemini Code Assist for individuals". Google dejó de atender cuentas
 personales en Gemini CLI el 2026-06-18; el sucesor es Antigravity CLI (`agy`). Error mío en F1-01.
