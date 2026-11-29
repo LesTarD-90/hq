@@ -3,11 +3,27 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — F1-01 paso 2 hecho y verificado. Paso 3 en curso.
+- Fase: 1 — F1-01 paso 3 casi listo: falta instalar el servicio (`~/hq-paso3-sudo.sh`).
 - Instrucción recibida: F1-02 (respuestas D1–D5), 2026-11-29
-- Necesito de Lestard: pegar las 2 deploy keys en el repo `hq`, escribir las 3 llaves de IA en `secrets/.env` y revocar las llaves viejas (D5). healthchecks.io sigue pausado.
+- Necesito de Lestard: correr `~/hq-paso3-sudo.sh`, escribir las 3 llaves de IA en `secrets/.env` y revocar las llaves viejas (D5).
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F1-01 paso 3: base de HQ
+- **Repo:** LesTarD-90/hq (privado, creado por Lestard) con 2 deploy keys de escritura: `hq@homelab2-deploy` (`/home/hq/.ssh/github_hq`) y `hq@mac-deploy` (`~/.ssh/github_hq_mac`). Las dos se probaron contra GitHub. La Mac (`~/homelab/HQ`) y homelab2 (`/home/hq/HQ`) están en `main` y al día con `origin`.
+- **Estructura:** biblioteca/, datos/, motor/, sandbox/, llm/, consejo/, mcp/, config/, secrets/, tests/, scripts/, bitacora/ y logs/. Agregué también **`servicio/`**, que tiene el código del servicio `hq`. `datos/registro.db` está en modo WAL, con las tablas `llamadas` y `avisos_gasto`.
+- **Python 3.14.4 + venv:** numpy 2.5.5, pandas 3.1.1, pytest 9.2.0, anthropic 2.14.0, openai 3.60.0, google-genai 3.6.1, pyyaml y httpx (este último para hablar con Telegram).
+  - `requirements.txt` sale de `requirements.in` con `pip-compile --generate-hashes`, y se instala con `--require-hashes --no-deps`. `pip check` sin problemas. Sin LiteLLM.
+  - pip-tools está en un venv aparte: `/home/hq/.herramientas`.
+- **Servicio `hq`** (`servicio/`, unidad en `scripts/hq.service`):
+  - Qué hace: bot de Telegram (/estado, /gasto, /ayuda) que solo atiende al chat id configurado, ping a healthchecks cada 5 min, avisos de gasto al 80 % y al 100 % (una sola vez por mes y proveedor, garantizado con `INSERT OR IGNORE`) y aviso de arranque.
+  - Límites: MemoryMax=3G, Nice=10, CPUWeight=20, ProtectSystem=strict y escritura solo en datos/ y logs/.
+  - Las llaves las lee el programa desde `secrets/.env`. Exige 600/700, no las pone en `os.environ` y avisa si encuentra alguna en el entorno.
+  - El formato de log reemplaza cualquier secreto por `<oculto>`. Los loggers de httpx van en WARNING porque la URL de Telegram lleva el token.
+  - Si `secrets/.env` falta o está mal, sale con 78 y systemd no reintenta.
+- `config/presupuesto.yaml`: Anthropic $30, OpenAI $20, Gemini $15 y reserva $10 por mes de Nueva York. Avisos al 80 % y al 100 %.
+- **Tests:** 15 de 15 pasan en homelab2. Cubren los permisos de secretos, que las llaves no entren al entorno, que los logs tapen los secretos, el aviso del 80 % una sola vez por mes, que la reserva no cuente para el tope, el mes de NY, el modo WAL, que el bot ignore otros chats, que no haya código de órdenes ni brókers y que `git ls-files` no lleve secretos ni bases.
+- **Nota:** en healthchecks.io, un ping reanuda solo un check pausado. El primer ping de `hq` lo reactivará sin que Lestard tenga que hacer nada.
 
 ### 2026-11-29 — F1-01 paso 2 cerrado: verificación
 - `hq-paso2-sudo.sh` corrió bien a las 17:02. Una segunda corrida a las 17:07 se detuvo al principio sin cambiar nada, porque las unidades ya no existían.
