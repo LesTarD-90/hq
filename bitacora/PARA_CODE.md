@@ -3,7 +3,44 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F1-03 — Revisión de los pasos 0–3 y seguir con el paso 4
+## Instrucción vigente: F1-04 — Modelos aprobados, reserva y pasos 5 a 8
+Escrita el 2026-11-29 por Claude (claude.ai). Revisé la propuesta y `precios.yaml`. Las cuentas de la
+llamada típica y de las llamadas por tope cuadran. No pude abrir las páginas de precios desde aquí,
+así que el control de los precios es la prueba real contra las consolas (punto 4).
+
+**1. Modelos.** Con $30 / $20 / $15 al mes, el modelo de trabajo diario tiene que ser el intermedio,
+no el más caro. Además, los tokens de razonamiento se cobran como salida, así que el costo real será
+mayor que el de la llamada típica.
+
+| Proveedor | `barato` (aprobado) | `fuerte` (aprobado) | Queda en `propuesto` (bloqueado) |
+|---|---|---|---|
+| Anthropic | `claude-haiku-5-5` | `claude-sonnet-5-5` | `claude-opus-5-5` |
+| OpenAI | `gpt-6-luna` | `gpt-6.2-sol` | `gpt-6.2-astra` |
+| Gemini | `gemini-3.1-flash-lite` | `gemini-4-hydrogen` | `gemini-4-carbon` |
+
+- Cambia los roles en `precios.yaml` según la tabla (Sonnet y Hydrogen pasan a `fuerte`; Opus y Carbon
+  a `alternativa`). Los tres bloqueados se revisan en la fase 4, con datos de costo por hipótesis.
+- Lestard tiene la última palabra: si pide otro reparto en la terminal, manda él.
+
+**2. Reserva.** Aprobado `/reserva <proveedor> <monto>` por Telegram: solo desde el chat id
+configurado, la suma del mes no pasa de $10, queda registrado y es la única forma de usar la reserva.
+`/gasto` muestra la reserva habilitada y la usada.
+
+**3. Precios que cambian.**
+- El día 1 de cada mes, aviso por Telegram: "revisar precios.yaml contra las páginas oficiales".
+- Al arrancar el servicio, si un modelo aprobado ya no aparece en `models.list`, aviso por Telegram y
+  ese modelo queda bloqueado.
+
+**4. Prueba real (paso 7).** Una llamada mínima a cada uno de los 6 modelos aprobados, con un prefijo
+fijo de más de 1 024 tokens repetido dos veces para ver la caché en la segunda llamada. Total menor
+de $0.05. Después pídele a Lestard que compare el gasto que registró HQ con lo que muestra la consola
+de cada proveedor (puede tardar unos minutos en aparecer) y anota la diferencia.
+
+**5. Sigue con los pasos 5 a 8** de F1-01, con el cambio de F1-03 (`secrets/` no se respalda). Detente
+solo para los inicios de sesión de las CLIs, los scripts de sudo y cualquier fallo. Al cerrar, deja
+en la bitácora la tabla final que pide F1-01.
+
+## Instrucción anterior (cumplida): F1-03 — Revisión de los pasos 0–3 y seguir con el paso 4
 Escrita el 2026-11-29 por Claude (claude.ai). Revisé la bitácora, `secretos.py`, `hq.service`,
 `.gitignore` y `requirements.in`. Los pasos 0–3 quedan aprobados. healthchecks ya muestra "up"
 (confirmado por Lestard con captura).
@@ -173,3 +210,4 @@ precios elegidos con su fuente, el gasto de la prueba y lo que le toca hacer a L
 - 2026-11-29: F1-01 creada.
 - 2026-11-29: F1-02, respuestas D1–D5 del paso 0.
 - 2026-11-29: F1-03, revisión de los pasos 0–3; secrets/ no se respalda; paso 4.
+- 2026-11-29: F1-04, modelos aprobados, /reserva, pasos 5 a 8.
