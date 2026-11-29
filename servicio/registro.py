@@ -24,7 +24,7 @@ def configurar(ocultar: list[str]) -> None:
     manejador.setFormatter(FormatoSinSecretos(ocultar, "%(levelname)s %(name)s: %(message)s"))
     raiz = logging.getLogger()
     raiz.handlers[:] = [manejador]
-    raiz.setLevel(logging.INFO)
-    # httpx registra la URL de cada pedido, y la de Telegram lleva el token: no se registra.
-    for ruidoso in ("httpx", "httpcore", "anthropic", "openai", "google_genai"):
-        logging.getLogger(ruidoso).setLevel(logging.WARNING)
+    # Solo lo de HQ va en INFO. Las librerías (httpx, httpx2, SDKs...) solo en WARNING: registran
+    # la URL de cada pedido, y la de Telegram lleva el token.
+    raiz.setLevel(logging.WARNING)
+    logging.getLogger("hq").setLevel(logging.INFO)

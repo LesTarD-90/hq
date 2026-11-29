@@ -66,4 +66,6 @@ def test_log_tapa_secretos(capsys):
         assert v not in salida
     assert "<oculto>" in salida
     # httpx no registra URLs (llevan el token de Telegram)
-    assert logging.getLogger("httpx").getEffectiveLevel() >= logging.WARNING
+    for lib in ("httpx", "httpx2", "httpcore", "anthropic", "openai", "google_genai"):
+        assert logging.getLogger(lib).getEffectiveLevel() >= logging.WARNING
+    assert logging.getLogger("hq.llm").getEffectiveLevel() == logging.INFO

@@ -50,15 +50,19 @@ def listar_modelos(sec: dict) -> dict[str, set[str] | None]:
         try:
             if not llave:
                 raise ErrorProveedor("sin llave")
+            # el cliente se guarda en una variable: si no, se cierra a mitad de la paginación
             if prov == "anthropic":
                 import anthropic
-                ids = {m.id for m in anthropic.Anthropic(api_key=llave, timeout=60).models.list(limit=1000)}
+                cliente = anthropic.Anthropic(api_key=llave, timeout=60)
+                ids = {m.id for m in cliente.models.list(limit=1000)}
             elif prov == "openai":
                 import openai
-                ids = {m.id for m in openai.OpenAI(api_key=llave, timeout=60).models.list()}
+                cliente = openai.OpenAI(api_key=llave, timeout=60)
+                ids = {m.id for m in cliente.models.list()}
             else:
                 from google import genai
-                ids = {m.name.removeprefix("models/") for m in genai.Client(api_key=llave).models.list()}
+                cliente = genai.Client(api_key=llave)
+                ids = {m.name.removeprefix("models/") for m in cliente.models.list()}
             res[prov] = ids
         except Exception as e:
             log.warning("no se pudo listar modelos de %s: %s", prov, type(e).__name__)
