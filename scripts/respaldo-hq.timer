@@ -1,0 +1,10 @@
+# /etc/systemd/system/respaldo-hq.timer
+[Unit]
+Description=HQ - respaldo diario a las 06:00 UTC (01:00 en Nueva York)
+
+[Timer]
+OnCalendar=*-*-* 06:00:00 UTC
+Persistent=true
+
+[Install]
+WantedBy=timers.target

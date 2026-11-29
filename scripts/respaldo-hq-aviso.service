@@ -1,0 +1,11 @@
+# /etc/systemd/system/respaldo-hq-aviso.service — aviso por Telegram si falla el respaldo
+[Unit]
+Description=HQ - aviso por Telegram si falla el respaldo diario
+
+[Service]
+Type=oneshot
+User=hq
+Group=hq
+WorkingDirectory=/home/hq/HQ
+ExecStart=/home/hq/HQ/venv/bin/python -m servicio.aviso "HQ: FALLÓ el respaldo diario de registro.db a homelab1. Revisar: journalctl --no-pager -u respaldo-hq"
+SyslogIdentifier=respaldo-hq
