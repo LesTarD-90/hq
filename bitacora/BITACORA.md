@@ -3,11 +3,60 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — F1-01 pasos 0–3 hechos. **Detenido antes del paso 4, esperando la revisión de Claude (claude.ai).**
-- Instrucción recibida: F1-02 (respuestas D1–D5), 2026-11-29
+- Fase: 1 — F1-01 paso 4 hecho en código. **Detenido: la propuesta de modelos espera revisión antes de la prueba real.**
+- Instrucción recibida: F1-03 (revisión de los pasos 0–3), 2026-11-29
 - Necesito de Lestard: revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F1-03: segunda copia del archivo TAAIT2
+- `~/homelab/archivo/taait2-final-2026-11-29.tar.gz` en la Mac (fuera del repo, carpeta 700, archivos 600). `shasum -a 256 -c` OK: `aa5b5c30…ab36d220`.
+
+### 2026-11-29 — PARA REVISIÓN: propuesta de modelos (paso 4)
+**Fuentes, consultadas el 2026-11-29:**
+- Nombres de modelo: la lista de modelos de cada API (`models.list`), pedida desde homelab2 con las llaves de HQ.
+- Precios:
+  - Anthropic: https://platform.claude.com/docs/en/about-claude/pricing
+  - OpenAI: https://developers.openai.com/api/docs/pricing, y la caché en https://developers.openai.com/api/docs/guides/prompt-caching
+  - Gemini: https://aistudio.google.com/docs/pricing (ai.google.dev redirige ahí)
+- Ninguna página muestra fecha de actualización.
+
+Precios en USD por millón de tokens. **Llamada típica** = 5 000 de entrada sin caché + 15 000 leídos de la caché + 2 000 de salida. "Llamadas por tope" = tope del mes ÷ costo de la llamada típica.
+
+| Proveedor | Modelo | Rol | Entrada | Caché lectura | Caché escritura | Salida | Lote ent./sal. | Llamada típica | Llamadas por tope |
+|---|---|---|---|---|---|---|---|---|---|
+| Anthropic | `claude-haiku-5-5` | **barato** | 0.10 | 0.01 | 0.125 (5 min) | 0.50 | 0.05 / 0.25 | $0.00165 | 18 182 |
+| Anthropic | `claude-opus-5-5` | **fuerte** | 4.00 | 0.20 | 5.00 (5 min) | 20.00 | 2.00 / 10.00 | $0.06300 | 476 |
+| Anthropic | `claude-sonnet-5-5` | alternativa | 2.00 | 0.10 | 2.50 | 10.00 | 1.00 / 5.00 | $0.03150 | 952 |
+| OpenAI | `gpt-6-luna` | **barato** | 0.10 | 0.01 | 0.125 (30 min) | 0.50 | 0.05 / 0.25 | $0.00165 | 12 121 |
+| OpenAI | `gpt-6.2-sol` | **fuerte** | 2.00 | 0.10 | 2.50 (30 min) | 10.00 | 1.00 / 5.00 | $0.03150 | 635 |
+| OpenAI | `gpt-6.2-astra` | alternativa | 8.00 | 0.40 | 10.00 | 40.00 | 4.00 / 20.00 | $0.12600 | 159 |
+| Gemini | `gemini-3.1-flash-lite` | **barato** | 0.25 | 0.025 | — | 1.50 | 0.125 / 0.75 | $0.00462 | 3 243 |
+| Gemini | `gemini-4-carbon` | **fuerte** | 4.00 ¹ | 0.20 ¹ | — | 20.00 ¹ | 2.00 / 10.00 ¹ | $0.06300 | 238 |
+| Gemini | `gemini-4-hydrogen` | alternativa | 1.50 | 0.075 | — | 7.50 | 0.75 / 3.75 | $0.02363 | 635 |
+
+¹ Precio desde el **2026-12-01** (mañana). Hasta el 30-nov era la mitad ($2 / $10).
+
+**Por qué se elige cada uno:**
+- **Anthropic.** La página dice: "Haiku for simple tasks, Sonnet for most production workloads, and Opus for the most complex reasoning". Fable 5.2 ($8 / $40) cuesta el doble que Opus 5.5 y la página no lo ubica en capacidad, así que no lo propongo. Haiku 5.5 sube a $0.50 / $2.50 con prompts de más de 100 000 tokens; el router bloquea esos prompts.
+- **OpenAI.** La página de modelos describe a Luna como "most efficient… high-volume" y a Sol como "balance intelligence and cost". Astra es "most capable", pero cuesta 4 veces lo que Sol, y con $20 al mes daría unas 159 llamadas típicas. Propongo Sol como el fuerte y dejo Astra para casos puntuales. Los tokens de razonamiento se cobran como salida (está en la guía de razonamiento). La caché es automática, desde 1 024 tokens, y escribirla cuesta 1.25 veces la entrada.
+- **Gemini.** La página describe a Carbon como "most capable reasoning model". Argon cuesta lo mismo que Carbon. 3.1 Flash-Lite es el más barato estable (3.5 Flash-Lite cuesta $0.30 / $2.50). La salida incluye los tokens de "thinking". **Gemini 4 solo tiene caché implícita**, así que el prefijo fijo no se puede forzar a la caché.
+
+**Implementado en el paso 4** (29 de 29 tests pasan en homelab2):
+- `llm.pedir(tarea, proveedor, modelo, prompt, prefijo_fijo=None, max_salida=4000, usar_reserva=False)`.
+- **Antes de llamar** calcula una cota superior del costo: los tokens se estiman como caracteres ÷ 3, toda la entrada al peor precio y la salida al máximo permitido. En una transacción exclusiva de `registro.db` bloquea la llamada si gasto + cota pasaría el tope. Si no, deja la fila "en_curso" con la cota cargada, para que dos llamadas en paralelo no pasen el tope.
+- **Después** guarda los tokens reales (sin caché, lectura y escritura de caché, salida) y el costo real según `precios.yaml`. Si el proveedor falla, la fila queda "error" con costo 0.
+- **Caché por proveedor:**
+  - Anthropic: `cache_control: ephemeral` en el system prompt.
+  - OpenAI: el prefijo va en `instructions` y la caché es automática.
+  - Gemini: `system_instruction`, con caché implícita.
+- **Seguridad:** solo salen modelos con `estado: aprobado` en `precios.yaml`. Hoy todos están en `propuesto`, así que no puede salir ninguna llamada real. Las llaves se pasan explícitas a cada SDK.
+- `pedir_lote()` existe y lanza `NotImplementedError("fase 4")`.
+
+**Puntos a confirmar:**
+1. ¿Se aprueban los 6 modelos (los "barato" y "fuerte")? Si sí, paso esos 6 a `estado: aprobado` y hago la prueba real del paso 7. ¿Quedan las alternativas en `propuesto`?
+2. **Reserva:** hoy el router acepta `usar_reserva=True`, pero todavía no existe el "comando de Lestard". Propuesta: un comando de Telegram `/reserva <proveedor> <monto>` que habilite una cantidad para el mes, quede registrado y sea la única forma de usarla.
+3. Los precios de `gemini-4-carbon` ya son los del 1-dic. Los de `gemini-3.8-flash` suben el 1-ene-2027, pero ese modelo no se propone.
 
 ### 2026-11-29 — PARA REVISIÓN: resumen de los pasos 0 a 3
 **Estado verificado:**
