@@ -3,11 +3,19 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — F1-01 paso 2 casi terminado (falta el script de sudo en homelab2). Paso 3 empezado.
+- Fase: 1 — F1-01 paso 2 hecho y verificado. Paso 3 en curso.
 - Instrucción recibida: F1-02 (respuestas D1–D5), 2026-11-29
-- Necesito de Lestard: correr `~/hq-paso2-sudo.sh` en homelab2, pegar 2 deploy keys en el repo `hq` y revocar las llaves viejas (D5). healthchecks.io sigue pausado.
+- Necesito de Lestard: pegar las 2 deploy keys en el repo `hq`, escribir las 3 llaves de IA en `secrets/.env` y revocar las llaves viejas (D5). healthchecks.io sigue pausado.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F1-01 paso 2 cerrado: verificación
+- `hq-paso2-sudo.sh` corrió bien a las 17:02. Una segunda corrida a las 17:07 se detuvo al principio sin cambiar nada, porque las unidades ya no existían.
+- Ya existen: el usuario `hq` (uid 1001, contraseña bloqueada, sin sudo), `/etc/sudoers.d/hq` (440, validado con `visudo`), `/home/hq/HQ/secrets/.env` (700/600, dueño hq; las 3 llaves de IA vacías y Telegram y healthchecks con valor) y la deploy key `/home/hq/.ssh/github_hq` con su alias `github-hq` y el known_hosts de `api.github.com/meta`. `hq-pendiente.env` quedó destruido con `shred`. El shell de `hq` no tiene ninguna variable de llave o token.
+- Búsqueda de "taait2" en systemd, cron, sudoers y el home:
+  - homelab2: solo quedan `~/centinela-estado` (de Centinela, no se toca según D3) y el comentario de `~/.ssh/respaldo_homelab1.pub` (la llave se reutiliza en el paso 6).
+  - homelab1: solo quedan el archivo final en `~/archivo` y la línea de rrsync en `authorized_keys` (se cambia en el paso 6).
+- Limpieza extra: se borraron el script de sudo ya usado y una entrada de la caché de pip que nombraba el venv viejo.
 
 ### 2026-11-29 — F1-01 paso 2: borrado de TAAIT2 (con el "sí" de Lestard)
 - **Aviso:** Lestard informa que **el repo de GitHub LesTarD-90/taait2.0 ya está eliminado**, en contra de lo que decía F1-01 ("se queda como archivo"). La historia de git completa está dentro de `homelab1:~/archivo/taait2-final-2026-11-29.tar.gz`, que hoy es la única copia del código.
