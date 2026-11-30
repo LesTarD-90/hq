@@ -3,17 +3,26 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — **PARADA 3 con la calibración hecha (F3-06).** El veredicto sigue sin activar. Pasos 1 a 7 hechos; tabla de cierre en la entrada de hoy. Solo falta que Lestard elija los umbrales. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Fase: **3 cerrada (2026-11-29).** Veredicto activo con el juego C (decisión de Lestard). Espero la F4-01; no empiezo la fase 4. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
 - Instrucciones: F3-01 a F3-06.
-- **Necesito de Lestard:** elegir un juego de umbrales (A, B, C u otro) y decir si se activa el veredicto. El 2026-11-30, las cifras de las consolas.
+- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
+- Veredicto de walk-forward: hoy cada corrida guarda el veredicto de su juego de parámetros en el tramo completo. El del walk-forward (cuando hay varios juegos) sale en el resultado de `ejecutar`, pero todavía no queda en el registro.
+- Lote nocturno de intentos: propuesta de 10 por conjunto y 30 en total (decide Lestard).
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
 - Revisar los modelos bloqueados (`claude-opus-5-5`, `gpt-6.2-astra`, `gemini-4-carbon`) con datos de costo por hipótesis.
 - Lotes (`pedir_lote`).
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — Veredicto activo con el juego C (decisión de Lestard); fase 3 cerrada
+- **Lestard eligió el juego C y activar el veredicto.** `config/veredicto.yaml`: `activo: true`, `dsr_minimo: 0.90`, `p_mejor_que_referencia_minimo: 0.75` y, en "no pasa", P(mejor que comprar y mantener) < 0.4. El resto de los criterios sigue igual: Sharpe neto ≥ 0.5, IC bajo > 0, costo de equilibrio ≥ 3×, años ≥ Y_min con meta 1.0, PBO ≤ 0.2 (no pasa > 0.5), DSR < 0.5 no pasa y regla del reservado. Un test fija estos valores.
+- **El veredicto ya se aplica:** cada corrida calcula su veredicto con la N del registro y la dispersión de Sharpe de las corridas de su conjunto, y lo guarda en su resultado (`resultado.veredicto`). Test nuevo; van 90 de 90.
+- **H0001** (comprar y mantener SPY) con el juego C: **"no pasa"** (P(mejor que comprar y mantener) = 0 < 0.4), como se espera de la referencia.
+- **Calibración del juego C** (de la tabla): falsos "pasa" ≤ 0.2 %; Sharpe real 1.0 pasa el 19-37 % y 1.5, el 74-87 % (con N ≤ 100); con N ≈ 400 o más, nada pasa por el criterio de años.
+- **Fase 3 cerrada** (tabla de cierre en la entrada de la F3-06). No empiezo la fase 4 hasta recibir la F4-01.
 
 ### 2026-11-29 — F3-06: calibración del veredicto, tres estados, presupuesto de intentos y cierre de la fase 3
 **Resumen para Lestard (una pantalla).** Simulé 400 búsquedas por celda (solo datos simulados, ningún intento real). Cada búsqueda dura 8.9 años de diarias, con colas gruesas y rachas de volatilidad (GARCH con t de 5). El mercado de referencia se parece a SPY 2016-2024 (Sharpe 0.88, volatilidad 16 %), y las estrategias tienen una correlación de 0.5 con él. Cada celda es una búsqueda de N intentos con a lo sumo una ventaja real; se elige la mejor y se le pasa el veredicto con esa N.
