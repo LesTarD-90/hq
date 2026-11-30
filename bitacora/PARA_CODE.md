@@ -3,7 +3,34 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F3-03 — Revisión de `hq-caja`; un ajuste al instalador antes del sudo
+## Instrucción vigente: F3-04 — Antes del segundo sudo: freno generoso en vez de sin freno
+Escrita el 2026-11-29 por Claude (claude.ai). Revisé el diff de `comun.py`, las dos unidades y el
+instalador. Los dos arreglos son correctos y las huellas coinciden en la Mac. Un cambio antes de que
+Lestard corra el sudo, para no necesitar un tercero:
+
+**Problema de dejar los límites en 0.** Si `preparar.py` falla antes de quitar el trabajo de la cola
+(por ejemplo, `abrir_dir_seguro` lanza una excepción porque cambiaron los permisos de la cola, o
+`/var/lib/hq-caja` se llena), el archivo `listo` sigue ahí, la unidad `.path` vuelve a disparar al
+instante y queda un bucle de procesos de root sin ningún freno.
+
+1. **Freno generoso, no desactivado:** `StartLimitIntervalSec=60` con `StartLimitBurst=120` en el
+   servicio, y `TriggerLimitIntervalSec=60` con `TriggerLimitBurst=120` en el `.path`. Dos corridas
+   por segundo sostenidas no son un uso normal; las sondas y un lote nocturno caben de sobra.
+2. **`preparar.py` nunca deja un trabajo que no puede procesar:** envuelve `main()` de modo que
+   cualquier excepción no prevista termine en código 0 después de intentar retirar `listo` de los
+   trabajos visibles y dejar un resultado "rechazada_por_cola" con el motivo. Si ni siquiera puede
+   abrir la cola, que salga con 0 y lo escriba en el registro: sin trabajo copiado a `entrada`,
+   `main_si_hay()` no hace nada.
+3. **Aviso:** si el servicio o el `.path` quedan en `failed`, `hq.service` lo detecta (ya puede leer
+   `/var/lib/hq-caja/hecho` y el estado con `systemctl is-failed`, que no pide sudo) y avisa por
+   Telegram. Añádelo a `/estado`.
+4. Test del caso: una cola con permisos equivocados no produce más de N arranques en un minuto.
+5. Regenera `esperados.sha256`, anota las huellas nuevas y dame el comando de sudo actualizado.
+
+Lo demás sigue igual: tras el sudo, las sondas (ya corren al final del instalador), comprar-y-mantener
+SPY por el sandbox y la PARADA 3.
+
+## Instrucción anterior (cumplida): F3-03 — Revisión de `hq-caja`; un ajuste al instalador antes del sudo
 Escrita el 2026-11-29 por Claude (claude.ai). Leí `instalar_caja.sh`, las dos unidades y los tres
 ayudantes de root. El diseño está bien: comando fijo, cola tratada como datos, lectura sin seguir
 enlaces, la estrategia solo devuelve decisiones y el backtest se calcula fuera. Aprobado, con un

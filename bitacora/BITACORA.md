@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — `hq-caja` instalado (nota de seguridad 0.5 SAFE), pero la primera prueba de las sondas encontró dos fallos de la unidad. Corregidos en el repo. **Espero el segundo sudo de Lestard.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucciones: F3-01, F3-02 y F3-03.
-- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "3b5a0c271373ed09c045727af02c99fe55afcd0e35c074a5f1aec639afcbb4e9  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas.
+- Fase: 3 — F3-04 aplicada (freno generoso, `preparar` sin trabajos colgados y aviso de falla). **Espero el segundo sudo de Lestard.** Después: las sondas (corren al final del instalador), la prueba del freno, comprar-y-mantener SPY por el sandbox y la PARADA 3. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucciones: F3-01 a F3-04.
+- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "1e2b9fd93f4cfc65820eb3fbc7e58400f42eefe372ebd0d10240164a5b477f80  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas.
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,15 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F3-04: freno generoso, `preparar` nunca deja un trabajo colgado y aviso de falla (PIDO SUDO)
+1. **Freno:** `StartLimitIntervalSec=60` y `StartLimitBurst=120` en `hq-caja.service`; `TriggerLimitIntervalSec=60` y `TriggerLimitBurst=120` en `hq-caja.path`. Un test comprueba que no haya ningún `IntervalSec=0`.
+2. **`preparar.py`** tiene un punto de entrada `ejecutar()` que siempre termina en 0. Ante un error no previsto, vacía `entrada`/`salida`/`actual`, deja "rechazada_por_cola" con el motivo y saca de la cola cada trabajo visible (sin `listo`, la unidad `.path` no vuelve a disparar). Si ni siquiera puede abrir la cola, lo escribe en el registro y sale con 0: sin trabajo en `entrada`, `main_si_hay()` no hace nada y el freno de systemd corta el bucle.
+3. **Aviso:** `hq.service` revisa cada 5 min `systemctl is-failed hq-caja.service hq-caja.path` (sin sudo) y avisa por Telegram una vez por episodio, con el comando para reiniciar. `/estado` muestra una línea "sandbox: … · en cola: N". **Ya funcionó en vivo:** al reiniciar `hq.service` (22:22) vio las dos unidades en `failed` desde la primera prueba y mandó el aviso a Lestard.
+   - Para que Lestard pueda reiniciar tras un aviso, la regla de sudo de `hq-caja` suma `systemctl reset-failed hq-caja.service hq-caja.path` y `systemctl restart hq-caja.path`.
+4. **Tests:** `tests/test_caja_freno.py` comprueba que `estado_caja` lea `is-failed`, que haya un aviso por episodio y que los límites no sean cero. También simula un error de verdad dentro de `preparar` (corriendo sin root) y comprueba que el trabajo sale de la cola y que una cola que es un enlace termina en 0 sin copiar nada. Van **79 de 79**. La prueba en vivo (`scripts/probar_freno.sh`, la corre `lestard` después del sudo): rompe la cola con un enlace, cuenta los arranques en 70 s (deben quedar en 120 por minuto o menos), espera el aviso, deja la cola como estaba y reinicia.
+5. **sha256 nuevos** (iguales en homelab2 y en el clon de la Mac): `preparar.py` be7ba993f08703f89af03d2c1a8a9fc2624156e83d5b99669193a60844d03265, `hq-caja.service` 3b259ac422034d6efbb44b907ea30557e65bce82e988902fe7d845625bdf650b, `hq-caja.path` 19fc82d8875c66e0536d411e4c721eaa3a090bdacfeb89293cd77ae5f1dc99f4 e `instalar_caja.sh` 1e2b9fd93f4cfc65820eb3fbc7e58400f42eefe372ebd0d10240164a5b477f80. Sin cambios: `comun.py` 85951408…42d6, `recoger.py` 14285ab0…4638, `requirements-caja.txt` e5f9c3af…934a y la rueda c48960d4…b4abe.
+- **Pido a Lestard:** `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "1e2b9fd93f4cfc65820eb3fbc7e58400f42eefe372ebd0d10240164a5b477f80  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`
 
 ### 2026-11-29 — `hq-caja` instalado; la prueba encontró dos fallos (PIDO SUDO OTRA VEZ)
 - **Primera instalación (Lestard, 22:09):** los sha256 instalados coinciden con los del commit: `comun.py` c3c71cf7…, `preparar.py` c20a4d77…, `recoger.py` 14285ab0…, `hq-caja.service` cd3e8c3c… y `hq-caja.path` ac321cf7…. `/opt/hq-caja/VERSION`: python 3.14.4, numpy 2.5.5, `requirements-caja.txt` e5f9c3af…. Usuario `hq-caja` (uid 995).
