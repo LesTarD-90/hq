@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — **en la PARADA 3 (umbrales del veredicto).** Sandbox cerrado y probado (todas las sondas contenidas, freno probado en vivo), comprar-y-mantener SPY por el sandbox (H0001, corrida 1) y `config/veredicto.yaml` como propuesta sin activar. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucciones: F3-01 a F3-05.
-- **Necesito de Lestard:** decidir los umbrales de `config/veredicto.yaml` (entrada de hoy) y si se activa. El 2026-11-30, las cifras de las consolas.
+- Fase: 3 — **PARADA 3 con la calibración hecha (F3-06).** El veredicto sigue sin activar. Pasos 1 a 7 hechos; tabla de cierre en la entrada de hoy. Solo falta que Lestard elija los umbrales. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucciones: F3-01 a F3-06.
+- **Necesito de Lestard:** elegir un juego de umbrales (A, B, C u otro) y decir si se activa el veredicto. El 2026-11-30, las cifras de las consolas.
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,108 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F3-06: calibración del veredicto, tres estados, presupuesto de intentos y cierre de la fase 3
+**Resumen para Lestard (una pantalla).** Simulé 400 búsquedas por celda (solo datos simulados, ningún intento real). Cada búsqueda dura 8.9 años de diarias, con colas gruesas y rachas de volatilidad (GARCH con t de 5). El mercado de referencia se parece a SPY 2016-2024 (Sharpe 0.88, volatilidad 16 %), y las estrategias tienen una correlación de 0.5 con él. Cada celda es una búsqueda de N intentos con a lo sumo una ventaja real; se elige la mejor y se le pasa el veredicto con esa N.
+- **Falsos "pasa":** prácticamente **0 %** con A y C; hasta 2.2 % en B con N=1. Nada que no tenga ventaja sobrevive además al tramo reservado.
+- **Lo más importante: con A (la propuesta) casi nada real pasa.** Una ventaja real de Sharpe 0.5 no pasa nunca. Una de **1.0 pasa el 8-18 %** de las veces y una de 1.5, el 55-68 %. Lo que más frena es exigir P(mejor que SPY) ≥ 0.90: en un mercado como 2016-2024, ganarle a tener SPY con 90 % de confianza pide un Sharpe bastante mayor que 0.88.
+- **B** (sin comparar con SPY): Sharpe 1.0 pasa el 84 % con N=1, pero solo el 17-24 % con N de 10 a 100. Sharpe 0.5 pasa el 32 % con N=1. Deja pasar algún falso (2.2 % con N=1).
+- **C** (DSR ≥ 0.90 y P(mejor) ≥ 0.75): falsos ≤ 0.2 %; Sharpe 1.0 pasa el 19-37 % y Sharpe 1.5, el 74-87 %.
+- **Con N=500, nada pasa en ningún juego:** el criterio de años (Y_min) ya no cabe en 8.9 años. El presupuesto real es de **unos 395 intentos** por conjunto con un Sharpe meta de 1.0 (45 con meta 0.75; casi sin límite con 1.5).
+- **La regla del tramo reservado** (Sharpe > 0 y sin derrumbe frente al de trabajo) confirma el 88-97 % de las ventajas reales que pasaron y no confirmó ningún falso, salvo 0.8 % en B con N=1.
+- **Mi lectura (decide Lestard):** C da casi la misma protección que A contra falsos y deja pasar el doble de ventajas reales. Con cualquiera de los tres, la búsqueda tiene que ser corta (decenas de intentos, no cientos) y apuntar a Sharpe ≥ 1.
+
+**Tabla de calibración** (400 simulaciones por celda; el ± es el error al 95 %; "elegida = la real" es cuántas veces la mejor del tramo de trabajo fue la que tenía ventaja):
+#### A propuesta (P(mejor que SPY) >= 0.90)
+| Sharpe real | N | elegida = la real | pasa (real) | pasa (falso) | más datos | no pasa | confirma el reservado (real / falso) |
+|---|---|---|---|---|---|---|---|
+| 0.0 | 1 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 0% | 100% | 0.0% / 0.0% |
+| 0.0 | 10 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 2% | 98% | 0.0% / 0.0% |
+| 0.0 | 100 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 6% | 94% | 0.0% / 0.0% |
+| 0.0 | 500 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 15% | 85% | 0.0% / 0.0% |
+| 0.5 | 1 | 100% | 0.5% ± 0.7% | 0.0% ± 0.5% | 12% | 88% | 0.2% / 0.0% |
+| 0.5 | 10 | 60% | 0.0% ± 0.5% | 0.0% ± 0.5% | 8% | 92% | 0.0% / 0.0% |
+| 0.5 | 100 | 25% | 0.0% ± 0.5% | 0.0% ± 0.5% | 13% | 87% | 0.0% / 0.0% |
+| 0.5 | 500 | 11% | 0.0% ± 0.5% | 0.0% ± 0.5% | 16% | 84% | 0.0% / 0.0% |
+| 1.0 | 1 | 100% | 18.2% ± 3.8% | 0.0% ± 0.5% | 45% | 37% | 16.0% / 0.0% |
+| 1.0 | 10 | 94% | 7.8% ± 2.6% | 0.0% ± 0.5% | 55% | 37% | 7.2% / 0.0% |
+| 1.0 | 100 | 81% | 8.8% ± 2.8% | 0.0% ± 0.5% | 47% | 44% | 8.2% / 0.0% |
+| 1.0 | 500 | 71% | 0.0% ± 0.5% | 0.0% ± 0.5% | 58% | 42% | 0.0% / 0.0% |
+| 1.5 | 1 | 100% | 68.5% ± 4.6% | 0.0% ± 0.5% | 29% | 3% | 66.0% / 0.0% |
+| 1.5 | 10 | 100% | 54.5% ± 4.9% | 0.0% ± 0.5% | 42% | 3% | 52.8% / 0.0% |
+| 1.5 | 100 | 98% | 58.0% ± 4.8% | 0.0% ± 0.5% | 34% | 8% | 54.0% / 0.0% |
+| 1.5 | 500 | 97% | 0.0% ± 0.5% | 0.0% ± 0.5% | 94% | 6% | 0.0% / 0.0% |
+
+#### B sin comparar con SPY
+| Sharpe real | N | elegida = la real | pasa (real) | pasa (falso) | más datos | no pasa | confirma el reservado (real / falso) |
+|---|---|---|---|---|---|---|---|
+| 0.0 | 1 | 0% | 0.0% ± 0.5% | 2.2% ± 1.5% | 48% | 50% | 0.0% / 0.8% |
+| 0.0 | 10 | 0% | 0.0% ± 0.5% | 0.5% ± 0.7% | 49% | 51% | 0.0% / 0.0% |
+| 0.0 | 100 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 50% | 50% | 0.0% / 0.0% |
+| 0.0 | 500 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 51% | 49% | 0.0% / 0.0% |
+| 0.5 | 1 | 100% | 32.2% ± 4.6% | 0.0% ± 0.5% | 60% | 8% | 23.5% / 0.0% |
+| 0.5 | 10 | 60% | 2.5% ± 1.5% | 1.0% ± 1.0% | 59% | 38% | 1.8% / 0.2% |
+| 0.5 | 100 | 25% | 0.5% ± 0.7% | 0.5% ± 0.7% | 54% | 45% | 0.2% / 0.5% |
+| 0.5 | 500 | 11% | 0.0% ± 0.5% | 0.0% ± 0.5% | 49% | 51% | 0.0% / 0.0% |
+| 1.0 | 1 | 100% | 84.2% ± 3.6% | 0.0% ± 0.5% | 16% | 0% | 76.5% / 0.0% |
+| 1.0 | 10 | 94% | 23.5% ± 4.2% | 0.5% ± 0.7% | 70% | 6% | 22.0% / 0.0% |
+| 1.0 | 100 | 81% | 16.5% ± 3.6% | 0.0% ± 0.5% | 64% | 19% | 15.8% / 0.0% |
+| 1.0 | 500 | 71% | 0.0% ± 0.5% | 0.0% ± 0.5% | 76% | 24% | 0.0% / 0.0% |
+| 1.5 | 1 | 100% | 99.0% ± 1.0% | 0.0% ± 0.5% | 1% | 0% | 96.0% / 0.0% |
+| 1.5 | 10 | 100% | 66.2% ± 4.6% | 0.0% ± 0.5% | 34% | 0% | 64.2% / 0.0% |
+| 1.5 | 100 | 98% | 68.2% ± 4.6% | 0.0% ± 0.5% | 29% | 3% | 64.0% / 0.0% |
+| 1.5 | 500 | 97% | 0.0% ± 0.5% | 0.0% ± 0.5% | 98% | 2% | 0.0% / 0.0% |
+
+#### C laxa (DSR >= 0.90, P(mejor) >= 0.75)
+| Sharpe real | N | elegida = la real | pasa (real) | pasa (falso) | más datos | no pasa | confirma el reservado (real / falso) |
+|---|---|---|---|---|---|---|---|
+| 0.0 | 1 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 1% | 99% | 0.0% / 0.0% |
+| 0.0 | 10 | 0% | 0.0% ± 0.5% | 0.2% ± 0.5% | 3% | 97% | 0.0% / 0.0% |
+| 0.0 | 100 | 0% | 0.0% ± 0.5% | 0.2% ± 0.5% | 9% | 90% | 0.0% / 0.0% |
+| 0.0 | 500 | 0% | 0.0% ± 0.5% | 0.0% ± 0.5% | 22% | 78% | 0.0% / 0.0% |
+| 0.5 | 1 | 100% | 3.2% ± 1.7% | 0.0% ± 0.5% | 14% | 82% | 2.0% / 0.0% |
+| 0.5 | 10 | 60% | 0.2% ± 0.5% | 0.0% ± 0.5% | 13% | 87% | 0.0% / 0.0% |
+| 0.5 | 100 | 25% | 0.2% ± 0.5% | 0.2% ± 0.5% | 18% | 81% | 0.2% / 0.0% |
+| 0.5 | 500 | 11% | 0.0% ± 0.5% | 0.0% ± 0.5% | 25% | 75% | 0.0% / 0.0% |
+| 1.0 | 1 | 100% | 37.2% ± 4.7% | 0.0% ± 0.5% | 34% | 28% | 32.2% / 0.0% |
+| 1.0 | 10 | 94% | 21.2% ± 4.0% | 0.0% ± 0.5% | 49% | 30% | 20.2% / 0.0% |
+| 1.0 | 100 | 81% | 19.0% ± 3.8% | 0.0% ± 0.5% | 45% | 36% | 18.5% / 0.0% |
+| 1.0 | 500 | 71% | 0.0% ± 0.5% | 0.0% ± 0.5% | 64% | 36% | 0.0% / 0.0% |
+| 1.5 | 1 | 100% | 86.5% ± 3.3% | 0.0% ± 0.5% | 12% | 1% | 83.5% / 0.0% |
+| 1.5 | 10 | 100% | 74.0% ± 4.3% | 0.0% ± 0.5% | 24% | 2% | 72.2% / 0.0% |
+| 1.5 | 100 | 98% | 74.8% ± 4.3% | 0.0% ± 0.5% | 20% | 6% | 70.5% / 0.0% |
+| 1.5 | 500 | 97% | 0.0% ± 0.5% | 0.0% ± 0.5% | 96% | 4% | 0.0% / 0.0% |
+
+400 simulaciones por celda; 396 s de cálculo
+
+**Ajustes al diseño (F3-06, propuesta; decide Lestard):**
+1. **Comparación pareada con comprar-y-mantener:** `metricas.frente_a_referencia` hace un bootstrap de bloques con **las mismas fechas** en las dos series. Da la diferencia de Sharpe con su IC 95 %, P(la estrategia es mejor), y alfa anual, su t y beta frente al símbolo (regresión, solo como métrica). Va en el informe de cada corrida. En el veredicto: "pasa" pide P ≥ `p_mejor_que_referencia_minimo`, y P < 0.5 es "no pasa".
+2. **Caída como métrica, no como umbral:** `metricas.caida_y_exposicion` da la caída máxima histórica, la mediana y el percentil 95 de la caída por remuestreo de bloques, y la **exposición máxima compatible con un límite de caída** (límite ÷ caída p95). Los límites de 10/20/30 % son ejemplos; el motor no fija ni aplica ninguno.
+3. **Regla del tramo reservado escrita antes de abrirlo** (`config/veredicto.yaml`, `reservado`): Sharpe neto del tramo reservado > 0, y ≥ Sharpe de trabajo − 1.96·√(1/años_res + 1/años_trab). Una apertura por hipótesis, sin segunda vuelta (ya lo exige el registro).
+
+**Tres estados** (`motor/veredicto.py` y `config/veredicto.yaml`):
+- **"no pasa"** manda sobre los otros dos: mira el futuro, DSR < 0.5, Sharpe neto ≤ 0, pierde con los costos estimados, P(mejor que comprar y mantener) < 0.5, o PBO > 0.5. Se archiva.
+- **"pasa"**: cumple todos los criterios y puede pedir una apertura del tramo reservado.
+- **"más datos"**: todo lo demás. No entra a paper; puede reevaluarse cuando haya más historia, y esa reevaluación cuenta como un intento más.
+- H0001 (comprar y mantener SPY) daría **"no pasa"**: no puede ser mejor que sí misma (P = 0).
+
+**Presupuesto de intentos:** `registro.presupuesto(años, meta)` da el N máximo con Y_min ≤ años, y `registro.uso_por_conjunto` lo cruza con lo usado. `/estado` ya muestra **"intentos SPY/1Day: 1 / 396"**. Propuesta para la fase 4: un lote nocturno de como mucho 10 intentos por conjunto y 30 en total.
+
+**Tests:** 88 de 88 (tres estados, presupuesto, uso por conjunto, comparación pareada, caída y que la calibración corre). `hq.service` se reinició a las 22:58 y está activo.
+
+**FASE 3: TABLA DE CIERRE** (el veredicto queda pendiente de la decisión de Lestard)
+| Qué | Dónde | Comprobación |
+|---|---|---|
+| Sandbox (c) `hq-caja`: usuario propio, sin red, sin `/home/hq`, solo `salida` escribible (tmpfs de 300 MB), 1 GB, 2 CPU, cola de solo datos validada por root, freno 120/60 s | `/etc/systemd/system/hq-caja.{service,path}`, `/usr/local/lib/hq-caja/`, `/opt/hq-caja` | 0.5 SAFE; 12 sondas contenidas; freno en vivo con 119 arranques en 70 s y aviso por Telegram; huellas = commit |
+| Datos: `lab_velas.db` en solo lectura, corte reservado desde el 2024-11-28, XLF desde el 2016-09-20, ajuste por dividendos en escalones, límite conocido de SPY | `datos/mercado/`, `config/datos.yaml`, `motor/datos.py` | sha256 e `integrity_check`; tests del corte, la exclusión y el ajuste |
+| Registro de intentos: hipótesis selladas, corridas de un solo cierre, aperturas de un solo uso, presupuesto | `registro.db`, `motor/registro.py` | triggers probados; `/estado` muestra 1 / 396 |
+| Núcleo: retornos, volatilidad, backtest con desfase propio y [0, 1], costos aparte, prueba de truncamiento, walk-forward, plantilla | `motor/` | módulos 1, 24 y 60 reproducidos |
+| Métricas: IC por bootstrap, t/p/potencia, Holm/BH/BHY, PSR/DSR, PBO, colas, VaR/ES/Kupiec, Kelly, costos, capacidad, comparación pareada, caída y exposición | `motor/metricas.py`, `motor/simulacion.py` | DSR 0.4495, vara 1.024, t 1.50, log-normal exacto |
+| Veredicto: tres estados, sin activar | `config/veredicto.yaml`, `motor/veredicto.py` | calibración con 19 200 simulaciones |
+| Único resultado real: H0001, comprar y mantener SPY | corrida 1 | total = precio final / inicial − 1 (diferencia 1.8e-15) |
+| `hq.service` con el motor corriendo | — | 122 MB (pico 125 MB); motor 90 MB; caja 17 MB |
+- **Incidentes de la fase:** dos sudo de más por fallos de la unidad (freno y permisos, y después las rutas escribibles); `hq.service` caído 40 s por un error mío al editar; avisos falsos del sandbox, corregidos antes de que salieran.
+- **Pendiente para Lestard:** los umbrales del veredicto. Para la fase 4: el lote nocturno de intentos y la caché de `gpt-6.2-sol`.
 
 ### 2026-11-29 — Sandbox cerrado y probado; comprar-y-mantener SPY; PARADA 3 (umbrales para Lestard)
 **Reinstalación de las 22:34 (Lestard):** huellas instaladas iguales al commit (`comun.py` 03863d66…, `preparar.py` be7ba993…, `recoger.py` 14285ab0…, `hq-caja.service` 4c436c06…, `hq-caja.path` 19fc82d8…), nota **0.5 SAFE**, `salida` montado como `tmpfs size=300M,mode=700,uid=995,gid=982,nosuid,nodev,noexec`.

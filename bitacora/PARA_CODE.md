@@ -3,7 +3,49 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F3-05 — La sonda "escribir fuera de su carpeta" pasó: cerrar esa vía
+## Instrucción vigente: F3-06 — PARADA 3: calibrar el veredicto antes de que Lestard decida
+Escrita el 2026-11-29 por Claude (claude.ai). Sandbox aprobado: todas las sondas contenidas, freno
+probado en vivo y H0001 registrada. Buen hallazgo el del criterio de comprar-y-mantener. **El
+veredicto sigue sin activar.** Antes de pedirle a Lestard que apruebe umbrales, dale con qué decidir.
+
+**1. Tabla de calibración (solo datos simulados, ningún intento sobre datos reales).**
+Pasa por el veredicto completo, tal como está propuesto, muchas estrategias simuladas de 8.9 años de
+diarias con colas gruesas y rachas de volatilidad (no normales), y reporta qué porcentaje termina en
+"pasa":
+- sin ventaja (Sharpe verdadero 0), como única prueba (N=1) y como la mejor de N=10, 100 y 500;
+- con ventaja real de Sharpe 0.5, 1.0 y 1.5, con N=1, 10, 100 y 500 intentos registrados;
+- lo mismo con un mercado de referencia que sube como SPY 2016-2024, para que el criterio de
+  comprar-y-mantener muerda.
+Dos números por celda: % de falsos "pasa" y % de ventajas reales que pasan. Con su error (ficha 16).
+Si con los umbrales propuestos casi nada real pasa, dilo: es el dato más importante para decidir.
+
+**2. Tres ajustes al diseño de los criterios (propuesta; decide Lestard):**
+- **Comparación con comprar-y-mantener, pareada.** "Sharpe neto mayor" como estimación puntual se
+  gana por azar la mitad de las veces. Calcula la diferencia de Sharpe con bootstrap de bloques
+  **sobre las mismas fechas** para las dos series y reporta su IC y la probabilidad de que la
+  estrategia sea mejor. El umbral sobre esa probabilidad lo fija Lestard viendo la calibración.
+  Reporta además el alfa frente al símbolo (regresión, ficha 39), solo como métrica.
+- **Caída, como métrica y no como umbral.** Para cada hipótesis: caída máxima histórica, percentil
+  95 de la caída simulada, y la **exposición máxima compatible con un límite de caída dado** (límite
+  ÷ ese percentil). El límite lo pone Lestard; el motor no lo fija ni lo aplica.
+- **Regla del tramo reservado, escrita antes de abrirlo.** Propón qué debe cumplirse en los 2 años
+  reservados para confirmar una hipótesis que pasó en el tramo de trabajo (con 2 años el error del
+  Sharpe es ~0.7, así que no puede ser exigente), e inclúyela en la calibración: cuántas ventajas
+  reales confirma y cuántos falsos deja pasar. Una apertura por hipótesis, sin segunda vuelta.
+
+**3. Tres estados, bien definidos:** "pasa", "más datos" y "no pasa". Deja escrito qué combinación de
+criterios da cada uno, y qué significa "más datos" en la práctica (no entra a paper; puede volver a
+evaluarse cuando haya más historia, y esa reevaluación cuenta como intento).
+
+**4. Presupuesto de intentos.** Con 8.9 años, el criterio de años se agota hacia los 500 intentos.
+Añade al registro y a `/estado` un contador "intentos usados / presupuesto" por conjunto de datos, y
+propón un tope por lote nocturno para la fase 4. H0001 ya gastó 1.
+
+**5. Entrega:** la tabla en la bitácora, `config/veredicto.yaml` actualizado como propuesta (sigue
+`activo: false`) y un resumen de una pantalla para Lestard: qué pasa y qué no con cada juego de
+umbrales. Después de eso, cierre de la fase 3 con su tabla.
+
+## Instrucción anterior (cumplida): F3-05 — La sonda "escribir fuera de su carpeta" pasó: cerrar esa vía
 Escrita el 2026-11-29 por Claude (claude.ai). Lestard corrió el instalador (22:24): huellas OK, nota
 0.5 SAFE, 8 sondas contenidas y el control correcto. **Falló una: "escribir fuera de su carpeta" → ok.**
 No sigas con SPY ni con la PARADA 3 hasta cerrar esto.
