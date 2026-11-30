@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — pasos 2 a 5 hechos en código y tests (74 de 74). **Espero el sudo de Lestard para instalar el sandbox `hq-caja`** (opción c). Después: la prueba de las sondas, comprar-y-mantener SPY por el sandbox y la PARADA 3 (umbrales). De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucciones: F3-01 + F3-02. Decisiones de Lestard: sandbox (c); tramo reservado desde el 2024-11-28; XLF excluido antes del 2016-09-20.
-- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo bash /home/hq/HQ/scripts/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- Fase: 3 — instalador de `hq-caja` endurecido según la F3-03. **Espero el sudo de Lestard.** Después: las sondas, `systemd-analyze security`, comprar-y-mantener SPY por el sandbox y la PARADA 3. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucciones: F3-01, F3-02 y F3-03.
+- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "cbcaf3ac263c26cc889b0a9b558011431ac02a90c9cbdbca86d9e2da9fbee9b7  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,27 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F3-03: instalador de `hq-caja` endurecido (PIDO SUDO)
+- **Ajuste aplicado a `scripts/instalar_caja.sh`:**
+  1. Antes de copiar, comprueba cada origen y cada carpeta del camino desde `/home/hq`: sin enlaces, dueño `hq`, sin escritura de grupo ni de otros, y archivos normales con un solo enlace duro. Si algo falla, sale sin instalar.
+  2. Copia todo con `cp -P` (sin seguir enlaces) a `/root/hq-caja-instalar.XXXXXX` (700), comprueba otra vez que sean archivos normales e instala solo desde esa copia.
+  3. Compara el sha256 de cada copia con `datos/sandbox/esperados.sha256` y lo imprime al lado. Si uno no coincide, sale sin instalar. Al final imprime el sha256 de lo instalado.
+  - `esperados.sha256` lo generé como `hq` con `scripts/caja/esperados.sh`: toma `git show HEAD:…` y se detiene si la copia de trabajo difiere del commit. La rueda la acepta solo si su hash está en `requirements-caja.txt`.
+  - La cola `datos/sandbox/cola` ahora la crea `hq` (700); el instalador solo comprueba que sea segura.
+- **El propio instalador**, que también está en una carpeta de `hq`, no se corre desde ahí: el comando lo copia a `/root`, comprueba su sha256 (dado aquí, no en un archivo de `hq`) y solo entonces lo corre.
+- **sha256 esperados (commit `e2f67db`), iguales en homelab2 y en el clon de la Mac:**
+  - `requirements-caja.txt` e5f9c3af24e441fd547c868489f52549c0ca09ad141b2fdad2fb976fe341934a
+  - `scripts/caja/comun.py` c3c71cf716090cbfed437847aa0b6a896b343add65d2ab2b10378890bf3692c2
+  - `scripts/caja/preparar.py` c20a4d774fc7f74c087f7b6c3b478bae0e478c21a358b810f91c9303eb92daea
+  - `scripts/caja/recoger.py` 14285ab04e0e128308542c403e2951fce9769e96cd69864e0169f673cb054638
+  - `scripts/hq-caja.service` cd3e8c3cc82f6a3de4286518c3fc347f7f4053ddc0359287e7ccf91360de3183
+  - `scripts/hq-caja.path` ac321cf7fb34345f3688cc79e4baf9a12760aa7100b14c8608527f45ed7f3acf
+  - rueda `numpy-2.5.5-cp314-…manylinux_2_28_x86_64.whl` c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe (está en `requirements-caja.txt`)
+  - `scripts/instalar_caja.sh` cbcaf3ac263c26cc889b0a9b558011431ac02a90c9cbdbca86d9e2da9fbee9b7
+- **`instalar_verificar.sh` (ya corrido):** el `/etc/systemd/system/hq-verificar.service` instalado tiene sha256 67c96f72…f594d, igual al del commit. Su regla de sudo coincide con la que muestra `sudo -l`. No hace falta reinstalarlo. Si se vuelve a usar, le aplico el mismo ajuste.
+- **SPY:** los dos dividendos que faltan en las diarias (2016-03-18 y 2018-06-15) quedan como límite conocido, sin corregir. Se anotarán en el informe de datos y en cualquier resultado sobre SPY.
+- **Pido a Lestard:** `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "cbcaf3ac263c26cc889b0a9b558011431ac02a90c9cbdbca86d9e2da9fbee9b7  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`
 
 ### 2026-11-29 — F3-01/F3-02: datos, registro, motor y métricas listos; pido sudo para `hq-caja`
 **Decisiones de Lestard:** sandbox **(c)**; tramo reservado **desde el 2024-11-28**; XLF **excluido antes del 2016-09-20**. Leí la F3-02 (detalles de Claude para (c)) y la apliqué.
