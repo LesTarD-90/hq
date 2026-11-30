@@ -17,7 +17,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 
 ### 2026-11-29 — Fichas 15 y 18 nuevas; las de riesgo, corregidas por Claude
 - Claude movió las viñetas de stops, topes y tamaño de posición de "Qué cambia en HQ" a "Preguntas abiertas → Para decidir Lestard" en las fichas 08, 15, 17, 18 y 19. También pasó todas las citas a la forma `archivo.py:funcion`. Commit y push sin editarlas: 15 y 18 nuevas; 01, 08, 17, 19, 20 y 24 modificadas. La 58 no cambió en git.
-- `indexar`: 9 fichas y 63 secciones, sin rechazos. `estado`: **0 avisos**. Las 9 fichas citan 75 pares `archivo.py:funcion` y todos existen.
+- `indexar`: 9 fichas y 63 secciones, sin rechazos. `estado`: **0 avisos**. Las 9 fichas citan 90 pares `archivo.py:funcion` y todos existen.
 - **Revisión del criterio de riesgo:** busqué stop, tope por posición, tamaño de posición, Kelly, apalancamiento y pérdida diaria fuera de "Preguntas abiertas". Lo que queda es contenido del tema del módulo 15 (Kelly) y una frase de "Reglas prácticas" de la 19 sobre qué estimación es confiable. Ninguna es una regla de riesgo para HQ. En "Qué cambia en HQ" de la 15 solo quedan métricas y el veredicto del motor ("si el extremo bajo del intervalo de Kelly es ≤ 0, la ventaja no está demostrada"), que es investigación. Lo veo bien.
 - **Búsquedas de prueba:** "Sharpe deflactado" → ficha 58 primero; "log return" → ficha 01 primero. "criterio de Kelly" → ficha 15; "valor en riesgo" → ficha 18. Tests: 48 de 48.
 
