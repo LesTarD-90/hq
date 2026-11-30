@@ -1,0 +1,26 @@
+# Umbrales del veredicto (F3-01 paso 6). PROPUESTA de Claude Code, SIN ACTIVAR: los decide Lestard.
+# Con activo: false el motor calcula cada criterio y lo muestra, pero no da ningún veredicto.
+activo: false
+
+criterios:
+  # Obligatorio, no es un umbral: si la decisión cambia al cortar el futuro, se rechaza (ficha 24).
+  truncamiento: obligatorio
+  # Sharpe deflactado con la N del registro (intentos sobre el mismo conjunto de datos), ficha 58.
+  # 0.95 = el resultado supera la vara de su propia búsqueda con 95 % de confianza.
+  dsr_minimo: 0.95
+  # Sharpe neto anual mínimo: walk-forward fuera de muestra si hubo varios juegos de parámetros;
+  # del tramo completo si hubo uno solo (no hubo elección).
+  sharpe_neto_minimo: 0.5
+  # El extremo bajo del IC 95 % del Sharpe neto (bootstrap de bloques) debe ser mayor que esto.
+  ic95_sharpe_bajo_minimo: 0.0
+  # Costo de equilibrio (lo que aguanta por unidad operada) contra el costo estimado por unidad
+  # (medio spread + comisión de config/motor.yaml): debe ser al menos este múltiplo (ficha 60).
+  costo_equilibrio_multiplo: 3
+  # Años de datos al menos Y_min = (M_N / Sharpe meta)^2, para que la suerte de N intentos no llegue
+  # al Sharpe meta (ficha 58).
+  sharpe_meta_anual: 1.0
+  # Con varias versiones: probabilidad de sobreajuste (CSCV) como mucho esto (ficha 58).
+  pbo_maximo: 0.2
+  # Debe superar en Sharpe neto a comprar-y-mantener el mismo símbolo en el mismo tramo. Sin esto,
+  # tener el ETF ya "pasa" todos los demás criterios (ver la bitácora).
+  supera_comprar_y_mantener: true

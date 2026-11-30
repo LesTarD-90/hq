@@ -285,3 +285,20 @@ def test_ajuste_5min_cuadra_con_las_diarias(simbolo):
     pos = {f: i for i, f in enumerate(a0["fecha"])}
     k = np.array([pos[f] - 1 for f, _ in aj.escalones])
     assert np.median(ea[k]) < 0.25 * np.median(e0[k])
+
+
+def test_veredicto_sin_activar_no_decide():
+    from motor import veredicto
+    inf = {"resumen": {"periodos": 2520, "anios": 10.0, "sharpe": {"valor": 0.9, "ic95": (0.3, 1.5)}},
+           "colas": {"asimetria": 0.0, "curtosis": 3.0}, "costos": {"costo_equilibrio": 1.0},
+           "truncamiento": {"pasa": True}}
+    v = veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, sharpe_referencia=0.9)
+    assert v["veredicto"].startswith("sin activar")
+    sin_ref = {x["criterio"]: x["cumple"] for x in v["criterios"]}
+    assert sin_ref["supera_comprar_y_mantener"] is False and sin_ref["dsr"] is True
+    cfg = dict(veredicto.leer(), activo=True)
+    assert veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, sharpe_referencia=0.9,
+                             cfg=cfg)["veredicto"] == "no pasa"
+    inf["truncamiento"]["pasa"] = False
+    assert veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, sharpe_referencia=None,
+                             cfg=cfg)["veredicto"] == "no pasa"
