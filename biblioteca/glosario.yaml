@@ -73,3 +73,10 @@ filtro: filter
 ejecucion: execution
 microestructura: microstructure
 creador: maker
+transaccion: [transaction, trading]
+costo: cost
+coste: cost
+operacion: trade
+operaciones: trades
+deficit: shortfall
+implementacion: implementation
