@@ -52,8 +52,10 @@ def estado() -> dict:
     lista, errores = fichas.todas(FICHAS)
     con_ficha = sorted(f.modulo for f in lista)
     con_codigo = sorted(codigo.modulos_con_codigo(ruta_curso()))
+    avisos = [a for f in lista for a in fichas.comprobar(f, ruta_curso())]
     return {
         "fichas": con_ficha, "fichas_con_error": errores, "codigo": con_codigo,
+        "avisos_referencias": avisos,
         "lote_a_sin_ficha": [m for m in LOTE_A if m not in con_ficha],
         "lote_a_sin_codigo": [m for m in LOTE_A if m not in con_codigo],
         "indice": INDICE.exists(),
@@ -72,6 +74,10 @@ def cmd_estado(a):
         print(f"Lote A sin código: {_rangos(e['lote_a_sin_codigo'])}")
     for err in e["fichas_con_error"]:
         print(f"Ficha con error: {err}")
+    if e["fichas"]:
+        print(f"Referencias al código: {len(e['avisos_referencias'])} avisos")
+    for av in e["avisos_referencias"]:
+        print(f"  aviso: {av}")
     print(f"Índice: {'sí' if e['indice'] else 'no (python -m biblioteca indexar)'}")
     return 0
 

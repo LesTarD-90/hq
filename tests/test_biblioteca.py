@@ -239,3 +239,21 @@ def test_git_no_tiene_el_curso():
         if a.endswith(".py"):
             primera = (RAIZ / a).read_text(encoding="utf-8", errors="replace")[:200]
             assert "QuantFinanceToGo" not in primera, f"{a} parece del curso"
+
+
+def test_comprobar_referencias(tmp_path):
+    curso = tmp_path / "curso"
+    _py(curso, 58, "example.py", "def deflated_sharpe(sr):\n    return sr\n")
+    fch = tmp_path / "fichas"
+    fch.mkdir()
+    texto = FICHA.format(n=58, titulo="t", idea="i", prio="A", para="motor")
+    texto = texto.replace("archivos: [example.py]", "archivos: [example.py, falta.py]")
+    texto = texto.replace("- example.py:f", "- `example.py:deflated_sharpe` bien\n- `example.py:no_existe`\n- `otro.py:g`")
+    (fch / "modulo-58.md").write_text(texto, encoding="utf-8")
+    f = fichas.leer(fch / "modulo-58.md")
+    avisos = fichas.comprobar(f, curso)
+    assert len(avisos) == 3
+    assert any("falta.py" in a for a in avisos)
+    assert any("example.py:no_existe" in a for a in avisos)
+    assert any("otro.py:g" in a for a in avisos)
+    assert not any("deflated_sharpe" in a for a in avisos)

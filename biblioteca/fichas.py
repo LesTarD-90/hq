@@ -85,3 +85,47 @@ def todas(carpeta: Path) -> tuple[list, list]:
         except (FichaInvalida, yaml.YAMLError) as e:
             errores.append(str(e))
     return fichas, errores
+
+
+_REF = re.compile(r"([A-Za-z0-9_\-]+\.py):([A-Za-z_]\w*)")
+
+
+def referencias(f: Ficha) -> tuple[list[str], list[tuple[str, str]]]:
+    """(archivos del YAML, pares (archivo, función) citados en el texto de la ficha)."""
+    archivos = [str(a) for a in (f.meta.get("archivos") or [])]
+    citas = []
+    for _, texto, _ in f.secciones:
+        for m in _REF.finditer(texto):
+            if (m.group(1), m.group(2)) not in citas:
+                citas.append((m.group(1), m.group(2)))
+    return archivos, citas
+
+
+def comprobar(f: Ficha, curso: Path) -> list[str]:
+    """Avisos por archivos o funciones citados que no existen en curso/modulo-NN/."""
+    import ast
+
+    carpeta = curso / f"modulo-{f.modulo:02d}"
+    avisos = []
+    if not carpeta.is_dir():
+        return [f"modulo-{f.modulo:02d}: no hay código del curso para comprobar"]
+    archivos, citas = referencias(f)
+    for a in archivos:
+        if not (carpeta / a).is_file():
+            avisos.append(f"modulo-{f.modulo:02d}: 'archivos' cita {a}, que no existe")
+    nombres: dict[str, set[str]] = {}
+    for archivo, funcion in citas:
+        ruta = carpeta / archivo
+        if not ruta.is_file():
+            avisos.append(f"modulo-{f.modulo:02d}: cita {archivo}:{funcion}, pero {archivo} no existe")
+            continue
+        if archivo not in nombres:
+            try:
+                arbol = ast.parse(ruta.read_text(encoding="utf-8"))
+                nombres[archivo] = {n.name for n in ast.walk(arbol)
+                                    if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef))}
+            except SyntaxError:
+                nombres[archivo] = set()
+        if funcion not in nombres[archivo]:
+            avisos.append(f"modulo-{f.modulo:02d}: cita {archivo}:{funcion}, pero esa función no existe")
+    return avisos

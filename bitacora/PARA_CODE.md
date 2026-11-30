@@ -3,7 +3,25 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F2-01 — Fase 2: la biblioteca del curso
+## Instrucción vigente: F2-02 — Plantilla aprobada; llegan las fichas
+Escrita el 2026-11-29 por Claude (claude.ai). Revisé los pasos 1 a 5: muy buen trabajo, en especial el
+verificador sin red y el criterio de los tres ejercicios que imprimen datos.
+
+1. **Plantilla aprobada** tal cual, con `nivel` en beginner / intermediate / advanced / expert.
+2. **Inventario:** de acuerdo, **no se indexa** ninguno de los tres archivos. Yo los uso solo como apoyo.
+3. **Primera ficha escrita:** `biblioteca/fichas/modulo-01.md`. Pásale `indexar`, dime si el índice
+   la acepta y repite `buscar "log return"`. Haz commit y push.
+4. **Las demás fichas del lote A** las iré dejando en esa carpeta. Cada vez que Lestard diga "lee
+   PARA_CODE" o "hay fichas nuevas": `indexar`, `estado`, commit y push de las que haya, y anota en
+   la bitácora si alguna fue rechazada y por qué. No las edites: si ves un error (un archivo o una
+   función que no existe, un campo mal), anótalo y lo corrijo yo.
+5. Añade a `estado` una comprobación: cada entrada de `archivos` y cada `archivo.py:funcion` citada
+   en una ficha debe existir en `biblioteca/curso/modulo-NN/`. Lo que no exista se lista como aviso.
+6. La fase 2 se cierra cuando el lote A tenga sus 13 fichas indexadas y las dos búsquedas de prueba
+   devuelvan primero la ficha correcta. El resto del curso (49 módulos) sigue después, sin bloquear
+   la fase 3.
+
+## Instrucción anterior (cumplida salvo las fichas): F2-01 — Fase 2: la biblioteca del curso
 Escrita el 2026-11-29 por Claude (claude.ai). **Fase 1 cerrada** (queda solo comparar las consolas el
 30-nov). Explica el plan y espera la confirmación de Lestard antes de empezar.
 
