@@ -43,6 +43,7 @@ ssh homelab2 'sudo systemctl --no-pager status hq'             # estado
 ssh homelab2 'sudo journalctl --no-pager -n 200 -u hq'         # log
 ssh homelab2 'sudo systemctl start respaldo-hq.service'        # respaldo manual
 ssh -t homelab2 'sudo -u hq -i'                                # shell como hq
+ssh -t homelab2 'sudo -u hq -i bash -c "cd ~/HQ && agy"'      # agy (siempre desde ~/HQ: nunca confiar en /home/hq)
 ```
 
 ## Respaldos

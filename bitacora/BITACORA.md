@@ -12,6 +12,10 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 
 ## Entradas (la más nueva arriba)
 
+### 2026-11-29 — `agy` se abre siempre desde `/home/hq/HQ`
+- Con `sudo -u hq -i agy`, `agy` arranca en `/home/hq` y pide confiar en esa carpeta. **No hay que aceptarlo**, porque daría lectura sobre los secretos. Se comprobó que `trustedWorkspaces` sigue siendo solo `/home/hq/HQ` y que las 14 reglas deny siguen ahí.
+- Comando correcto para Lestard: `ssh -t homelab2 'sudo -u hq -i bash -c "cd ~/HQ && agy"'`. Va en el README.
+
 ### 2026-11-29 — `agy`: plan confirmado
 - Lestard confirma que `agy` muestra el plan **Pro** (Google AI Pro), como pedía la F1-05. No sabe qué modelo usa: le pedí abrir `/model` dentro de `agy`, que muestra el actual. También le indiqué dónde ver el gasto en cada consola para comparar con la prueba real.
 
