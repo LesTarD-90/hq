@@ -9,11 +9,14 @@ import logging
 import os
 import shutil
 import signal
+import re
 import socket
+import subprocess
 import sys
 import threading
 import time
 from datetime import datetime, timezone
+from pathlib import Path
 
 import httpx
 
@@ -22,6 +25,25 @@ from . import registro, secretos
 from .telegram import Telegram, despachar
 
 log = logging.getLogger("hq")
+UNIDADES_CAJA = ("hq-caja.service", "hq-caja.path")
+COLA_CAJA = Path(__file__).resolve().parent.parent / "datos" / "sandbox" / "cola"
+REINICIO_CAJA = ("ssh -t homelab2 'sudo systemctl reset-failed hq-caja.service hq-caja.path "
+                 "&& sudo systemctl restart hq-caja.path'")
+
+
+def estado_caja(correr=subprocess.run) -> dict:
+    """Estado del sandbox sin sudo: `systemctl is-failed` y el tamaño de la cola (F3-04)."""
+    try:
+        r = correr(["systemctl", "is-failed", *UNIDADES_CAJA], capture_output=True, text=True, timeout=10)
+        estados = dict(zip(UNIDADES_CAJA, r.stdout.split()))
+    except (OSError, subprocess.SubprocessError):
+        estados = {}
+    try:
+        en_cola = sum(1 for p in COLA_CAJA.iterdir() if re.match(r"^\d{14}-[0-9a-f]{8}$", p.name))
+    except OSError:
+        en_cola = None
+    return {"unidades": estados, "en_cola": en_cola,
+            "falla": any(v == "failed" for v in estados.values())}
 INTERVALO_PING = 300      # 5 min
 SALIDA_CONFIG = 78
 
@@ -35,6 +57,7 @@ class Servicio:
         self.inicio = datetime.now(timezone.utc)
         self.ultimo_ping: tuple[datetime, bool] | None = None
         self.presupuesto = gasto.leer_presupuesto()
+        self.caja_avisada = False
         gasto.abrir().close()  # crea el esquema si falta
 
     # ---- comandos ----
@@ -68,7 +91,27 @@ class Servicio:
                 f"disco libre: {disco.free / 1e9:.0f} GB\n"
                 f"healthchecks: {ping}\n"
                 f"Llaves de IA cargadas — {llaves}\n"
-                f"registro.db: {tam:.2f} MB" + self._texto_bloqueados())
+                f"registro.db: {tam:.2f} MB\n" + self._texto_caja() + self._texto_bloqueados())
+
+    def _texto_caja(self) -> str:
+        e = estado_caja()
+        u = ", ".join(f"{k.split('.')[-1]} {v}" for k, v in e["unidades"].items()) or "desconocido"
+        cola = "?" if e["en_cola"] is None else e["en_cola"]
+        return f"sandbox: {u} · en cola: {cola}" + ("  ⚠️ EN FALLA" if e["falla"] else "")
+
+    def revisar_caja(self) -> None:
+        """Si hq-caja.service o hq-caja.path quedan en failed, un aviso por episodio."""
+        e = estado_caja()
+        if not e["falla"]:
+            self.caja_avisada = False
+            return
+        if self.caja_avisada:
+            return
+        caidas = [k for k, v in e["unidades"].items() if v == "failed"]
+        if self.tg.enviar("HQ: el sandbox quedó en falla (" + ", ".join(caidas) + "). Las corridas no "
+                          "avanzan. Para reiniciarlo, después de revisar el log:\n" + REINICIO_CAJA):
+            self.caja_avisada = True
+            log.warning("sandbox en falla: %s (aviso enviado)", ", ".join(caidas))
 
     def _texto_bloqueados(self) -> str:
         conn = gasto.abrir()
@@ -177,7 +220,7 @@ class Servicio:
         self.revisar_modelos()
         while not self.parar.is_set():
             self.ping()
-            for tarea in (self.revisar_avisos, self.aviso_precios_mensual):
+            for tarea in (self.revisar_avisos, self.aviso_precios_mensual, self.revisar_caja):
                 try:
                     tarea()
                 except Exception:

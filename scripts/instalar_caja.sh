@@ -99,7 +99,7 @@ systemd-analyze verify /etc/systemd/system/hq-caja.service /etc/systemd/system/h
 tmp=$(mktemp)
 cat > "$tmp" <<'REGLA'
 # HQ: mirar el sandbox de estrategias (F3-01)
-lestard ALL=(root) NOPASSWD: /usr/bin/systemctl --no-pager status hq-caja.service, /usr/bin/systemctl --no-pager status hq-caja.path, /usr/bin/systemd-analyze security hq-caja.service
+lestard ALL=(root) NOPASSWD: /usr/bin/systemctl --no-pager status hq-caja.service, /usr/bin/systemctl --no-pager status hq-caja.path, /usr/bin/systemd-analyze security hq-caja.service, /usr/bin/systemctl reset-failed hq-caja.service hq-caja.path, /usr/bin/systemctl restart hq-caja.path
 lestard ALL=(root) NOEXEC: NOPASSWD: /usr/bin/journalctl --no-pager -u hq-caja, /usr/bin/journalctl --no-pager -n 200 -u hq-caja
 REGLA
 visudo -cf "$tmp"

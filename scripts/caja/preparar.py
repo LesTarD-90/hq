@@ -92,5 +92,41 @@ def main():
     return 0
 
 
+def retirar_todo(motivo):
+    """Último recurso (F3-04): ante un error no previsto, quitar `listo` de cada trabajo visible y
+    dejar su resultado, para que la unidad .path no vuelva a disparar en bucle."""
+    try:
+        cola_fd = abrir_dir_seguro(COLA, HQ.pw_uid)
+    except Exception as e:  # noqa: BLE001
+        print(f"preparar: no se puede abrir la cola ({e}); queda para el freno de systemd", file=sys.stderr)
+        return
+    try:
+        for id_ in [n for n in os.listdir(cola_fd) if NOMBRE_ID.match(n)]:
+            try:
+                resultado(id_, {"estado": "rechazada_por_cola", "motivo": f"error de preparar: {motivo}"[:500]})
+            except Exception as e:  # noqa: BLE001
+                print(f"preparar: sin resultado para {id_}: {e}", file=sys.stderr)
+            borrar_de_cola(cola_fd, id_)
+    finally:
+        os.close(cola_fd)
+
+
+def ejecutar():
+    """Punto de entrada: siempre termina en 0 (F3-04). Lo que no pudo procesar lo saca de la cola."""
+    try:
+        return main()
+    except Exception as e:  # noqa: BLE001
+        print(f"preparar: error no previsto: {e!r}", file=sys.stderr)
+        try:
+            for p in (ENTRADA, SALIDA):
+                vaciar(p)
+            if os.path.exists(ACTUAL):
+                os.unlink(ACTUAL)
+        except Exception:  # noqa: BLE001
+            pass
+        retirar_todo(repr(e))
+        return 0
+
+
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(ejecutar())

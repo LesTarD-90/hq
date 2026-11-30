@@ -3,7 +3,8 @@
 Description=HQ - cola del sandbox de estrategias
 
 [Path]
-TriggerLimitIntervalSec=0
+TriggerLimitIntervalSec=60
+TriggerLimitBurst=120
 PathExistsGlob=/home/hq/HQ/datos/sandbox/cola/*/listo
 Unit=hq-caja.service
 
