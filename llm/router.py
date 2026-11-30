@@ -28,7 +28,10 @@ log = logging.getLogger("hq.llm")
 
 PROVEEDORES = ("anthropic", "openai", "gemini")
 LLAVE = {"anthropic": "ANTHROPIC_API_KEY", "openai": "OPENAI_API_KEY", "gemini": "GEMINI_API_KEY"}
-CARACTERES_POR_TOKEN = 3      # estimación conservadora (sobreestima los tokens)
+# Estimación conservadora de tokens. En la prueba real del 2026-11-29 Claude usó ~2.45 caracteres
+# por token con texto en español (16 359 caracteres -> 6 678 tokens): con 3 la "cota" quedaba
+# por debajo del costo real. Con 2 sobreestima en todos los proveedores probados.
+CARACTERES_POR_TOKEN = 2
 MAX_SALIDA_POR_DEFECTO = 4000
 
 

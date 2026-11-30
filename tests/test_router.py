@@ -154,3 +154,14 @@ def test_sin_llave_no_sale(entorno):
 def test_lotes_quedan_para_fase_4():
     with pytest.raises(NotImplementedError):
         router.pedir_lote()
+
+
+def test_cota_cubre_la_prueba_real_del_29_nov():
+    """Caso medido: prefijo de 16 359 caracteres + prompt corto. Claude usó 6 678 tokens de entrada
+    (todos escritos en caché) y 4 de salida. La cota previa debe ser >= el costo real."""
+    p = precios.precio(precios.leer(), "anthropic", "claude-sonnet-5-5")
+    tokens_estimados = (16359 + len("Responde solo: ok")) // router.CARACTERES_POR_TOKEN + 50
+    cota = precios.costo_maximo(p, tokens_estimados, 200)
+    real = precios.costo(p, Uso(entrada=14, cache_escritura=6664, salida=4))
+    assert real == pytest.approx(0.016728, abs=1e-6)
+    assert cota >= real
