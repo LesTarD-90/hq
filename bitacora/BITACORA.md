@@ -33,7 +33,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
   - rueda `numpy-2.5.5-cp314-…manylinux_2_28_x86_64.whl` c48960d420e90cf305cb1fde0d4e6082cc90512cda87a9acf0b6e04e91cf4abe (está en `requirements-caja.txt`)
   - `scripts/instalar_caja.sh` cbcaf3ac263c26cc889b0a9b558011431ac02a90c9cbdbca86d9e2da9fbee9b7
 - **`instalar_verificar.sh` (ya corrido):** el `/etc/systemd/system/hq-verificar.service` instalado tiene sha256 67c96f72…f594d, igual al del commit. Su regla de sudo coincide con la que muestra `sudo -l`. No hace falta reinstalarlo. Si se vuelve a usar, le aplico el mismo ajuste.
-- **SPY:** los dos dividendos que faltan en las diarias (2016-03-18 y 2018-06-15) quedan como límite conocido, sin corregir. Se anotarán en el informe de datos y en cualquier resultado sobre SPY.
+- **SPY:** los dos dividendos que faltan en las diarias (2016-03-18 y 2018-06-15) quedan como límite conocido, sin corregir. Ya están en `config/datos.yaml` (`limites_conocidos`): `python -m motor informe-datos` los muestra, y viajan como nota en las barras de SPY y en el registro de cada corrida sobre SPY. Hay un test nuevo y van 75 de 75. El sha256 del instalador no cambió.
 - **Pido a Lestard:** `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "cbcaf3ac263c26cc889b0a9b558011431ac02a90c9cbdbca86d9e2da9fbee9b7  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`
 
 ### 2026-11-29 — F3-01/F3-02: datos, registro, motor y métricas listos; pido sudo para `hq-caja`
