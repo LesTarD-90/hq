@@ -23,6 +23,12 @@ brókers. Las reglas para Claude Code están en [CLAUDE.md](CLAUDE.md).
 | `datos/` | `registro.db` (SQLite en modo WAL). **No va a git** |
 | `secrets/` | `.env` con llaves y tokens. **No va a git ni a los respaldos** |
 
+## Las CLIs (trabajo interactivo con las suscripciones)
+- **Claude Code en la Mac:** se abre desde `~/homelab/HQ` (`cd ~/homelab/HQ && claude`), así carga `CLAUDE.md` con las reglas de HQ. `~/homelab/CLAUDE.md` ya no existe.
+- **En homelab2** (usuario `hq`): Claude Code (plan Max), Codex (ChatGPT) y Antigravity `agy` (Google AI Pro). Ninguna usa llaves de API, y el código de HQ nunca las llama.
+- **`agy`:** se abre siempre desde `~/HQ`, nunca confiando en `/home/hq`. Está en solo revisión: no escribe archivos, no corre comandos y no lee `secrets/`, `datos/` ni las credenciales. El modelo actual es **Gemini 4 Neon (High)**.
+  - **Regla:** en `agy` se usan solo modelos **Gemini** (Neon, Carbon, Argon, Hydrogen, 3.8 Flash), porque es la tercera opinión. Los modelos Claude que también aparecen en su lista no se usan: para eso está Claude Code.
+
 ## Telegram
 - `/estado`: servidor, servicio, healthchecks, llaves cargadas (sí/no) y modelos bloqueados.
 - `/gasto`: gasto del mes contra los topes, más la reserva habilitada y la usada.

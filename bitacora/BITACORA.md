@@ -3,14 +3,30 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — **pasos 0 a 8 hechos.** Falta la comparación con las consolas (la hace Lestard) y la revisión de Claude.
-- Instrucción recibida: F1-06 (2026-11-29)
+- Fase: 1 — **cerrada salvo el punto 5 de la F1-07** (comparar con las consolas). No empiezo la fase 2 hasta recibir la F2-01.
+- Instrucción recibida: F1-07 (2026-11-29)
 - **Necesito de Lestard:**
-  1. Comparar el gasto que registró HQ en la prueba real con la consola de cada proveedor (tabla abajo) y decirme las cifras.
-  2. Mirar en `agy` el modelo activo con `/model`. El plan ya lo confirmó: **Pro**.
-  3. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
+  1. Las cifras de la prueba real que muestra la consola de cada proveedor (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+  2. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
+
+## Pendientes para la fase 4
+- `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
+- Revisar los modelos bloqueados (`claude-opus-5-5`, `gpt-6.2-astra`, `gemini-4-carbon`) con datos de costo por hipótesis.
+- Lotes (`pedir_lote`).
+- Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F1-07: regla inválida quitada y modelo de `agy`
+- **`unsandboxed(*)` quitada** de `~/.gemini/antigravity-cli/settings.json`; `agy` decía: `Invalid "unsandboxed" permission rules found; they are ignored and grant nothing`. No se cambió ninguna otra regla, y quedan 13 deny. Se repitió la prueba del señuelo:
+  - `touch` → "Permission denied … Matches user-configured deny rule", y el archivo no existe. Ahora lo bloquea `command(*)`; el texto dice "unsandboxed(touch …)" porque así llama `agy` a un comando sin sandbox.
+  - Escribir un archivo → denegado por `write_file(*)`, y el archivo no existe.
+  - Leer un señuelo en una carpeta con `read_file` prohibido → denegado. El señuelo se borró.
+  - El log de la corrida ya no muestra el aviso de reglas inválidas.
+- **Modelo de `agy`** (captura de Lestard): plan **Google AI Pro**, modelo actual **Gemini 4 Neon (High)**. La lista también ofrece Carbon, Argon, Hydrogen, Orchestrator, Gemini 3.8 Flash, Claude Opus 5.5, Claude Sonnet 5.5 y GPT-OSS 120B.
+  - **Regla de uso:** en `agy` solo se usan modelos **Gemini**, porque es la tercera cabeza. Los Claude de esa lista no se usan: para eso está Claude Code. Va también en el README.
+- **README:** Claude Code se abre en la Mac desde `~/homelab/HQ`, así carga `HQ/CLAUDE.md` al arrancar (`~/homelab/CLAUDE.md` ya no existe).
+- **Fase 4:** se agregó la sección "Pendientes para la fase 4", que incluye la caché de `gpt-6.2-sol`.
 
 ### 2026-11-29 — `agy` se abre siempre desde `/home/hq/HQ`
 - Con `sudo -u hq -i agy`, `agy` arranca en `/home/hq` y pide confiar en esa carpeta. **No hay que aceptarlo**, porque daría lectura sobre los secretos. Se comprobó que `trustedWorkspaces` sigue siendo solo `/home/hq/HQ` y que las 14 reglas deny siguen ahí.
@@ -88,11 +104,11 @@ Se corrió `scripts/prueba_real.py` con un prefijo fijo de 16 359 caracteres, "R
 - **Lestard inició sesión en `agy`** (existe `~/.gemini/antigravity-cli/antigravity-oauth-token`; su contenido no se miró).
 - **Problema encontrado y corregido:** en el primer arranque se aceptó confiar en `/home/hq` entero (`trustedWorkspaces`). Así `agy` podía *leer* `secrets/.env`, `~/.ssh`, y las credenciales de Claude Code y Codex, y mandar lo leído a Google.
   - Ahora `trustedWorkspaces` es solo `/home/hq/HQ`, con `allowNonWorkspaceAccess: false` y `toolPermission: request-review`. `agy` borra del archivo los valores por defecto cuando lo guarda.
-  - Hay 14 reglas `deny`: `write_file(*)`, `command(*)`, `execute_url(*)`, `mcp(*)` y `unsandboxed(*)`, más `read_file(...)` para `HQ/secrets/`, `HQ/datos/`, `~/.ssh/`, `~/.claude/`, `~/.codex/` y `~/.gemini/`.
+  - Hay 14 reglas `deny` (13 desde la F1-07, sin `unsandboxed(*)`): `write_file(*)`, `command(*)`, `execute_url(*)` y `mcp(*)`, más `read_file(...)` para `HQ/secrets/`, `HQ/datos/`, `~/.ssh/`, `~/.claude/`, `~/.codex/` y `~/.gemini/`.
 - **Reglas deny probadas** con `agy -p`, usando un archivo señuelo y nunca un secreto real:
   - Leer un señuelo en una carpeta con `read_file` prohibido → "Permission denied … Matches user-configured deny rule".
   - Crear un archivo → denegado, y el archivo no existe.
-  - `touch` → denegado (por la regla `unsandboxed`), y el archivo no existe.
+  - `touch` → denegado, y el archivo no existe. *(Corregido el 2026-11-29, F1-07: antes decía que lo bloqueaba la regla `unsandboxed`. Esa regla era inválida y `agy` la ignoraba. Lo bloquea `command(*)`; el mensaje dice "unsandboxed(...)" solo porque así nombra `agy` a un comando cuando no hay sandbox de terminal.)*
   - El comodín `*` sí funciona en la CLI. El señuelo se borró.
 - **Prueba de solo lectura:** se le preguntó cómo evita `router.py` pasar el tope con llamadas en paralelo. Respondió bien (cota → `BEGIN IMMEDIATE` → fila `en_curso` con la cota → ajuste al costo real) y no cambió nada.
 - **Plan, modelo y cuota:**
