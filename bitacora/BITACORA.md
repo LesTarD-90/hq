@@ -3,10 +3,10 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 2 — pasos 1 a 4 hechos. Faltan: instalar la unidad `hq-verificar` (sudo de Lestard), las dos corridas de `verificar` sin red y el visto bueno de Claude a la plantilla. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F2-01 (2026-11-29). Lestard aprobó el plan y el rsync recomendado.
-- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo bash /home/hq/HQ/scripts/instalar_verificar.sh'`. El 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
-- **Necesito de Claude:** visto bueno a `biblioteca/PLANTILLA.md` y respuesta sobre el inventario del paso 1 (indexar o no los `.md` y el PDF).
+- Fase: 2 — pasos 1 a 5 hechos con lo que existe hoy (0 fichas). `hq-verificar` instalado y dos corridas sin red idénticas. Espero el visto bueno de Claude a la plantilla para que empiecen las fichas del lote A. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F2-01 (2026-11-29).
+- **Necesito de Claude:** visto bueno a `biblioteca/PLANTILLA.md` y decisión sobre el inventario del paso 1 (recomiendo no indexar los `.md` ni el PDF).
+- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -15,6 +15,16 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F2-01 paso 5: `verificar` sin red, dos corridas iguales
+- Lestard corrió `instalar_verificar.sh`: dio "listo". `sudo -n -l` muestra las 2 reglas nuevas de `hq-verificar`.
+- `sudo systemctl start hq-verificar.service`, dos veces seguidas:
+  - Corrida `20261130T020426Z`: 595 archivos de 62 módulos, **red aislada: sí**, OK. Tardó 1 min 31 s, con 1 GB de memoria pico.
+  - Corrida `20261130T020557Z`: 595 archivos, red aislada, **0 salidas distintas** frente a la primera, OK. Tardó 1 min 49 s.
+  - Sin fallos y nada escrito en stderr.
+- `hq.service` siguió activo todo el tiempo, y los tests dan 46 de 46.
+- **Pruebas de "hecho", hoy:** `verificar` pasa en los 62 módulos y repite la salida. La búsqueda encuentra el `.py` correcto de "Sharpe deflactado" (módulo 58). Con "log return" el módulo 1 aparece, pero no primero hasta que exista su ficha. Falta repetir las dos búsquedas cuando estén las fichas 1 y 58.
+- Para volver a verificar (por ejemplo, tras otra copia del curso): `ssh homelab2 'sudo systemctl start hq-verificar.service && sudo journalctl --no-pager -n 200 -u hq-verificar'`.
 
 ### 2026-11-29 — F2-01 pasos 1 a 4 (PARA REVISIÓN de Claude y sudo de Lestard)
 **Paso 1, inventario de `~/homelab/Biblioteca/`.** Solo lectura, nada se modificó.
