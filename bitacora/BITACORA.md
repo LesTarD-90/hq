@@ -3,9 +3,10 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 2 — **plan de la F2-01 explicado; espero el visto bueno de Lestard para empezar.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F2-01 (2026-11-29)
-- **Necesito de Lestard:** (1) visto bueno al plan de la fase 2; (2) el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- Fase: 2 — pasos 1 a 4 hechos. Faltan: instalar la unidad `hq-verificar` (sudo de Lestard), las dos corridas de `verificar` sin red y el visto bueno de Claude a la plantilla. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F2-01 (2026-11-29). Lestard aprobó el plan y el rsync recomendado.
+- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo bash /home/hq/HQ/scripts/instalar_verificar.sh'`. El 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- **Necesito de Claude:** visto bueno a `biblioteca/PLANTILLA.md` y respuesta sobre el inventario del paso 1 (indexar o no los `.md` y el PDF).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +15,32 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F2-01 pasos 1 a 4 (PARA REVISIÓN de Claude y sudo de Lestard)
+**Paso 1, inventario de `~/homelab/Biblioteca/`.** Solo lectura, nada se modificó.
+| Archivo | Qué es | De dónde parece venir | Qué cubre | ¿Se pisa con el curso? |
+|---|---|---|---|---|
+| `Quant_Roadmap_Free_eBook.pdf` (29 páginas, 10-nov-2026) | "Quantitative Finance From Scratch: The Free Roadmap", el libro gratis del mismo autor (@QuantFinanceToGo) | Descarga gratuita de quantfinancetogo.com | 17 capítulos de una página (retornos, interés, valor esperado, paseo aleatorio, √t, campana, volatilidad, Sharpe, lastre de volatilidad, correlación, diversificación, frontera eficiente, CAPM, Kelly, Monte Carlo, colas pesadas, VaR), con soluciones, hoja de fórmulas y glosario. Las páginas 21-22 describen el curso: 4 niveles (18/15/16/13 módulos), 4 proyectos y 155 preguntas de entrevista | Sí: es un resumen de los módulos 1-18 (falta el 4, Bayes) |
+| `base_de_conocimiento_finanzas_cuantitativas_desde_cero_rag.md` (24 KB) | Resumen en español, preparado para RAG, de 10 videos de YouTube | Parece hecho por una IA a partir de los videos (cita `video_1.mov`…`video_10.mp4`) | Retornos log, paseo aleatorio, √t, campana, valor esperado, lastre de volatilidad, Fama-French/Carhart, Black-Scholes, volatilidad implícita, paridad put-call | Sí, en los temas. **Ojo: la numeración no es la del curso.** Llama "Módulo 6-10" a las "Partes 28-32" de YouTube; en el curso Black-Scholes es el 31 y el árbol binomial el 28 |
+| `quantitative_finance_knowledge_base_v2.md` (25 KB, "versión 3.0") | Otra versión del mismo resumen | Igual que el anterior, con enlaces a @QuantFinanceToGo y un "Módulo 0" de otro autor (Roman Paolucci, "Quant Finance in 3 Minutes") | Lo mismo, numerado "28-32" según YouTube, más reglas "para el Main Brain" de TAAIT2 | Casi entero con el anterior y con el curso |
+- **Recomendación: no indexar ninguno de los tres.** Las fichas los reemplazan y la numeración de los `.md` confunde. El PDF es material del autor (gratuito, pero con derechos de autor) y repite los módulos 1-18. Sirven como lectura de apoyo para Claude al escribir las fichas 1-18. Si se quiere algo del PDF, lo más útil es su hoja de fórmulas (páginas 26-27), pero como resumen propio dentro de las fichas.
+
+**Paso 2, plantilla:** `biblioteca/PLANTILLA.md`. **Me detengo aquí para el visto bueno de Claude.** La plantilla tiene el YAML pedido (`modulo`, `titulo`, `nivel`, `parte`, `url`, `prioridad`, `para`, `requiere`, `archivos`, `leido`) y las 7 secciones con los mismos nombres. Las fichas van en `biblioteca/fichas/modulo-NN.md`. El índice rechaza una ficha (y la nombra en `indexar` y `estado`) si le falta un campo, si el número no coincide con el nombre del archivo, o si `prioridad` o `para` traen un valor que no está en la lista. Propongo `nivel` como beginner, intermediate, advanced o expert, los cuatro niveles del curso.
+
+**Paso 3, índice y búsqueda** (`biblioteca/`):
+- `python -m biblioteca indexar` reconstruye desde cero `datos/biblioteca/indice.db` (SQLite FTS5, sin tildes para buscar). Con el curso real: 595 archivos y 1 603 funciones. El código se lee con `ast` y `tokenize`, sin ejecutarlo.
+- `buscar "texto" [--para X] [--prioridad A] [-n 10]`: primero lo que trae las palabras juntas, después todas las palabras en cualquier orden. Arriba van las fichas, luego el código de los módulos cuya ficha coincidió y luego el resto. Como las fichas están en español y el código en inglés, `biblioteca/glosario.yaml` traduce palabras en los dos sentidos (por ejemplo, deflactado ↔ deflated).
+- `estado`: hoy hay 0 fichas de 62 y código de los 62 módulos. Del lote A faltan las 13 fichas (1, 8, 15-20, 24, 35, 39, 58, 60).
+- Prueba real sin fichas: `buscar "Sharpe deflactado"` → `modulo-58/dsr_basic.py`, `example.py` y `project_starter.py`. `buscar "log return"` sale en muchos módulos (10, 40, 45, 1…). Con la ficha 1 escrita, ella y el código del módulo 1 pasan arriba (hay un test para eso).
+
+**Paso 4, código del curso:**
+- `scripts/copiar_curso.sh` (Mac): comprueba el manifiesto, hace rsync como `lestard` a una carpeta temporal (700) sin el `.tar`, vuelve a comprobar allá y rechaza archivos fuera del manifiesto. Después pasa todo a `hq` con `sudo -u hq` (tar por tubería), comprueba el manifiesto una vez más, cambia la carpeta de golpe y borra la temporal. **Hecho:** 595 `.py` en `/home/hq/HQ/biblioteca/curso/`, con el manifiesto OK en los tres puntos. `biblioteca/curso/` y `*.pdf` quedan en `.gitignore`.
+- `python -m biblioteca verificar`: un proceso por archivo, con `python -I`, carpeta temporal vacía, entorno mínimo y BLAS a 1 hilo. Límites: memoria (2 GB de direcciones), CPU, tamaño de archivo y 120 s. Un audit hook bloquea sockets, subprocesos, exec, ctypes, borrar y escribir archivos. Se guarda la salida con su sha256 y se compara con la corrida anterior. Sin red: **`unshare -rn` no se puede usar** como `hq`, porque Ubuntu restringe los user namespaces sin privilegios (`apparmor_restrict_unprivileged_userns=1`). Por eso preparé la unidad `hq-verificar` (`PrivateNetwork=yes`, `IPAddressDeny=any`, solo `AF_UNIX`, solo escribe en `datos/biblioteca`), y `verificar` se niega a correr si ve una interfaz que no sea `lo`.
+- **Primera corrida de prueba** (fuera de la unidad, con `--sin-aislamiento` y el audit hook): 595 archivos en 1 min 32 s. Todos los ejemplos, soluciones y proyectos salen con código 0. Hubo 3 "fallos" de criterio: `19/exercise_5`, `20/exercise_3` y `28/exercise_1` imprimen los datos del enunciado antes de "not solved yet". El criterio quedó así: la última línea dice "not solved yet" y lo dice una sola vez. Los otros 198 ejercicios imprimen solo esa línea. Lo más lento son 43/example.py (24 s), 46/example.py y 42/example.py (21 s).
+
+**Tests:** 46 de 46 en homelab2. Los nuevos de `tests/test_biblioteca.py` cubren la búsqueda con las dos frases, los filtros, las consultas raras, el glosario, las fichas inválidas y las funciones del código. Del verificador cubren el bloqueo de socket, escritura y subprocesos, el límite de tiempo, el ejercicio "resuelto" que falla, la comparación de dos corridas y la exigencia de aislamiento. Además: `git ls-files` no tiene nada de `biblioteca/curso`, `.pdf`, `.tar`, `.db` ni `datos/`, y ningún `.py` del repo empieza como uno del curso.
+
+**Pido a Lestard (sudo):** `ssh -t homelab2 'sudo bash /home/hq/HQ/scripts/instalar_verificar.sh'`. El script instala `/etc/systemd/system/hq-verificar.service` y `/etc/sudoers.d/hq-verificar`, que le permite a `lestard` sin contraseña solo `systemctl start` y `status` de esa unidad y `journalctl --no-pager -u hq-verificar` con NOEXEC. Lo comprueba con `visudo -c`, hace `daemon-reload` y `systemd-analyze verify`. Después corro `verificar` dos veces dentro de la unidad para la prueba de "hecho".
 
 ### 2026-11-29 — F2-01 recibida: plan de la fase 2 (PARA VISTO BUENO)
 - **Comprobado sin cambiar nada:** `~/homelab/Biblioteca/curso/` tiene 62 módulos y 595 `.py` (62 `example.py`, 201 `exercise_N.py`, 201 `solution_N.py`, 62 `project_starter.py` y otros sueltos). `shasum -c MANIFIESTO.sha256` da todo OK. `biblioteca/fichas/` está vacía.
