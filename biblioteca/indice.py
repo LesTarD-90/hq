@@ -115,21 +115,31 @@ def buscar(texto: str, para: str | None = None, prioridad: str | None = None,
     con = sqlite3.connect(f"file:{indice}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
-        for c in consultas:
-            for f in _consultar(con, c, para, prioridad, limite * 5):
+        for i, c in enumerate(consultas):
+            for f in _consultar(con, c, para, prioridad, max(limite * 5, 50)):
                 if f["rowid"] not in vistos:
                     vistos.add(f["rowid"])
+                    f["frase"] = i == 0 and len(consultas) > 1
                     candidatos.append(f)
     finally:
         con.close()
     # Orden final: fichas, luego el código de los módulos cuya ficha coincidió, luego el resto.
-    # Dentro de cada grupo se respeta el orden anterior (frase exacta primero, después bm25).
-    con_ficha = {int(f["modulo"]) for f in candidatos if f["tipo"] == "ficha"}
-    def grupo(f):
+    # Las fichas se agrupan por módulo: gana el módulo que más trata el tema (la suma de bm25 de
+    # todas sus secciones que coinciden), no la sección suelta más corta que lo menciona de paso.
+    # Las coincidencias de la frase exacta pesan el doble. El código de esos módulos sigue el mismo
+    # orden. Dentro de cada módulo se respeta el orden anterior.
+    peso: dict[int, float] = {}
+    for f in candidatos:
         if f["tipo"] == "ficha":
-            return 0
-        return 1 if int(f["modulo"]) in con_ficha else 2
-    return sorted(candidatos, key=grupo)[:limite]
+            m = int(f["modulo"])
+            peso[m] = peso.get(m, 0.0) + (-f["puntaje"]) * (2.0 if f["frase"] else 1.0)
+    rango = {m: i for i, m in enumerate(sorted(peso, key=lambda m: -peso[m]))}
+    def clave(f):
+        m = int(f["modulo"])
+        if f["tipo"] == "ficha":
+            return (0, rango[m])
+        return (1, rango[m]) if m in rango else (2, 0)
+    return sorted(candidatos, key=clave)[:limite]
 
 
 def _consultar(con, q, para, prioridad, limite) -> list[dict]:

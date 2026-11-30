@@ -27,7 +27,7 @@ leido: 2026-11-29
 {idea}
 
 ## Fórmulas
-$$x$$
+{formulas}
 
 ## Reglas prácticas
 - una regla
@@ -46,9 +46,10 @@ Ninguna.
 """
 
 
-def _ficha(carpeta: Path, n: int, titulo: str, idea: str, prio="A", para="motor"):
+def _ficha(carpeta: Path, n: int, titulo: str, idea: str, prio="A", para="motor", formulas="$$x$$"):
     (carpeta / f"modulo-{n:02d}.md").write_text(
-        FICHA.format(n=n, titulo=titulo, idea=idea, prio=prio, para=para), encoding="utf-8")
+        FICHA.format(n=n, titulo=titulo, idea=idea, prio=prio, para=para, formulas=formulas),
+        encoding="utf-8")
 
 
 def _py(curso: Path, n: int, nombre: str, fuente: str):
@@ -64,7 +65,8 @@ def biblio(tmp_path):
     fch.mkdir(parents=True)
     curso = tmp_path / "curso"
     _ficha(fch, 58, "Is the Backtest Overfit?",
-           "El Sharpe deflactado corrige el mejor Sharpe por el número de pruebas.", "A", "motor")
+           "El Sharpe deflactado corrige el mejor Sharpe por el número de pruebas.", "A", "motor",
+           formulas="$$DSR = \\Phi(z)$$\n- $DSR$: Sharpe deflactado del mejor de muchos intentos.")
     _ficha(fch, 1, "Returns", "El retorno logarítmico se suma en el tiempo; el simple no.",
            "B", "reportes")
     _py(curso, 58, "example.py", '''
@@ -83,6 +85,8 @@ def biblio(tmp_path):
             return math.log(s1 / s0)
         print(log_return(100, 50))
         ''')
+    # Una ficha que solo menciona el tema de paso, en una sección corta.
+    _ficha(fch, 20, "Luck or Skill", "Habla de suerte. Ver Sharpe deflactado.", "A", "motor")
     _py(curso, 10, "solution_2.py", '''
         def g(r):
             # log return
@@ -103,7 +107,7 @@ def test_plantilla_tiene_campos_y_secciones():
 
 def test_indexar_cuenta(biblio):
     r = biblio["resumen"]
-    assert r["fichas"] == 2 and r["secciones"] == 14
+    assert r["fichas"] == 3 and r["secciones"] == 21
     assert r["archivos"] == 3 and r["funciones"] == 3
     assert r["errores"] == []
 
@@ -113,8 +117,10 @@ def test_buscar_sharpe_deflactado(biblio):
     tipos = {(f["tipo"], int(f["modulo"])) for f in filas}
     assert ("ficha", 58) in tipos
     assert ("funcion", 58) in tipos or ("archivo", 58) in tipos
-    assert filas[0]["tipo"] == "ficha" and filas[0]["seccion"] == "Idea central"
-    assert all(int(f["modulo"]) == 58 for f in filas)
+    # La ficha 58 trata el tema; la 20 lo menciona de paso y va después.
+    assert filas[0]["tipo"] == "ficha" and int(filas[0]["modulo"]) == 58
+    fichas_orden = [int(f["modulo"]) for f in filas if f["tipo"] == "ficha"]
+    assert fichas_orden.index(20) > fichas_orden.index(58)
 
 
 def test_buscar_log_return(biblio):
@@ -246,7 +252,7 @@ def test_comprobar_referencias(tmp_path):
     _py(curso, 58, "example.py", "def deflated_sharpe(sr):\n    return sr\n")
     fch = tmp_path / "fichas"
     fch.mkdir()
-    texto = FICHA.format(n=58, titulo="t", idea="i", prio="A", para="motor")
+    texto = FICHA.format(n=58, titulo="t", idea="i", prio="A", para="motor", formulas="$$x$$")
     texto = texto.replace("archivos: [example.py]", "archivos: [example.py, falta.py]")
     texto = texto.replace("- example.py:f", "- `example.py:deflated_sharpe` bien\n- `example.py:no_existe`\n- `otro.py:g`")
     (fch / "modulo-58.md").write_text(texto, encoding="utf-8")
