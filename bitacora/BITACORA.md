@@ -3,11 +3,78 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1. Pasos 0–6 hechos. Paso 7 (prueba real) en curso; paso 8 pendiente.
+- Fase: 1 — **pasos 0 a 8 hechos.** Falta la comparación con las consolas (la hace Lestard) y la revisión de Claude.
 - Instrucción recibida: F1-06 (2026-11-29)
-- Necesito de Lestard: revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo. Contar qué plan y qué modelo le mostró `agy` en su interfaz.
+- **Necesito de Lestard:**
+  1. Comparar el gasto que registró HQ en la prueba real con la consola de cada proveedor (tabla abajo) y decirme las cifras.
+  2. Contar qué plan y qué modelo muestra `agy` en `/usage` y `/model`.
+  3. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — FASE 1: TABLA FINAL
+**Listo**
+| Qué | Dónde | Comprobación |
+|---|---|---|
+| Usuario `hq` (sin sudo, contraseña bloqueada) y `/etc/sudoers.d/hq` | homelab2 | `sudo -n -l` y `visudo -c` |
+| Repo `LesTarD-90/hq` (privado) con 2 deploy keys | `/home/hq/HQ` y Mac `~/homelab/HQ` | push y pull desde los dos lados |
+| Python 3.14.4 + venv; dependencias con hash; sin LiteLLM | `/home/hq/HQ/venv` | `pip install --require-hashes`, `pip check` |
+| Servicio `hq` (Telegram /estado /gasto /reserva /ayuda, healthchecks cada 5 min, avisos) | `hq.service`, MemoryMax=3G, Nice=10, CPUWeight=20 | activo; healthchecks "up" (lo confirmó Lestard) |
+| Router `llm.pedir()` con caché, topes, reserva y bloqueo de modelos | `llm/` | 33 de 33 tests + prueba real |
+| Precios y topes | `config/precios.yaml`, `config/presupuesto.yaml` | test contra el repo |
+| Respaldo diario 06:00 UTC + aviso si falla | `respaldo-hq.timer` → `homelab1:~/respaldos/hq` | respaldo OK y restauración con `integrity_check` = ok |
+| Claude Code 2.1.332, Codex 0.172.0, Antigravity `agy` 1.5.20 (Node v26.13.1) | usuario `hq` | las 3 usan la suscripción; `agy` en solo revisión, con las reglas deny probadas |
+| CLAUDE.md (con la regla de la bitácora) y README (con "Cómo recrear secrets/.env") | repo HQ | — |
+
+**Borrado:** todo TAAIT2 en homelab2 (6 unidades, `~/TAAIT2.0` con venv, bases y `.env`, `/etc/sudoers.d/taait2`, respaldos locales y la deploy key). En homelab1: `~/TAAIT2.0` (con otra copia del `.env`), la unidad deshabilitada `taait2.service`, `~/respaldos/taait2`, `~/migracion/taait2.db`, la deploy key y su bloque en `~/.ssh/config`. A los `.env` y a las llaves privadas se les aplicó `shred`. Gemini CLI y sus restos. Lestard borró el repo GitHub `taait2.0` y `~/homelab/CLAUDE.md`.
+
+**Archivado:** `taait2-final-2026-11-29.tar.gz` (15 738 093 bytes; código + historia de git + `reglas.yaml` + `taait2.db` + `lab_velas.db`, sin secretos), **sha256 `aa5b5c3055c087c913cd6ce62affa446e98bebd9cfd6940c85996713ab36d220`**. Hay dos copias verificadas: `homelab1:~/archivo/` y Mac `~/homelab/archivo/`.
+
+**Modelos aprobados y precios** (USD por millón de tokens; consultados el 2026-11-29):
+| Proveedor | Barato | Fuerte | Fuente |
+|---|---|---|---|
+| Anthropic | `claude-haiku-5-5`: 0.10 / caché 0.01 / escritura 0.125 / salida 0.50 | `claude-sonnet-5-5`: 2.00 / 0.10 / 2.50 / 10.00 | https://platform.claude.com/docs/en/about-claude/pricing |
+| OpenAI | `gpt-6-luna`: 0.10 / 0.01 / 0.125 / 0.50 | `gpt-6.2-sol`: 2.00 / 0.10 / 2.50 / 10.00 | https://developers.openai.com/api/docs/pricing |
+| Gemini | `gemini-3.1-flash-lite`: 0.25 / 0.025 / — / 1.50 | `gemini-4-hydrogen`: 1.50 / 0.075 / — / 7.50 | https://aistudio.google.com/docs/pricing |
+
+Siguen bloqueados (`propuesto`): `claude-opus-5-5`, `gpt-6.2-astra` y `gemini-4-carbon`.
+
+**Gasto de la prueba real: $0.049378** (12 llamadas). `/gasto` lo muestra: Anthropic $0.0184, OpenAI $0.0182, Gemini $0.0128.
+
+**Lo que le toca a Lestard:** comparar la prueba con las consolas; contar el plan y el modelo de `agy`; revocar las llaves viejas de TAAIT2 (D5); y, si quiere, decidir la telemetría de `agy` en `/config`.
+
+### 2026-11-29 — Paso 7: prueba real (2 llamadas por modelo, mismo prefijo fijo)
+Se corrió `scripts/prueba_real.py` con un prefijo fijo de 16 359 caracteres, "Responde solo: ok" y `max_salida=200`. El razonamiento se pidió bajo: `effort none/low` en OpenAI y `thinking_level low` en Gemini. Las 12 respuestas fueron "ok".
+
+| Modelo | Llamada | Entrada | Caché leída | Caché escrita | Salida | Costo HQ |
+|---|---|---|---|---|---|---|
+| claude-haiku-5-5 | 1 | 14 | 0 | 6 664 | 4 | $0.000836 |
+| claude-haiku-5-5 | 2 | 14 | 6 664 | 0 | 4 | $0.000070 |
+| claude-sonnet-5-5 | 1 | 14 | 0 | 6 664 | 4 | $0.016728 |
+| claude-sonnet-5-5 | 2 | 14 | 6 664 | 0 | 4 | $0.000734 |
+| gpt-6-luna | 1 | 3 | 0 | 4 367 | 5 | $0.000549 |
+| gpt-6-luna | 2 | 3 | 4 367 | 0 | 5 | $0.000046 |
+| gpt-6.2-sol | 1 | 4 370 | 0 | 0 | 5 | $0.008790 |
+| gpt-6.2-sol | 2 | 4 370 | 0 | 0 | 5 | $0.008790 |
+| gemini-3.1-flash-lite | 1 | 4 733 | 0 | — | 118 | $0.001360 |
+| gemini-3.1-flash-lite | 2 | 2 701 | 2 032 | — | 117 | $0.000902 |
+| gemini-4-hydrogen | 1 | 4 768 | 0 | — | 14 | $0.007257 |
+| gemini-4-hydrogen | 2 | 2 049 | 2 719 | — | 5 | $0.003315 |
+| **Total** | | | | | | **$0.049378** |
+
+- **Caché:** funcionó en Claude (la segunda llamada cuesta entre 12 y 23 veces menos) y en Luna. En Gemini fue parcial (caché implícita).
+- **`gpt-6.2-sol` no usó la caché en ninguna de las dos llamadas** (0 leídos y 0 escritos), a pesar del prefijo idéntico y de pasar los 1 024 tokens. Queda por investigar en la fase 4, quizá con `prompt_cache_options` o `prompt_cache_key` (ver la guía de caché de OpenAI).
+- **Fallo encontrado y corregido: la cota previa no era un máximo.** Con Claude, la estimación (caracteres ÷ 3) dio $0.000789 en Haiku y $0.015770 en Sonnet, por debajo del real ($0.000836 y $0.016728): este texto en español salió a unos 2.45 caracteres por token. Ahora se estima con caracteres ÷ 2, y el test `test_cota_cubre_la_prueba_real_del_29_nov` cubre este caso. 33 de 33 tests pasan y `hq` se reinició.
+- **El prefijo fue más largo de lo planeado:** quería unos 2 500 tokens y salieron entre 4 400 y 6 700. Por eso el total ($0.0494) quedó justo debajo del límite de $0.05 que había fijado Claude.
+- Las cuentas cuadran con `precios.yaml`. Por ejemplo, Haiku en la llamada 1: 14 × 0.10 + 6 664 × 0.125 + 4 × 0.50 = $0.000836.
+- `gemini-3.1-flash-lite` usó unos 115 tokens de "thinking" aun con `thinking_level low`.
+
+**Para comparar en las consolas** (los cargos pueden tardar unos minutos en aparecer): Anthropic **$0.018368**, OpenAI **$0.018175** y Gemini **$0.012834**, todo del 2026-11-29 cerca de las 19:45 hora de NY.
+
+### 2026-11-29 — Paso 8: documentación
+- `README.md`: estructura, comandos de Telegram, gasto, operación, respaldos y restauración, **"Cómo recrear secrets/.env"** (nombre de cada variable y dónde se obtiene, sin valores) y dependencias.
+- `CLAUDE.md` del repo: reglas de HQ, la regla de la bitácora (F1-06), servidores y permisos, y cómo se trabaja. Nombra a `agy` y no a Gemini CLI.
+- `~/homelab/CLAUDE.md` de la Mac: **no se recrea**, porque Lestard lo borró a propósito.
 
 ### 2026-11-29 — Paso 5 cerrado: `agy` con sesión, reglas deny probadas, las 3 CLIs con suscripción
 - **`~/homelab/CLAUDE.md`:** Lestard dice que **lo borró él**. No se reconstruye; el paso 8 no lo va a recrear salvo que él lo pida.
