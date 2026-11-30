@@ -152,3 +152,31 @@ def abrir_reservado(con, hipotesis_id: str, quien: str, motivo: str) -> int:
 def apertura_valida(con, apertura_id: int) -> bool:
     f = con.execute("SELECT usada_en_corrida FROM aperturas WHERE id=?", (apertura_id,)).fetchone()
     return bool(f) and f[0] is None
+
+
+def presupuesto(anios: float, sharpe_meta_anual: float = 1.0) -> int:
+    """Intentos N con los que Y_min = (M_N / meta)^2 todavía cabe en `anios` de datos (F3-06)."""
+    from .metricas import anios_minimos
+    if anios_minimos(2, sharpe_meta_anual) > anios:
+        return 1
+    bajo, alto = 2, 2
+    while anios_minimos(alto, sharpe_meta_anual) <= anios and alto < 10 ** 9:
+        bajo, alto = alto, alto * 2
+    while alto - bajo > 1:
+        medio = (bajo + alto) // 2
+        if anios_minimos(medio, sharpe_meta_anual) <= anios:
+            bajo = medio
+        else:
+            alto = medio
+    return bajo
+
+
+def uso_por_conjunto(con, sharpe_meta_anual: float = 1.0) -> list[dict]:
+    """Por conjunto de datos: intentos usados y presupuesto según los años de sus corridas."""
+    out = []
+    for conjunto, n, anios in con.execute(
+            "SELECT conjunto, SUM(estado IN ('ok','rechazada')), MAX(json_extract(resultado, '$.resumen.anios'))"
+            " FROM corridas WHERE tramo != 'simulado' GROUP BY conjunto ORDER BY conjunto"):
+        out.append({"conjunto": conjunto, "usados": int(n or 0), "anios": anios,
+                    "presupuesto": presupuesto(anios, sharpe_meta_anual) if anios else None})
+    return out

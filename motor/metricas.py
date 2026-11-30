@@ -287,3 +287,39 @@ def curva_capacidad(bruto, cambios, sigma, valor_dia, modelo, capitales=(1e3, 1e
         out.append({"capital": a, "anual_compuesto": anual_compuesto(neto, periodos_por_anio),
                     "sharpe": sharpe(neto, periodos_por_anio)})
     return out
+
+
+# ---------------------------------------------------------------------------- referencia y caída (F3-06)
+
+def frente_a_referencia(r, ref, periodos_por_anio: float = DIAS_ANIO, B: int = 2000, semilla: int = 0) -> dict:
+    """Comparación PAREADA con comprar-y-mantener: el bootstrap de bloques toma las mismas fechas en
+    las dos series. Devuelve la diferencia de Sharpe con su IC 95 % y P(la estrategia es mejor).
+    Además alfa y beta frente al símbolo (regresión), solo como métrica."""
+    r, ref = np.asarray(r, float), np.asarray(ref, float)
+    n = len(r)
+    b = max(1, round(n ** (1 / 3)))
+    rng = np.random.default_rng(semilla)
+    k = math.ceil(n / b)
+    idx = (rng.integers(0, n - b + 1, size=(B, k))[:, :, None] + np.arange(b)).reshape(B, -1)[:, :n]
+    def sh(x):
+        return x.mean(axis=-1) / x.std(axis=-1, ddof=1) * math.sqrt(periodos_por_anio)
+    dif = sh(r[idx]) - sh(ref[idx])
+    beta = float(np.cov(r, ref, ddof=1)[0, 1] / np.var(ref, ddof=1))
+    resid = r - beta * ref
+    alfa = float(np.mean(resid))
+    se_alfa = float(np.std(resid - alfa, ddof=2) / math.sqrt(n))
+    return {"sharpe": sharpe(r, periodos_por_anio), "sharpe_referencia": sharpe(ref, periodos_por_anio),
+            "diferencia": sharpe(r, periodos_por_anio) - sharpe(ref, periodos_por_anio),
+            "diferencia_ic95": intervalo(dif), "p_mejor": float(np.mean(dif > 0)),
+            "alfa_anual": alfa * periodos_por_anio, "alfa_t": alfa / se_alfa if se_alfa > 0 else 0.0, "beta": beta}
+
+
+def caida_y_exposicion(r, B: int = 2000, semilla: int = 0, limites=(0.10, 0.20, 0.30)) -> dict:
+    """Caída máxima histórica, percentil 95 de la caída por remuestreo de bloques y la exposición
+    máxima compatible con cada límite de caída (límite ÷ caída p95). Los límites son EJEMPLOS: el
+    límite real lo pone Lestard; el motor no lo fija ni lo aplica."""
+    from .retornos import caida_maxima
+    caidas = -bootstrap_bloques(r, caida_maxima, B=B, semilla=semilla)
+    p95 = float(np.quantile(caidas, 0.95))
+    return {"historica": -caida_maxima(r), "p95_simulada": p95, "mediana_simulada": float(np.median(caidas)),
+            "exposicion_max_ejemplos": {f"{x:.0%}": (min(1.0, x / p95) if p95 > 0 else 1.0) for x in limites}}

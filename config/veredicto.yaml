@@ -1,26 +1,40 @@
-# Umbrales del veredicto (F3-01 paso 6). PROPUESTA de Claude Code, SIN ACTIVAR: los decide Lestard.
-# Con activo: false el motor calcula cada criterio y lo muestra, pero no da ningún veredicto.
+# Umbrales del veredicto (F3-01 paso 6, F3-06). PROPUESTA de Claude Code, SIN ACTIVAR: los decide
+# Lestard viendo la tabla de calibración de la bitácora (2026-11-29). Con activo: false el motor
+# calcula cada criterio y el estado que daría, pero no aplica ningún veredicto.
 activo: false
 
 criterios:
-  # Obligatorio, no es un umbral: si la decisión cambia al cortar el futuro, se rechaza (ficha 24).
-  truncamiento: obligatorio
-  # Sharpe deflactado con la N del registro (intentos sobre el mismo conjunto de datos), ficha 58.
-  # 0.95 = el resultado supera la vara de su propia búsqueda con 95 % de confianza.
-  dsr_minimo: 0.95
-  # Sharpe neto anual mínimo: walk-forward fuera de muestra si hubo varios juegos de parámetros;
-  # del tramo completo si hubo uno solo (no hubo elección).
-  sharpe_neto_minimo: 0.5
-  # El extremo bajo del IC 95 % del Sharpe neto (bootstrap de bloques) debe ser mayor que esto.
-  ic95_sharpe_bajo_minimo: 0.0
-  # Costo de equilibrio (lo que aguanta por unidad operada) contra el costo estimado por unidad
-  # (medio spread + comisión de config/motor.yaml): debe ser al menos este múltiplo (ficha 60).
-  costo_equilibrio_multiplo: 3
-  # Años de datos al menos Y_min = (M_N / Sharpe meta)^2, para que la suerte de N intentos no llegue
-  # al Sharpe meta (ficha 58).
-  sharpe_meta_anual: 1.0
-  # Con varias versiones: probabilidad de sobreajuste (CSCV) como mucho esto (ficha 58).
-  pbo_maximo: 0.2
-  # Debe superar en Sharpe neto a comprar-y-mantener el mismo símbolo en el mismo tramo. Sin esto,
-  # tener el ETF ya "pasa" todos los demás criterios (ver la bitácora).
-  supera_comprar_y_mantener: true
+  truncamiento: obligatorio          # si mira el futuro, "no pasa" siempre (ficha 24)
+  dsr_minimo: 0.95                   # Sharpe deflactado con la N del registro (ficha 58)
+  sharpe_neto_minimo: 0.5            # anual, neto; walk-forward si hubo elección de parámetros
+  ic95_sharpe_bajo_minimo: 0.0       # extremo bajo del IC 95 % del Sharpe (bootstrap de bloques)
+  costo_equilibrio_multiplo: 3       # costo de equilibrio >= 3 × costo estimado por unidad (ficha 60)
+  sharpe_meta_anual: 1.0             # para Y_min = (M_N / meta)^2: años de datos necesarios (ficha 58)
+  pbo_maximo: 0.2                    # con varias versiones (ficha 58)
+  # Comparación PAREADA con comprar y mantener el mismo símbolo (mismas fechas en el bootstrap):
+  p_mejor_que_referencia_minimo: 0.90
+
+# Tres estados. "no pasa" manda sobre los otros dos.
+no_pasa:                             # cualquiera de estos
+  dsr_menor_que: 0.5                 # ni siquiera es probable que supere su propia vara
+  sharpe_neto_no_positivo: true
+  costo_equilibrio_menor_que_costo: true   # pierde dinero con los costos estimados
+  p_mejor_que_referencia_menor_que: 0.5    # lo más probable es que tener el ETF sea mejor
+  pbo_mayor_que: 0.5
+estados: >-
+  "pasa": cumple TODOS los criterios de arriba; puede pedir una apertura del tramo reservado.
+  "no pasa": mira el futuro o cae en cualquiera de las condiciones de no_pasa; se archiva.
+  "más datos": todo lo demás (prometedora pero no concluyente: por ejemplo DSR entre 0.5 y 0.95,
+  años por debajo de Y_min o IC que toca el cero). No entra a paper. Puede reevaluarse cuando haya
+  más historia, y esa reevaluación cuenta como un intento más en el registro.
+
+# Regla del tramo reservado (2 años), escrita antes de abrirlo. Una apertura por hipótesis, sin
+# segunda vuelta. Con 2 años el error del Sharpe es ~0.7: la regla solo pide que no se derrumbe.
+reservado:
+  sharpe_minimo: 0.0                 # Sharpe neto del tramo reservado > 0
+  derrumbe_z: 1.96                   # y >= Sharpe de trabajo − 1.96 × sqrt(1/años_res + 1/años_trab)
+
+# Presupuesto de intentos por conjunto de datos: el N con el que Y_min alcanza los años disponibles.
+presupuesto:
+  lote_nocturno_por_conjunto: 10     # propuesta para la fase 4
+  lote_nocturno_total: 30

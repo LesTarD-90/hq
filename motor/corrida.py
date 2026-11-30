@@ -113,7 +113,8 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
         fallos = [t for t in cortes if t < n and not np.array_equal(dec.get(f"corte_{i}_{t}"), d[:t], equal_nan=True)]
         res = backtest.correr(barras.c, d, modelo, minimo=lim["minimo"], maximo=lim["maximo"],
                               sigma=sigma, valor_dia=valor_dia)
-        inf = informe(res, ppa, est, n_intentos=registro.intentos(con, conjunto) + 1)
+        ref = barras.c[1:] / barras.c[:-1] - 1          # comprar y mantener el mismo símbolo
+        inf = informe(res, ppa, est, n_intentos=registro.intentos(con, conjunto) + 1, ref=ref)
         inf["parametros"] = p
         inf["truncamiento"] = {"cortes": len(cortes), "fallos": fallos[:20], "pasa": not fallos}
         estado = "ok" if not fallos else "rechazada"
@@ -156,7 +157,7 @@ def _sigma_y_valor(barras):
     return s, np.r_[vd[0], vd[:-1]]
 
 
-def informe(res, ppa: float, est: dict, n_intentos: int) -> dict:
+def informe(res, ppa: float, est: dict, n_intentos: int, ref=None) -> dict:
     B, semilla = int(est["bootstrap"]), int(est["semilla"])
     neto = res.neto
     asim, curt = metricas.momentos(neto) if np.std(neto) > 0 else (0.0, 3.0)
@@ -176,4 +177,8 @@ def informe(res, ppa: float, est: dict, n_intentos: int) -> dict:
         "notas": res.notas,
     }
     out["p"] = metricas.p_dos_lados(out["t"])
+    if np.std(neto) > 0:
+        out["caida"] = metricas.caida_y_exposicion(neto, B=B, semilla=semilla)
+        if ref is not None and np.std(ref) > 0:
+            out["frente_a_comprar_y_mantener"] = metricas.frente_a_referencia(neto, ref, ppa, B=B, semilla=semilla)
     return out

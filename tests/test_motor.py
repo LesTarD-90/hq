@@ -287,18 +287,56 @@ def test_ajuste_5min_cuadra_con_las_diarias(simbolo):
     assert np.median(ea[k]) < 0.25 * np.median(e0[k])
 
 
-def test_veredicto_sin_activar_no_decide():
+def _inf(sr=0.9, ic=(0.3, 1.5), p_mejor=0.95, trunc=True, ceq=1.0):
+    return {"resumen": {"periodos": 2520, "anios": 10.0, "sharpe": {"valor": sr, "ic95": ic}},
+            "colas": {"asimetria": 0.0, "curtosis": 3.0}, "costos": {"costo_equilibrio": ceq},
+            "truncamiento": {"pasa": trunc}, "frente_a_comprar_y_mantener": {"p_mejor": p_mejor}}
+
+
+def test_veredicto_tres_estados_y_sin_activar():
     from motor import veredicto
-    inf = {"resumen": {"periodos": 2520, "anios": 10.0, "sharpe": {"valor": 0.9, "ic95": (0.3, 1.5)}},
-           "colas": {"asimetria": 0.0, "curtosis": 3.0}, "costos": {"costo_equilibrio": 1.0},
-           "truncamiento": {"pasa": True}}
-    v = veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, sharpe_referencia=0.9)
-    assert v["veredicto"].startswith("sin activar")
-    sin_ref = {x["criterio"]: x["cumple"] for x in v["criterios"]}
-    assert sin_ref["supera_comprar_y_mantener"] is False and sin_ref["dsr"] is True
+    ev = lambda inf, **k: veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, **k)
+    v = ev(_inf())
+    assert v["veredicto"].startswith("sin activar") and not v["aplicado"]
+    assert v["estado_que_daria"] == "pasa"
+    assert ev(_inf(p_mejor=0.3))["estado_que_daria"] == "no pasa"          # tener el ETF es mejor
+    assert ev(_inf(p_mejor=0.7))["estado_que_daria"] == "más datos"        # entre 0.5 y 0.9
+    assert ev(_inf(trunc=False))["estado_que_daria"] == "no pasa"
+    assert ev(_inf(ceq=0.00005))["estado_que_daria"] == "no pasa"          # pierde con costos
+    assert ev(_inf(sr=0.6, ic=(-0.1, 1.2)))["estado_que_daria"] == "más datos"
     cfg = dict(veredicto.leer(), activo=True)
-    assert veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, sharpe_referencia=0.9,
-                             cfg=cfg)["veredicto"] == "no pasa"
-    inf["truncamiento"]["pasa"] = False
-    assert veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, sharpe_referencia=None,
-                             cfg=cfg)["veredicto"] == "no pasa"
+    assert ev(_inf(), cfg=cfg)["veredicto"] == "pasa"
+
+
+def test_presupuesto_de_intentos():
+    assert registro.presupuesto(8.89) > registro.presupuesto(5.0) > registro.presupuesto(2.5) >= 1
+    assert metricas.anios_minimos(registro.presupuesto(8.89), 1.0) <= 8.89 < metricas.anios_minimos(registro.presupuesto(8.89) + 1, 1.0)
+
+
+def test_uso_por_conjunto(con):
+    h = registro.sellar(con, "p", "t", "test")
+    for estado in ("ok", "rechazada", "error"):
+        cid = registro.empezar(con, h, **dict(_comunes(), conjunto="lab:SPY/1Day", tramo="trabajo"))
+        registro.cerrar(con, cid, estado, {"resumen": {"anios": 8.89}}, 0.1)
+    u = registro.uso_por_conjunto(con)
+    assert u[0]["usados"] == 2 and u[0]["presupuesto"] == registro.presupuesto(8.89)
+
+
+def test_frente_a_referencia_pareado():
+    rng = np.random.default_rng(3)
+    m = rng.normal(0.0005, 0.01, 2000)
+    igual = metricas.frente_a_referencia(m, m, B=300)
+    assert igual["diferencia"] == pytest.approx(0) and igual["p_mejor"] == 0.0 and igual["beta"] == pytest.approx(1)
+    mejor = metricas.frente_a_referencia(m + 0.002, m, B=300)
+    assert mejor["p_mejor"] > 0.99 and mejor["alfa_anual"] == pytest.approx(0.002 * 252, rel=1e-6)
+    c = metricas.caida_y_exposicion(m, B=200)
+    assert c["p95_simulada"] >= c["mediana_simulada"] > 0 and 0 < c["exposicion_max_ejemplos"]["20%"] <= 1
+
+
+def test_calibracion_corre():
+    from motor import calibracion
+    u = {"dsr_minimo": 0.95, "sharpe_neto_minimo": 0.5, "sharpe_meta_anual": 1.0, "dsr_no_pasa": 0.5,
+         "p_mejor_minimo": 0.9, "p_mejor_no_pasa": 0.5}
+    r = calibracion.celda(0.0, 5, 3, 1, {"A": u}, B=50)
+    j = r["juegos"]["A"]
+    assert r["sims"] == 3 and sum(j[k] for k in ("pasa_real", "pasa_falso", "mas_datos", "no_pasa")) == pytest.approx(1)

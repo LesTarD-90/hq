@@ -107,7 +107,24 @@ class Servicio:
                 f"disco libre: {disco.free / 1e9:.0f} GB\n"
                 f"healthchecks: {ping}\n"
                 f"Llaves de IA cargadas — {llaves}\n"
-                f"registro.db: {tam:.2f} MB\n" + self._texto_caja() + self._texto_bloqueados())
+                f"registro.db: {tam:.2f} MB\n" + self._texto_caja() + self._texto_intentos()
+                + self._texto_bloqueados())
+
+    def _texto_intentos(self) -> str:
+        """Intentos usados / presupuesto por conjunto de datos (F3-06)."""
+        try:
+            from motor import registro as reg_motor
+            con = reg_motor.abrir()
+            try:
+                uso = reg_motor.uso_por_conjunto(con)
+            finally:
+                con.close()
+        except Exception:  # noqa: BLE001
+            log.exception("no se pudo leer el uso de intentos")
+            return "\nintentos: no disponible"
+        if not uso:
+            return "\nintentos: ninguno todavía"
+        return "".join(f"\nintentos {u['conjunto'].split(':')[-1]}: {u['usados']} / {u['presupuesto']}" for u in uso)
 
     def _texto_caja(self) -> str:
         e = estado_caja()
