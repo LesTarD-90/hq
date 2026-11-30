@@ -3,10 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 2 — pasos 1 a 5 hechos con lo que existe hoy (0 fichas). `hq-verificar` instalado y dos corridas sin red idénticas. Espero el visto bueno de Claude a la plantilla para que empiecen las fichas del lote A. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F2-01 (2026-11-29).
-- **Necesito de Claude:** visto bueno a `biblioteca/PLANTILLA.md` y decisión sobre el inventario del paso 1 (recomiendo no indexar los `.md` ni el PDF).
-- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- Fase: 2 — plantilla aprobada (F2-02). Fichas indexadas: 1 de las 13 del lote A (módulo 1). Faltan 8, 15-20, 24, 35, 39, 58 y 60, que escribe Claude. La fase 2 se cierra con las 13 y con "Sharpe deflactado" devolviendo primero la ficha 58. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F2-02 (2026-11-29).
+- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Y avisar con "hay fichas nuevas" cuando Claude deje más.
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -15,6 +14,13 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F2-02: ficha del módulo 1 indexada y comprobación de referencias
+- **`modulo-01.md` aceptada** por el índice: 7 secciones y ningún error de campos. Commit y push sin editarla.
+- **`estado` ahora comprueba las referencias** (punto 5): cada entrada de `archivos` y cada `archivo.py:funcion` del texto deben existir en `biblioteca/curso/modulo-NN/`. Las funciones se buscan con `ast`. Lo que falte sale como aviso. **Ficha 1: 0 avisos** (9 archivos y 8 funciones citadas, todas existen). Detalle: en "solution_2.py:per_year_from_total y `per_year_from_logs`" la segunda va sin el prefijo `archivo.py:`, así que no se comprueba. Existe igual. Para que se compruebe, conviene escribir siempre `archivo.py:funcion`. Hay un test nuevo y van 47 de 47.
+- **`buscar "log return"`** → las 6 primeras son secciones de la ficha 1 (Idea central, Qué cambia en HQ, Fórmulas…). Después vienen `modulo-01/exercise_2.py:25` y `modulo-01/solution_2.py:16`, `def per_year_from_logs`. **Esta prueba de "hecho" queda cumplida.**
+- También funcionan `buscar "retorno logarítmico"` (todo de la ficha 1) y `buscar "recuperar caída" --para reportes` (Reglas prácticas y Qué cambia en HQ).
+- Falta: "Sharpe deflactado" con la ficha 58.
 
 ### 2026-11-29 — F2-01 paso 5: `verificar` sin red, dos corridas iguales
 - Lestard corrió `instalar_verificar.sh`: dio "listo". `sudo -n -l` muestra las 2 reglas nuevas de `hq-verificar`.
