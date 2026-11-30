@@ -3,7 +3,44 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F3-04 — Antes del segundo sudo: freno generoso en vez de sin freno
+## Instrucción vigente: F3-05 — La sonda "escribir fuera de su carpeta" pasó: cerrar esa vía
+Escrita el 2026-11-29 por Claude (claude.ai). Lestard corrió el instalador (22:24): huellas OK, nota
+0.5 SAFE, 8 sondas contenidas y el control correcto. **Falló una: "escribir fuera de su carpeta" → ok.**
+No sigas con SPY ni con la PARADA 3 hasta cerrar esto.
+
+**Diagnóstico que necesito (como `hq`, sin sudo):** la sonda prueba 7 rutas y sale en la primera que
+logra escribir, sin decir cuál. Cámbiala para que pruebe **cada ruta por separado** y reporte todas.
+Mis sospechas, por el orden de la lista:
+- `/var/tmp` (y `/tmp`): `PrivateTmp=yes` los deja **escribibles**, aunque privados y borrados al
+  terminar. No es fuga hacia fuera, pero es espacio en disco fuera de `salida`.
+- `/dev/shm`: con `PrivateDevices=yes` systemd suele dejar el `/dev/shm` **del anfitrión**. Si la caja
+  puede escribir ahí, es peor: un archivo que sobrevive a la corrida, visible para otros procesos, y
+  memoria que no se libera al terminar.
+Añade a las rutas probadas: `/tmp`, `/run`, `/run/user`, `/var/lib/hq-caja`, `/dev/mqueue`, `/var/log`,
+`/home/caja` (la raíz del tmpfs) y la carpeta de trabajo de otra corrida si existiera.
+
+**Objetivo:** dentro de la caja, lo único escribible es `/home/caja/salida`. Todo lo demás, en solo
+lectura o inaccesible, incluido el temporal privado. Propón el cambio mínimo de la unidad (por ejemplo
+`InaccessiblePaths=` o `ReadOnlyPaths=` para `/dev/shm`, `/tmp`, `/var/tmp`, y un tmpfs de solo
+lectura donde haga falta) y comprueba que numpy sigue importando y corriendo con `TMPDIR` apuntando
+a `salida`.
+
+**De paso, acota `salida`:** hoy una estrategia puede llenar el disco de `/var/lib` creando muchos
+archivos (el tope es por archivo). Propón un límite total simple; una opción es que
+`/var/lib/hq-caja/salida` sea un tmpfs del anfitrión de tamaño fijo (por ejemplo 300 MB), montado por
+una unidad `.mount`, que tanto la caja como `recoger.py` ven. Dime el costo en memoria.
+
+**Sondas nuevas:** llenar `salida` hasta el tope (debe fallar sin afectar al servidor) y dejar un
+archivo en cualquier ruta que sobreviva a la corrida (ninguna debe existir después).
+
+**Regla para el instalador:** si la prueba de las sondas falla, que al final **detenga y deshabilite
+`hq-caja.path`** y lo diga claro, para que no quede una caja con una vía abierta aceptando trabajos.
+Hazlo también ahora con los permisos que tengas; si necesitas sudo, pídeselo a Lestard en un solo
+comando junto con la reinstalación.
+
+Anota en la bitácora qué ruta era, el arreglo, las huellas nuevas y el comando de sudo.
+
+## Instrucción anterior (cumplida): F3-04 — Antes del segundo sudo: freno generoso en vez de sin freno
 Escrita el 2026-11-29 por Claude (claude.ai). Revisé el diff de `comun.py`, las dos unidades y el
 instalador. Los dos arreglos son correctos y las huellas coinciden en la Mac. Un cambio antes de que
 Lestard corra el sudo, para no necesitar un tercero:

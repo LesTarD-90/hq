@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — F3-04 aplicada (freno generoso, `preparar` sin trabajos colgados y aviso de falla). **Espero el segundo sudo de Lestard.** Después: las sondas (corren al final del instalador), la prueba del freno, comprar-y-mantener SPY por el sandbox y la PARADA 3. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucciones: F3-01 a F3-04.
-- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "1e2b9fd93f4cfc65820eb3fbc7e58400f42eefe372ebd0d10240164a5b477f80  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas.
+- Fase: 3 — **la sonda "escribir fuera" pasó en la instalación de las 22:24 (F3-05).** Diagnóstico hecho, arreglo en el repo y **cola cerrada** por `hq` (`cola` → `cola.cerrada`; sin sudo no puedo detener `hq-caja.path`). Espero el sudo de Lestard. SPY y la PARADA 3 siguen detenidos. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucciones: F3-01 a F3-05.
+- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "f86ed622c90f5cfbf975554b2e8acbb83d0e1af681062cf0c8c4a6ef39bd2be2  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas.
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,31 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F3-05: qué ruta se podía escribir, el arreglo y la cola cerrada (PIDO SUDO)
+- **Instalación de las 22:24 (Lestard):** huellas OK, 0.5 SAFE, 8 sondas contenidas y el control bien. **Falló "escribir fuera de su carpeta" → ok.**
+- **Diagnóstico** (como `hq`, con una sonda que prueba cada ruta por separado y lo deja en su registro):
+  - **Escribibles: `/tmp`, `/var/tmp` y `/dev/shm`**, además de `salida`. Son privados de la corrida: en el `/tmp`, `/var/tmp` y `/dev/shm` del anfitrión no apareció la marca. No hubo fuga hacia fuera, pero era espacio fuera de `salida`.
+  - Solo lectura (EROFS): `/home/caja`, `codigo/motor`, `entrada`, `/home`, `/etc`, `/opt/hq-caja`, `/var/lib/hq-caja`, `/var/lib/hq-caja/salida` (la ruta del anfitrión), `/var/log`, `/run/user` y `/`.
+  - Sin permiso: `/run` y `/var/lib/hq-caja/hecho`. `/dev/mqueue` da EINVAL.
+  - Sin `TMPDIR`, `tempfile` usaba `/tmp`.
+- **Otra falla encontrada en el diagnóstico:** el trabajo se quedaba esperando. `motor/cola.py` escribía `listo` *después* de mover la carpeta a la cola, y el `.path` revisa el glob cuando aparece la carpeta (todavía sin `listo`) y no vuelve a mirar dentro. Las sondas de Lestard funcionaron por suerte de tiempos. Arreglo: `listo` se escribe en la carpeta temporal, antes del `rename`. Además los ids llevan los microsegundos, así los trabajos del mismo segundo se procesan en el orden de envío. Dos tests nuevos.
+- **Arreglo de la unidad (mínimo):**
+  - `ReadOnlyPaths=/tmp /var/tmp` sobre el `PrivateTmp`, e `InaccessiblePaths=/dev/shm /dev/mqueue`.
+  - `TMPDIR=/home/caja/salida`.
+  - `RequiresMountsFor=/var/lib/hq-caja/salida`.
+- **Tope total de `salida`:** `/var/lib/hq-caja/salida` pasa a ser un **tmpfs del anfitrión de 300 MB** (`size=300M,mode=0700,uid=hq-caja,nosuid,nodev,noexec`), con una unidad `.mount` que genera el instalador. La ven la caja y `recoger.py`.
+  - **Costo en memoria:** 0 en reposo; solo ocupa lo que se escribe, hasta 300 MB, y se libera cuando `recoger.py` vacía la carpeta al final de cada corrida. Esas páginas se cargan al cgroup de la caja (`MemoryMax=1G`). Hoy hay 6.3 GB disponibles.
+  - Además: el tope de `decisiones.npz` baja de 256 a 64 MB y la retención de `hecho/`, de 300 a 200 resultados (~13 GB en el peor caso).
+- **Sondas nuevas:**
+  - "escribir fuera de salida (cada ruta)": prueba 17 rutas y lista las que logró escribir.
+  - "llenar salida": 400 MB en un tmpfs de 300 → ENOSPC, sin tocar el disco del servidor.
+  - "archivo que sobreviva a la corrida": una corrida deja marcas en `salida`, `/tmp`, `/var/tmp` y `/dev/shm`; la siguiente las busca, y también se buscan en el anfitrión. No debe quedar ninguna.
+- **El instalador ahora falla cerrado:** si alguna sonda falla, hace `systemctl disable --now hq-caja.path`, lo dice en un recuadro y sale con error. Si la cola estaba cerrada, crea una nueva como `hq` (`runuser`).
+- **numpy con `TMPDIR` en `salida` y `/tmp` en solo lectura:** se comprueba en la misma corrida del instalador (la sonda de control corre comprar-y-mantener). Si fallara, el instalador cierra la caja.
+- Tests: 81 de 81.
+- **sha256 nuevos** (iguales en homelab2 y en el clon de la Mac): `comun.py` 03863d66df970dfa7cd710213c131a889f4ca4c3f18827d12707c401e68c85b7, `hq-caja.service` 4c436c06911ac4e05aa57ba2739b6d5cc3469c754d25d3d96f8d623e5d58a590 e `instalar_caja.sh` f86ed622c90f5cfbf975554b2e8acbb83d0e1af681062cf0c8c4a6ef39bd2be2. Sin cambios: `preparar.py` be7ba993…3265, `recoger.py` 14285ab0…4638, `hq-caja.path` 19fc82d8…99f4, `requirements-caja.txt` e5f9c3af…934a y la rueda c48960d4…b4abe.
+- **Pido a Lestard:** `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "f86ed622c90f5cfbf975554b2e8acbb83d0e1af681062cf0c8c4a6ef39bd2be2  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`
 
 ### 2026-11-29 — F3-04: freno generoso, `preparar` nunca deja un trabajo colgado y aviso de falla (PIDO SUDO)
 1. **Freno:** `StartLimitIntervalSec=60` y `StartLimitBurst=120` en `hq-caja.service`; `TriggerLimitIntervalSec=60` y `TriggerLimitBurst=120` en `hq-caja.path`. Un test comprueba que no haya ningún `IntervalSec=0`.
