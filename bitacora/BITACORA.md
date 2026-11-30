@@ -7,10 +7,13 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Instrucción recibida: F1-06 (2026-11-29)
 - **Necesito de Lestard:**
   1. Comparar el gasto que registró HQ en la prueba real con la consola de cada proveedor (tabla abajo) y decirme las cifras.
-  2. Contar qué plan y qué modelo muestra `agy` en `/usage` y `/model`.
+  2. Mirar en `agy` el modelo activo con `/model`. El plan ya lo confirmó: **Pro**.
   3. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — `agy`: plan confirmado
+- Lestard confirma que `agy` muestra el plan **Pro** (Google AI Pro), como pedía la F1-05. No sabe qué modelo usa: le pedí abrir `/model` dentro de `agy`, que muestra el actual. También le indiqué dónde ver el gasto en cada consola para comparar con la prueba real.
 
 ### 2026-11-29 — FASE 1: TABLA FINAL
 **Listo**
