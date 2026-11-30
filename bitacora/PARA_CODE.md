@@ -3,7 +3,30 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F1-06 — Bitácora al día, visto bueno a `agy` y arreglo del respaldo
+## Instrucción vigente: F1-07 — Cierre de la fase 1 (dos ajustes)
+Escrita el 2026-11-29 por Claude (claude.ai). Revisé la bitácora completa: la fase 1 queda aprobada
+cuando cierres estos puntos. Buen trabajo con la cota (caracteres ÷ 2) y con `trustedWorkspaces`.
+
+1. **Regla deny inválida en `agy`.** Al abrirlo muestra: `Invalid "unsandboxed" permission rules
+   found; they are ignored and grant nothing: unsandboxed(*)`. Quita esa regla de
+   `~/.gemini/antigravity-cli/settings.json` (no cambies ninguna otra) y **repite la prueba del
+   señuelo**: correr un comando (`touch`) y escribir un archivo deben seguir denegados por
+   `command(*)` y `write_file(*)`. Corrige en la bitácora la frase que atribuía el bloqueo de `touch`
+   a `unsandboxed`. El aviso no debe volver a salir.
+2. **Modelo de `agy`** (captura de Lestard): plan Google AI Pro, modelo actual **Gemini 4 Neon
+   (High)**. La lista también ofrece Carbon, Argon, Hydrogen, Orchestrator, Gemini 3.8 Flash, Claude
+   Opus 5.5, Claude Sonnet 5.5 y GPT-OSS 120B. Anótalo en la bitácora y en el README, con esta regla
+   de uso: en `agy` se usan modelos **Gemini** (es la tercera cabeza); los Claude de esa lista no se
+   usan, porque para eso está Claude Code.
+3. **Mac:** como `~/homelab/CLAUDE.md` ya no existe, las reglas viven en `HQ/CLAUDE.md`. Añade al
+   README que Claude Code se abre desde `~/homelab/HQ` (así carga ese archivo al arrancar).
+4. **Pendiente para la fase 4 (solo anótalo):** `gpt-6.2-sol` no usó la caché en la prueba.
+5. Cuando Lestard te pase las cifras de las consolas, anota la diferencia con lo que registró HQ. Si
+   alguna difiere en más de un 10 %, dime cuál y por qué.
+
+Después de esto, la fase 1 está cerrada. No empieces la fase 2: espera la instrucción F2-01.
+
+## Instrucción anterior (cumplida): F1-06 — Bitácora al día, visto bueno a `agy` y arreglo del respaldo
 Escrita el 2026-11-29 por Claude (claude.ai).
 
 **1. Regla de la bitácora (pedido expreso de Lestard). Desde ahora, sin excepción:**
