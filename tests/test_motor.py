@@ -192,6 +192,20 @@ def test_datos_reales_solo_en_el_sandbox(con):
         corrida.ejecutar(h, ESTR / "plantilla.py", b, [{}], tramo="trabajo", con=con, ejecutor=corrida.ejecutor_local)
 
 
+def test_ids_de_la_cola_en_orden_de_envio():
+    import re
+    from motor import cola
+    ids = [cola.nuevo_id() for _ in range(200)]
+    assert all(re.match(r"^\d{14}-[0-9a-f]{8}$", i) for i in ids)
+    assert ids == sorted(ids)
+
+
+def test_listo_antes_de_aparecer_en_la_cola(tmp_path):
+    from motor import cola
+    i = cola.enviar({"parametros": [{}]}, "x", {"c": np.zeros(3)}, cola=tmp_path)
+    assert (tmp_path / i / "listo").exists() and not list(tmp_path.glob(".*"))
+
+
 def test_trabajo_de_la_caja_solo_datos():
     ok = {"id": "x", "parametros": [{"dias": 20}], "cortes": [10], "limite_segundos": 5}
     caja.validar_trabajo(ok)

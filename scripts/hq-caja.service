@@ -8,6 +8,8 @@ Description=HQ - sandbox de estrategias (una corrida)
 # hq.service avisa por Telegram (F3-04).
 StartLimitIntervalSec=60
 StartLimitBurst=120
+# salida es un tmpfs de 300 MB del anfitrión (lo ven la caja y recoger.py): tope total (F3-05)
+RequiresMountsFor=/var/lib/hq-caja/salida
 
 [Service]
 Type=oneshot
@@ -20,7 +22,7 @@ StandardOutput=append:/var/lib/hq-caja/registro.txt
 StandardError=append:/var/lib/hq-caja/registro.txt
 WorkingDirectory=/home/caja/salida
 UMask=0077
-Environment=OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 HOME=/home/caja/salida
+Environment=OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 HOME=/home/caja/salida TMPDIR=/home/caja/salida
 
 # Archivos: /home vacío salvo tres montajes; el resto del sistema en solo lectura
 ProtectHome=tmpfs
@@ -29,7 +31,11 @@ BindReadOnlyPaths=/var/lib/hq-caja/entrada:/home/caja/entrada
 BindPaths=/var/lib/hq-caja/salida:/home/caja/salida
 InaccessiblePaths=/var/lib/hq-caja/hecho
 ProtectSystem=strict
+# Lo único escribible es /home/caja/salida (F3-05): el /tmp y /var/tmp privados quedan en solo
+# lectura, y /dev/shm y /dev/mqueue, inaccesibles.
 PrivateTmp=yes
+ReadOnlyPaths=/tmp /var/tmp
+InaccessiblePaths=/dev/shm /dev/mqueue
 PrivateDevices=yes
 PrivateIPC=yes
 ProtectProc=invisible

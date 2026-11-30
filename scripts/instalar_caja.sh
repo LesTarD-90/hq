@@ -85,15 +85,38 @@ install -d -o root -g root -m 755 /var/lib/hq-caja
 install -d -o root -g hq-caja -m 750 /var/lib/hq-caja/entrada
 install -d -o hq-caja -g hq-caja -m 700 /var/lib/hq-caja/salida
 install -d -o root -g hq -m 750 /var/lib/hq-caja/hecho
-# La cola la crea hq (no root): aquí solo se comprueba que exista y sea segura.
+# salida: tmpfs de 300 MB del anfitrión, para que ninguna corrida llene el disco (F3-05). Solo usa
+# memoria por lo que se escribe, y recoger.py lo vacía al terminar cada corrida.
+MONTAJE="/etc/systemd/system/$(systemd-escape --path --suffix=mount /var/lib/hq-caja/salida)"
+cat > "$MONTAJE" <<UNIDAD
+# Generado por instalar_caja.sh: salida del sandbox hq-caja con tope total de 300 MB
+[Unit]
+Description=HQ - salida del sandbox (tmpfs de 300 MB)
+[Mount]
+What=tmpfs
+Where=/var/lib/hq-caja/salida
+Type=tmpfs
+Options=size=300M,mode=0700,uid=$(id -u hq-caja),gid=$(id -g hq-caja),nosuid,nodev,noexec
+[Install]
+WantedBy=multi-user.target
+UNIDAD
+chmod 644 "$MONTAJE"
+
+# La cola la crea hq (no root), sin privilegios. Si estaba cerrada (cola.cerrada), se abre una nueva.
+if [ ! -e "$R/datos/sandbox/cola" ]; then
+  runuser -u hq -- mkdir -m 700 "$R/datos/sandbox/cola"
+  runuser -u hq -- rmdir "$R/datos/sandbox/cola.cerrada" 2>/dev/null || true
+fi
 seguro "$R/datos/sandbox/cola" d
-[ -d "$R/datos/sandbox/cola" ] || { echo "falta datos/sandbox/cola (la crea hq)"; exit 1; }
+[ -d "$R/datos/sandbox/cola" ] || { echo "falta datos/sandbox/cola"; exit 1; }
 
 # 5. Unidades
 install -o root -g root -m 644 "$S/scripts/hq-caja.service" /etc/systemd/system/hq-caja.service
 install -o root -g root -m 644 "$S/scripts/hq-caja.path" /etc/systemd/system/hq-caja.path
 systemctl daemon-reload
-systemd-analyze verify /etc/systemd/system/hq-caja.service /etc/systemd/system/hq-caja.path
+systemd-analyze verify /etc/systemd/system/hq-caja.service /etc/systemd/system/hq-caja.path "$MONTAJE"
+systemctl enable --now "$(basename "$MONTAJE")"
+findmnt /var/lib/hq-caja/salida
 
 # 6. sudo de lestard: solo mirar la unidad y su log
 tmp=$(mktemp)
@@ -119,4 +142,14 @@ sha256sum /usr/local/lib/hq-caja/*.py /etc/systemd/system/hq-caja.service /etc/s
 systemd-analyze security hq-caja.service | tail -1
 echo "listo: hq-caja instalado"
 echo "prueba de las sondas (corre como hq, sin privilegios):"
-runuser -u hq -- /home/hq/HQ/venv/bin/python /home/hq/HQ/scripts/probar_caja.py || echo "LA PRUEBA DE LAS SONDAS FALLÓ"
+if runuser -u hq -- /home/hq/HQ/venv/bin/python /home/hq/HQ/scripts/probar_caja.py; then
+  echo "sondas: todas contenidas"
+else
+  # Regla de la F3-05: con una vía abierta, la caja no acepta trabajos.
+  systemctl disable --now hq-caja.path
+  echo "=================================================================="
+  echo "LA PRUEBA DE LAS SONDAS FALLÓ: hq-caja.path DETENIDO Y DESHABILITADO."
+  echo "El sandbox no acepta trabajos hasta corregir y reinstalar."
+  echo "=================================================================="
+  exit 1
+fi

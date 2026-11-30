@@ -19,9 +19,9 @@ VERSION = "/opt/hq-caja/VERSION"
 
 NOMBRE_ID = re.compile(r"^\d{14}-[0-9a-f]{8}$")
 ARCHIVOS = {"trabajo.json": 64 * 1024, "estrategia.py": 256 * 1024, "datos.npz": 64 * 1024 * 1024, "listo": 64}
-SALIDAS = {"decisiones.npz": 256 * 1024 * 1024}
+SALIDAS = {"decisiones.npz": 64 * 1024 * 1024}
 TOPE_COLA = 20
-RETENER = 300
+RETENER = 200
 
 HQ = pwd.getpwnam("hq")
 CAJA = pwd.getpwnam("hq-caja")

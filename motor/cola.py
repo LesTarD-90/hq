@@ -30,7 +30,10 @@ class ColaLlena(RuntimeError):
 
 
 def nuevo_id() -> str:
-    return datetime.now(timezone.utc).strftime("%Y%m%d%H%M%S") + "-" + secrets.token_hex(4)
+    """AAAAMMDDhhmmss-xxxxxxxx: los 5 primeros dígitos hex son los microsegundos, así los trabajos de
+    un mismo segundo se procesan en el orden en que se enviaron; los 3 últimos, azar."""
+    ahora = datetime.now(timezone.utc)
+    return ahora.strftime("%Y%m%d%H%M%S") + "-" + f"{ahora.microsecond:05x}" + secrets.token_hex(2)[:3]
 
 
 def enviar(trabajo: dict, estrategia_src: str, arrays: dict, cola: Path = COLA) -> str:
@@ -46,9 +49,10 @@ def enviar(trabajo: dict, estrategia_src: str, arrays: dict, cola: Path = COLA) 
     buf = io.BytesIO()
     np.savez(buf, **arrays)
     (tmp / "datos.npz").write_bytes(buf.getvalue())
-    destino = cola / id_
-    os.rename(tmp, destino)
-    (destino / "listo").write_text("1")
+    # `listo` va antes del rename: la unidad .path revisa la cola cuando aparece la carpeta, y si
+    # `listo` llegara después no volvería a mirar (el trabajo quedaba esperando).
+    (tmp / "listo").write_text("1")
+    os.rename(tmp, cola / id_)
     return id_
 
 
