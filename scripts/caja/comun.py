@@ -94,6 +94,7 @@ def resultado(id_, estado: dict, extra: dict | None = None):
     d = os.path.join(HECHO, id_)
     os.makedirs(d, mode=0o750, exist_ok=True)
     os.chown(d, 0, HQ.pw_gid)
+    os.chmod(d, 0o750)                          # la unidad corre con UMask=0077
     estado = dict(estado, id=id_, fin_utc=time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()))
     try:
         estado["caja"] = open(VERSION).read().strip()

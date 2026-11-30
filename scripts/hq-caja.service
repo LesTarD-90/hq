@@ -3,6 +3,9 @@
 # Ve solo: el código de motor/ (lectura), su entrada (lectura) y su carpeta de salida.
 [Unit]
 Description=HQ - sandbox de estrategias (una corrida)
+# Las corridas que fallan (estrategias detenidas por el sandbox) son normales: sin freno de arranques,
+# para que la cola no se pare.
+StartLimitIntervalSec=0
 
 [Service]
 Type=oneshot

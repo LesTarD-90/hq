@@ -3,6 +3,7 @@
 Description=HQ - cola del sandbox de estrategias
 
 [Path]
+TriggerLimitIntervalSec=0
 PathExistsGlob=/home/hq/HQ/datos/sandbox/cola/*/listo
 Unit=hq-caja.service
 

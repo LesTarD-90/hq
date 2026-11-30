@@ -107,7 +107,12 @@ install -o root -g root -m 440 "$tmp" /etc/sudoers.d/hq-caja
 rm -f "$tmp"
 visudo -c
 
-systemctl enable --now hq-caja.path
+# Resultados de corridas anteriores: carpetas 750 y archivos 640 (root:hq)
+find /var/lib/hq-caja/hecho -mindepth 1 -maxdepth 1 -type d -exec chmod 750 {} + -exec chgrp hq {} +
+find /var/lib/hq-caja/hecho -mindepth 2 -maxdepth 2 -type f -exec chmod 640 {} + -exec chgrp hq {} +
+systemctl reset-failed hq-caja.service hq-caja.path 2>/dev/null || true
+systemctl enable hq-caja.path
+systemctl restart hq-caja.path
 cat /opt/hq-caja/VERSION
 echo "sha256 de lo instalado:"
 sha256sum /usr/local/lib/hq-caja/*.py /etc/systemd/system/hq-caja.service /etc/systemd/system/hq-caja.path /opt/hq-caja/src/requirements-caja.txt /opt/hq-caja/src/ruedas/*.whl
