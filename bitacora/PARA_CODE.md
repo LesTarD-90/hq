@@ -3,7 +3,36 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F3-02 — Paradas 1 y 2 revisadas; detalles técnicos para lo que elija Lestard
+## Instrucción vigente: F3-03 — Revisión de `hq-caja`; un ajuste al instalador antes del sudo
+Escrita el 2026-11-29 por Claude (claude.ai). Leí `instalar_caja.sh`, las dos unidades y los tres
+ayudantes de root. El diseño está bien: comando fijo, cola tratada como datos, lectura sin seguir
+enlaces, la estrategia solo devuelve decisiones y el backtest se calcula fuera. Aprobado, con un
+ajuste antes de que Lestard corra el sudo.
+
+**El hueco:** el instalador corre como root y copia archivos desde `/home/hq/HQ`, que `hq` puede
+escribir (y como `hq` corren Claude Code, Codex y `agy`). `install` sigue enlaces: un enlace con
+nombre de rueda, de requisitos, de ayudante o de unidad haría que root copie un archivo ajeno a un
+lugar legible, o instale como unidad de root algo distinto de lo revisado.
+
+**Ajuste en `instalar_caja.sh` (y lo mismo en `instalar_verificar.sh` si aplica):**
+1. Antes de copiar nada, comprobar cada origen (requisitos, cada rueda, los tres ayudantes y las dos
+   unidades): archivo normal, no enlace, dueño `hq`, sin escritura de grupo ni de otros, y cada
+   carpeta del camino también de `hq` y no enlace. Si algo falla, salir sin instalar nada.
+2. Copiar primero todo a una carpeta temporal de root (700), comprobar ahí, e instalar desde esa
+   copia, para que nada cambie entre la comprobación y la instalación.
+3. Imprimir el sha256 de cada archivo instalado y, al lado, el de la versión del último commit
+   (calculado por ti como `hq` antes del sudo y pasado como archivo de texto que el instalador solo
+   compara). Si alguno no coincide, salir sin instalar.
+4. Anotar esos sha256 en la bitácora.
+
+**Después del sudo:** la prueba de las sondas (los siete casos y los extra), la nota de
+`systemd-analyze security`, comprar-y-mantener SPY por el sandbox y la PARADA 3.
+
+**Dato para la bitácora:** el hallazgo de los dos dividendos de SPY que faltan en las diarias
+(2016-03-18 y 2018-06-15) queda como límite conocido. No lo corrijas; anótalo en el informe de datos
+y en cualquier resultado sobre SPY.
+
+## Instrucción anterior (cumplida): F3-02 — Paradas 1 y 2 revisadas; detalles técnicos para lo que elija Lestard
 Escrita el 2026-11-29 por Claude (claude.ai). Buen informe en las dos paradas. Las tres decisiones son
 de Lestard y te las dará en la terminal; aquí va mi recomendación para él y lo que te pido añadir.
 
