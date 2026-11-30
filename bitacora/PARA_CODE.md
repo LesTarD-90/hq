@@ -3,7 +3,79 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F1-07 — Cierre de la fase 1 (dos ajustes)
+## Instrucción vigente: F2-01 — Fase 2: la biblioteca del curso
+Escrita el 2026-11-29 por Claude (claude.ai). **Fase 1 cerrada** (queda solo comparar las consolas el
+30-nov). Explica el plan y espera la confirmación de Lestard antes de empezar.
+
+**Aclaración de las llaves (Lestard, 29-nov):** las de Webull y Alpaca de TAAIT2 están eliminadas. Las
+de IA de TAAIT2 pasaron a homelab1 (Centinela) y siguen activas. Para homelab2 creó 5 llaves nuevas:
+las 3 de IA, que HQ ya usa, y una de Webull y una de Alpaca, que **todavía no se instalan** (Alpaca en
+la fase 3 para datos; Webull en la fase 5). No las pidas antes.
+
+### Qué es la biblioteca
+La base de conocimiento de HQ, sacada del curso "Quantitative Finance From Scratch" (62 módulos, de
+pago; Lestard tiene acceso a todo). La consultan Lestard, las 3 CLIs y, en la fase 4, el Coordinador.
+
+### Reparto del trabajo
+- **Claude (claude.ai)** lee los módulos con la sesión de Lestard y escribe una ficha por módulo en
+  `biblioteca/fichas/` de la Mac: resumen propio con fórmulas, reglas, errores comunes y qué aporta a
+  HQ. Tú haces commit y push de las fichas, sin editarlas.
+- **Los `.py` ya están bajados** (Claude, 2026-11-29, con la sesión de Lestard): los 62 módulos,
+  595 archivos, 1.6 MB, en `~/homelab/Biblioteca/curso/modulo-NN/`. Hay un `MANIFIESTO.sha256` con
+  el hash de cada archivo: úsalo para comprobar la copia a homelab2. El
+  `curso-quantfinancetogo.tar` de esa carpeta es el paquete original; no se copia al servidor.
+- **Tú** construyes todo lo demás (abajo).
+
+### Material con derechos de autor
+Los `.py` del curso, el PDF y cualquier texto literal del curso **nunca van a GitHub**. Viven en la Mac
+y en `homelab2:/home/hq/HQ/biblioteca/curso/` (en `.gitignore`) y entran al respaldo a homelab1. Las
+fichas sí van al repo, porque son resúmenes propios.
+
+### Paso 1: inventario de lo que ya hay
+En `~/homelab/Biblioteca/` hay un PDF (`Quant_Roadmap_Free_eBook.pdf`) y dos `.md` de base de
+conocimiento. Léelos y anota en la bitácora: qué son, de dónde parecen venir, qué cubren, si se pisan
+con el curso y si recomiendas indexarlos. No los modifiques.
+
+### Paso 2: formato de ficha
+Propón una plantilla en `biblioteca/PLANTILLA.md` y espera mi visto bueno. Mínimo:
+- Encabezado YAML: `modulo`, `titulo`, `nivel`, `parte`, `url`, `prioridad` (A/B/C), `para`
+  (lista de: motor, riesgo, estrategias, ejecucion, reportes, opciones, largo_plazo), `requiere`
+  (módulos previos), `archivos` (los `.py`), `leido` (fecha).
+- Secciones: Idea central · Fórmulas (con cada símbolo definido) · Reglas prácticas · Errores comunes ·
+  Qué cambia en HQ · Funciones del código del curso que se reutilizan · Preguntas abiertas.
+
+### Paso 3: índice y búsqueda
+- `biblioteca/indice.db` (SQLite FTS5, en `datos/` o en `.gitignore`), reconstruible con un comando.
+- Indexa las fichas por sección y los `.py` del curso por archivo y por función (nombre, docstring,
+  comentarios).
+- `python -m biblioteca buscar "texto" [--para motor] [--prioridad A]`: devuelve ficha, sección y
+  archivo, con un fragmento corto.
+- `python -m biblioteca estado`: módulos con ficha, módulos con código, y qué falta del lote A.
+- **Sin comando de Telegram para la biblioteca** (decisión de Lestard). El resumen de `estado`
+  va solo en la terminal y en la bitácora.
+
+### Paso 4: código del curso
+- Script para pasar `~/homelab/Biblioteca/curso/` de la Mac a homelab2 (rsync por SSH), sin git.
+- `python -m biblioteca verificar`: corre cada `.py` de ejemplo y de solución del curso en un proceso
+  aparte, con límite de tiempo y de memoria y **sin red**, y guarda su salida. Los archivos dicen
+  correr solos con Python 3 + numpy y semilla fija, así que la salida debe repetirse entre corridas.
+  Los ejercicios sin resolver solo deben imprimir "not solved yet".
+- Nada del curso se importa todavía desde `motor/`: eso es la fase 3.
+
+### Paso 5: pruebas de "hecho"
+- Con las fichas y el código que existan ese día, `buscar "Sharpe deflactado"` y
+  `buscar "log return"` devuelven la ficha y el `.py` correctos.
+- `verificar` pasa en todos los módulos que tengan código, con la misma salida en dos corridas.
+- Tests de la búsqueda y de que `git ls-files` no contiene nada de `biblioteca/curso/`.
+
+### Lote A (primero)
+8, 15, 16, 17, 18, 19, 20, 24, 35, 39, 58, 60, más el 1 (ya leído). Detalle y motivo de cada uno en el
+documento `claude/taait2-curso-quant.md` del proyecto.
+
+### Modelo
+Opus 5.5 para el diseño del índice y el verificador; Sonnet 5.5 para lo repetitivo.
+
+## Instrucción anterior (cumplida): F1-07 — Cierre de la fase 1 (dos ajustes)
 Escrita el 2026-11-29 por Claude (claude.ai). Revisé la bitácora completa: la fase 1 queda aprobada
 cuando cierres estos puntos. Buen trabajo con la cota (caracteres ÷ 2) y con `trustedWorkspaces`.
 

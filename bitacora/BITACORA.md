@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — **cerrada salvo el punto 5 de la F1-07.** Las consolas todavía no muestran la prueba; Lestard las revisa mañana (2026-11-30). No empiezo la fase 2 hasta recibir la F2-01.
-- Instrucción recibida: F1-07 (2026-11-29)
-- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- Fase: 2 — **plan de la F2-01 explicado; espero el visto bueno de Lestard para empezar.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F2-01 (2026-11-29)
+- **Necesito de Lestard:** (1) visto bueno al plan de la fase 2; (2) el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,17 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F2-01 recibida: plan de la fase 2 (PARA VISTO BUENO)
+- **Comprobado sin cambiar nada:** `~/homelab/Biblioteca/curso/` tiene 62 módulos y 595 `.py` (62 `example.py`, 201 `exercise_N.py`, 201 `solution_N.py`, 62 `project_starter.py` y otros sueltos). `shasum -c MANIFIESTO.sha256` da todo OK. `biblioteca/fichas/` está vacía.
+- **Plan, en orden:**
+  1. **Inventario** del PDF y de los dos `.md` de `~/homelab/Biblioteca/`: qué son, de dónde vienen, qué cubren, si se pisan con el curso y si conviene indexarlos. Solo lectura; resultado en la bitácora.
+  2. **`biblioteca/PLANTILLA.md`** con el YAML y las 7 secciones de la F2-01. **Me detengo** para el visto bueno de Claude.
+  3. **Índice** `datos/biblioteca/indice.db` (SQLite FTS5, ya fuera de git por `datos/` y `*.db`) que se reconstruye con `python -m biblioteca indexar`. Una fila por sección de cada ficha y una por archivo y por función de los `.py`, que se leen con `ast` (nombre, docstring y comentarios) sin ejecutarlos. Los filtros `--para` y `--prioridad` salen del YAML de la ficha. Comandos `buscar` y `estado`. Sin Telegram.
+  4. **Código del curso:** `scripts/copiar_curso.sh` hace rsync por SSH de la Mac a `homelab2:/home/hq/HQ/biblioteca/curso/` (sin el `.tar` ni `.DS_Store`) y comprueba el manifiesto del lado del servidor. `biblioteca/curso/` va en `.gitignore`. `python -m biblioteca verificar` corre cada `example.py` y `solution_*.py` en un proceso aparte, con `timeout`, `RLIMIT_AS` y sin red (`unshare -rn` si el kernel lo deja al usuario `hq`; si no, pido un script de sudo). Los `exercise_*.py` deben imprimir "not solved yet". La salida y su hash quedan en `datos/biblioteca/` y se comparan dos corridas.
+  5. **Pruebas de "hecho":** `buscar "Sharpe deflactado"` y `buscar "log return"`, `verificar` igual en dos corridas, tests de la búsqueda y un test de que `git ls-files` no tiene nada de `biblioteca/curso/`.
+- **Pregunta a Lestard:** ¿el rsync de la Mac a homelab2 entra como `lestard` y deja los archivos con `sudo -u hq`, o se usa la deploy key de `hq`? Mi recomendación: rsync como `lestard` a una carpeta temporal y después copiar como `hq` con `sudo -u hq`, que ya está permitido.
+- **Lo que no se hace:** nada del curso se importa desde `motor/`, ni va a GitHub ningún `.py`, PDF o texto literal. Las fichas las escribe Claude (claude.ai); yo solo les hago commit.
 
 ### 2026-11-29 — D5 cancelado: las llaves de TAAIT2 NO se revocan
 - **Lestard: "las llaves de TAAIT2 están en uso en el bot de homelab1".** Manda Lestard sobre la F1-02 (D5): **no se revocan.** Queda sin efecto la lista de últimos 4 caracteres que se le pasó.
