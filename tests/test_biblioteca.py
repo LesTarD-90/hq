@@ -86,7 +86,7 @@ def biblio(tmp_path):
         print(log_return(100, 50))
         ''')
     # Una ficha que solo menciona el tema de paso, en una sección corta.
-    _ficha(fch, 20, "Luck or Skill", "Habla de suerte. Ver Sharpe deflactado.", "A", "motor")
+    _ficha(fch, 20, "Luck or Skill", "Habla de suerte. Ver Sharpe deflactado.", "A", "riesgo")
     _py(curso, 10, "solution_2.py", '''
         def g(r):
             # log return
@@ -144,6 +144,11 @@ def test_filtros(biblio):
 def test_consulta_rara_no_rompe(biblio):
     for q in ['a"b OR', "NEAR(", "*", "-- ;drop", "ñandú"]:
         indice.buscar(q, indice=biblio["db"])
+
+
+def test_palabras_vacias_no_cuentan():
+    q = indice.consulta_fts("suerte o habilidad de la estrategia", {})
+    assert '"o"*' not in q and '"de"*' not in q and '"suerte"*' in q
 
 
 def test_glosario_en_los_dos_sentidos():

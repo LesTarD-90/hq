@@ -91,9 +91,17 @@ def _termino(t: str) -> str:
     return '"' + " ".join(palabras) + '"'
 
 
+# Palabras que no se exigen en la búsqueda por palabras sueltas (sí cuentan en la frase exacta).
+VACIAS = frozenset("""a al de del el en es la las lo los o para por que se su un una y
+    an and are as at be by for in is it of on or the to with""".split())
+
+
 def consulta_fts(texto: str, glosario: dict[str, set[str]]) -> str:
     grupos = []
-    for tok in re.findall(r"\w+", _normal(texto)):
+    tokens = re.findall(r"\w+", _normal(texto))
+    if any(t not in VACIAS for t in tokens):
+        tokens = [t for t in tokens if t not in VACIAS]
+    for tok in tokens:
         alternativas = [tok] + sorted(glosario.get(tok, ()))
         grupos.append("(" + " OR ".join(_termino(a) for a in alternativas) + ")")
     return " AND ".join(grupos)
