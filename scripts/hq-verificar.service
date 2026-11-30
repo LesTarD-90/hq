@@ -1,0 +1,43 @@
+# /etc/systemd/system/hq-verificar.service — corre el código del curso sin red (F2-01 paso 4)
+# Se lanza a mano: sudo systemctl start hq-verificar.service (espera hasta que termina).
+# Resultado: /home/hq/HQ/datos/biblioteca/verificar/ y journalctl -u hq-verificar.
+[Unit]
+Description=HQ - verificar el codigo del curso (sin red)
+
+[Service]
+Type=oneshot
+User=hq
+Group=hq
+WorkingDirectory=/home/hq/HQ
+ExecStart=/home/hq/HQ/venv/bin/python -m biblioteca verificar
+SyslogIdentifier=hq-verificar
+TimeoutStartSec=30min
+# Sin red: solo la interfaz lo, sin direcciones IP y solo sockets de Unix
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+# Solo puede escribir en datos/biblioteca y en su /tmp privado
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=/home/hq/HQ/datos/biblioteca
+PrivateTmp=yes
+PrivateDevices=yes
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+# Recursos: no debe molestar a hq.service
+MemoryMax=3G
+TasksMax=64
+Nice=10
+CPUWeight=20
+IOSchedulingClass=idle
