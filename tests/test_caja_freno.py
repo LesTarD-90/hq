@@ -27,17 +27,28 @@ def _servicio():
     return s
 
 
-def test_estado_caja_lee_is_failed():
+def _show(srv_estado, srv_result, path_estado, path_result):
     class R:
-        stdout = "failed\nactive\n"
-    e = core.estado_caja(correr=lambda *a, **k: R())
-    assert e["falla"] and e["unidades"]["hq-caja.service"] == "failed"
+        stdout = (f"Id=hq-caja.service\nActiveState={srv_estado}\nResult={srv_result}\n\n"
+                  f"Id=hq-caja.path\nActiveState={path_estado}\nResult={path_result}\n")
+    return lambda *a, **k: R()
+
+
+def test_una_corrida_que_falla_no_es_falla_del_sandbox():
+    e = core.estado_caja(correr=_show("failed", "exit-code", "active", "success"))
+    assert not e["falla"] and e["ultima_corrida"] == "exit-code"
+
+
+def test_path_caido_o_freno_si_son_falla():
+    assert core.estado_caja(correr=_show("inactive", "success", "failed", "trigger-limit-hit"))["falla"]
+    e = core.estado_caja(correr=_show("failed", "start-limit-hit", "active", "success"))
+    assert e["falla"] and "frenado" in e["caidas"][0]
 
 
 def test_aviso_de_falla_una_vez_por_episodio(monkeypatch):
-    estados = iter([{"unidades": {"hq-caja.path": "failed"}, "en_cola": 1, "falla": True}] * 2 +
-                   [{"unidades": {"hq-caja.path": "active"}, "en_cola": 0, "falla": False}] +
-                   [{"unidades": {"hq-caja.path": "failed"}, "en_cola": 0, "falla": True}])
+    mal = {"unidades": {"hq-caja.path": "failed"}, "en_cola": 1, "falla": True, "caidas": ["hq-caja.path"]}
+    bien = {"unidades": {"hq-caja.path": "active"}, "en_cola": 0, "falla": False, "caidas": []}
+    estados = iter([mal, mal, bien, mal])
     monkeypatch.setattr(core, "estado_caja", lambda: next(estados))
     s = _servicio()
     for _ in range(4):

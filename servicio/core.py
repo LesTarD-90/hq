@@ -32,20 +32,32 @@ REINICIO_CAJA = ("ssh -t homelab2 'sudo systemctl reset-failed hq-caja.service h
 
 
 def estado_caja(correr=subprocess.run) -> dict:
-    """Estado del sandbox sin sudo: `systemctl is-failed` y el tamaño de la cola (F3-04)."""
+    """Estado del sandbox sin sudo (F3-04). Que una corrida termine en error es normal (las
+    estrategias detenidas por la caja dejan hq-caja.service en `failed`): solo es falla que el
+    .path quede en `failed` o que systemd frene el servicio por arranques (`start-limit-hit`)."""
+    unidades: dict[str, dict] = {}
     try:
-        r = correr(["systemctl", "is-failed", *UNIDADES_CAJA], capture_output=True, text=True, timeout=10)
-        estados = dict(zip(UNIDADES_CAJA, r.stdout.split()))
+        r = correr(["systemctl", "show", *UNIDADES_CAJA, "-p", "Id", "-p", "ActiveState", "-p", "Result"],
+                   capture_output=True, text=True, timeout=10)
+        for bloque in r.stdout.strip().split("\n\n"):
+            d = dict(l.split("=", 1) for l in bloque.splitlines() if "=" in l)
+            if d.get("Id"):
+                unidades[d["Id"]] = d
     except (OSError, subprocess.SubprocessError):
-        estados = {}
+        pass
     try:
         en_cola = sum(1 for p in COLA_CAJA.iterdir() if re.match(r"^\d{14}-[0-9a-f]{8}$", p.name))
     except OSError:
         en_cola = None
-    return {"unidades": estados, "en_cola": en_cola,
-            "falla": any(v == "failed" for v in estados.values())}
-INTERVALO_PING = 300      # 5 min
-SALIDA_CONFIG = 78
+    ruta = unidades.get("hq-caja.path", {})
+    srv = unidades.get("hq-caja.service", {})
+    caidas = []
+    if ruta.get("ActiveState") == "failed":
+        caidas.append(f"hq-caja.path ({ruta.get('Result')})")
+    if srv.get("Result") == "start-limit-hit":
+        caidas.append("hq-caja.service (frenado por arranques)")
+    return {"unidades": {k: v.get("ActiveState", "?") for k, v in unidades.items()},
+            "ultima_corrida": srv.get("Result"), "en_cola": en_cola, "falla": bool(caidas), "caidas": caidas}
 
 
 class Servicio:
@@ -97,7 +109,10 @@ class Servicio:
         e = estado_caja()
         u = ", ".join(f"{k.split('.')[-1]} {v}" for k, v in e["unidades"].items()) or "desconocido"
         cola = "?" if e["en_cola"] is None else e["en_cola"]
-        return f"sandbox: {u} · en cola: {cola}" + ("  ⚠️ EN FALLA" if e["falla"] else "")
+        ultima = {"success": "ok", "exit-code": "error (normal si la caja detuvo la estrategia)"}.get(
+            e.get("ultima_corrida") or "", e.get("ultima_corrida") or "—")
+        return (f"sandbox: {u} · última corrida: {ultima} · en cola: {cola}"
+                + ("  ⚠️ EN FALLA: " + ", ".join(e["caidas"]) if e["falla"] else ""))
 
     def revisar_caja(self) -> None:
         """Si hq-caja.service o hq-caja.path quedan en failed, un aviso por episodio."""
@@ -107,7 +122,7 @@ class Servicio:
             return
         if self.caja_avisada:
             return
-        caidas = [k for k, v in e["unidades"].items() if v == "failed"]
+        caidas = e["caidas"]
         if self.tg.enviar("HQ: el sandbox quedó en falla (" + ", ".join(caidas) + "). Las corridas no "
                           "avanzan. Para reiniciarlo, después de revisar el log:\n" + REINICIO_CAJA):
             self.caja_avisada = True
