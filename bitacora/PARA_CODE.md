@@ -28,9 +28,11 @@ rótulo "Para decidir Lestard". Mantén ese criterio: si en una ficha futura ves
 regla de riesgo, avísame. También cambié todas las citas a la forma `archivo.py:funcion` para que
 `estado` las compruebe. Las 9 fichas cambiaron: vuelve a indexarlas y haz commit.
 
-**Fichas escritas hasta ahora (2026-11-29):** 01, 08, 15, 17, 18, 19, 20, 24 y 58. Indexa, corre
-`estado` (con la comprobación del punto 5) y repite las dos búsquedas de prueba. Faltan del lote A:
-16, 35, 39 y 60.
+**Lote A completo (2026-11-29):** están las 13 fichas: 01, 08, 15, 16, 17, 18, 19, 20, 24, 35, 39, 58
+y 60. Las nuevas (16, 35, 39 y 60) ya siguen el criterio de riesgo y la forma `archivo.py:funcion`.
+Indexa todo, corre `estado` y las dos búsquedas de prueba, y haz commit. Si todo pasa, **la fase 2
+queda cerrada**: anótalo en la bitácora con la tabla de cierre (fichas, avisos, tests, búsquedas) y
+espera la F3-01. No empieces la fase 3.
 
 ## Instrucción anterior (cumplida salvo las fichas): F2-01 — Fase 2: la biblioteca del curso
 Escrita el 2026-11-29 por Claude (claude.ai). **Fase 1 cerrada** (queda solo comparar las consolas el
