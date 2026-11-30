@@ -123,6 +123,10 @@ def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None
                 desde = e["antes_de"]
                 notas.append(f"excluido antes de {e['antes_de']}: {' '.join(str(e['motivo']).split())}")
 
+    for lc in cfg.get("limites_conocidos") or []:
+        if lc["simbolo"] == simbolo:
+            notas.append("límite conocido: " + " ".join(str(lc["nota"]).split()))
+
     con = _conectar(base)
     try:
         filas = _filas(con, simbolo, marco, desde, hasta_excl)

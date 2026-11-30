@@ -21,6 +21,8 @@ def cmd_informe_datos(_):
     print(f"tramo reservado desde {cfg['corte_reservado']} (no se carga sin apertura)")
     for e in cfg.get("exclusiones") or []:
         print(f"exclusión: {e['simbolo']} {e.get('marco', '')} antes de {e['antes_de']}: {' '.join(str(e['motivo']).split())}")
+    for lc in cfg.get("limites_conocidos") or []:
+        print(f"límite conocido: {lc['simbolo']}: {' '.join(str(lc['nota']).split())}")
     for s in ("SPY", "QQQ", "IWM", "EFA", "XLF", "XLK", "XLV"):
         b1 = datos.cargar(s, "1Day")
         linea = f"{s} 1Day: {len(b1)} barras {b1.inicio[0][:10]} → {b1.inicio[-1][:10]}"

@@ -234,6 +234,12 @@ def test_tramo_reservado_no_se_carga():
 
 
 @hay_base
+def test_limite_conocido_de_spy_viaja_con_los_datos():
+    assert any("2016-03-18" in n for n in datos.cargar("SPY", "1Day").notas)
+    assert not any("límite" in n for n in datos.cargar("QQQ", "1Day").notas)
+
+
+@hay_base
 def test_xlf_excluido_antes_del_20_sep_2016():
     b = datos.cargar("XLF", "1Day")
     assert b.inicio[0][:10] == "2016-09-20" and b.notas
