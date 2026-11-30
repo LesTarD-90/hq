@@ -15,3 +15,8 @@ __pycache__/
 logs/
 bitacora/capturas/
 .DS_Store
+# Código del curso (derechos de autor): solo en la Mac y en homelab2, nunca en git
+biblioteca/curso/
+biblioteca/curso.nuevo/
+biblioteca/curso.viejo/
+*.pdf
