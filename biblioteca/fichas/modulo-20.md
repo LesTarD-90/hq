@@ -91,10 +91,10 @@ $$k = \max\left\{ i : p_{(i)} \le \frac{i\,q}{m} \right\}, \qquad FDR \le \frac{
 - `t_stat_basic.py` — el cálculo de $t$ con los números del ejemplo. Test de referencia (debe dar 1.50).
 - `example.py:t_stat` y `example.py:p_value` — estadístico t y valor p de dos lados con `erfc`. Se reutilizan tal cual.
 - `example.py:holm` y `example.py:bh` — correcciones de Holm y Benjamini-Hochberg sobre un vector de valores p. Se reutilizan; añadir tests con casos de borde (empates, ningún rechazo).
-- `solution_3.py:bonferroni`, `holm` y `benjamini_hochberg` — las tres correcciones en versión didáctica. Sirven como test cruzado de las de `example.py`.
+- `solution_3.py:bonferroni`, `solution_3.py:holm` y `solution_3.py:benjamini_hochberg` — las tres correcciones en versión didáctica. Sirven como test cruzado de las de `example.py`.
 - `example.py:fast_t` — simula estadísticos t de muchas estrategias con media dada. Para calibrar el veredicto con simulación.
 - `solution_4.py:rejections` — cuenta rechazos reales y por suerte bajo cada regla. Base de un banco de pruebas del veredicto.
-- `project_starter.py:t_stats` y `sharpe` — t y Sharpe por columnas para muchas estrategias a la vez. Útil para lotes.
+- `project_starter.py:t_stats` y `project_starter.py:sharpe` — t y Sharpe por columnas para muchas estrategias a la vez. Útil para lotes.
 
 ## Preguntas abiertas
 - ¿Qué valor de $q$ usar en el filtro del lote nocturno (5 %, 10 %)? Depende de cuánto cueste investigar un falso positivo.

@@ -80,9 +80,6 @@ $$\kappa_n - 3 = \frac{\kappa - 3}{n}$$
 - `motor/` (simulación): los Monte Carlo del motor (módulo 16) no sortean de la normal. Usan bootstrap de los retornos reales o una t con pocos grados de libertad; si no, subestiman la peor caída.
 - `motor/` (métricas): cada backtest reporta curtosis (indicando que no es exceso), el peor día en desviaciones estándar, el número de días más allá de 3σ y 5σ frente a lo que esperaría la normal, y el índice de cola de Hill con su error.
 - `motor/` (veredicto): una estrategia cuyo resultado depende de pocos días extremos se marca. Prueba simple: recalcular el Sharpe quitando los 5 mejores días.
-- Riesgo (fase 5): el stop y el tope por posición existen porque la volatilidad no cubre los días violentos. Los límites de pérdida diaria no pueden calcularse con la normal.
-- Riesgo: los huecos de apertura son la forma práctica de la cola gruesa. Un stop no garantiza el precio de salida; el tamaño de posición debe aguantar un hueco de varios σ.
-- Opciones (fase posterior): vender prima es una apuesta contra las colas. El módulo justifica la regla del negocio de operar solo con riesgo definido.
 
 ## Funciones del código del curso que se reutilizan
 - `kurtosis_basic.py` — curtosis de una lista corta a mano. Test de referencia.
@@ -90,7 +87,7 @@ $$\kappa_n - 3 = \frac{\kappa - 3}{n}$$
 - `example.py:hill` y `solution_3.py:hill` — estimador de Hill del índice de cola con los $k$ mayores. Se reutiliza con $k$ como parámetro.
 - `example.py:t3_tail` — probabilidad de cola exacta del modelo t(3) reescalado. Referencia para tests.
 - `solution_2.py:kurtosis_and_top` — curtosis y peso del día más grande en la suma de cuartas potencias. Se reutiliza para la prueba de "depende de pocos días".
-- `solution_4.py:mix_kurtosis` y `wild_swing` — curtosis de una mezcla de días tranquilos y agitados. Base de un generador de mercados simulados con rachas.
+- `solution_4.py:mix_kurtosis` y `solution_4.py:wild_swing` — curtosis de una mezcla de días tranquilos y agitados. Base de un generador de mercados simulados con rachas.
 - `project_starter.py:tail_report` — reporte de colas de una serie (curtosis, días extremos, Hill). Punto de partida del bloque de colas del reporte de backtest.
 
 ## Preguntas abiertas
@@ -98,3 +95,9 @@ $$\kappa_n - 3 = \frac{\kappa - 3}{n}$$
 - Índice de cola real de los ETF del universo en diario y en 5 minutos.
 - Las fases de calma y agitación se modelan en el módulo 36 (GARCH) y el 43 (HMM).
 - Cómo traducir el tamaño de hueco esperado en un tope de posición para fraccionadas con stop por software.
+
+**Para decidir Lestard (riesgo y tamaño de posición).** Lo que sigue son observaciones del módulo, no reglas: ninguna IA fija reglas de riesgo en HQ.
+
+- El stop y el tope por posición existen porque la volatilidad no cubre los días violentos. Los límites de pérdida diaria no pueden calcularse con la normal.
+- Los huecos de apertura son la forma práctica de la cola gruesa. Un stop no garantiza el precio de salida; el tamaño de posición debe aguantar un hueco de varios σ.
+- Vender prima es una apuesta contra las colas. El módulo justifica la regla del negocio de operar solo con riesgo definido.

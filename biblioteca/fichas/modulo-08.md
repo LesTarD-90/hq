@@ -70,8 +70,6 @@ $$\sigma_t^{2} = \lambda\,\sigma_{t-1}^{2} + (1-\lambda)\,r_t^{2}$$
 - `motor/` (métricas): una sola función de volatilidad para todo el motor, con retornos log, `ddof=1` y la frecuencia como parámetro (252 para diario; para 5 minutos, el número real de barras por año). Test: 1 % diario → 15.87 % anual.
 - `motor/`: reportar volatilidad de 21 y 63 días y EWMA, con su error de estimación, además de la del periodo completo.
 - `motor/`: medir la autocorrelación de los retornos antes de anualizar; si hay eco, usar la fórmula con $\rho_k$ o el bootstrap por bloques del módulo 19.
-- Riesgo (fase 5): el tamaño de posición por volatilidad (regla 2 del negocio) usa una estimación reciente (EWMA o 21 días) y asume su retraso: tras un salto, el tamaño queda grande durante varias sesiones. Un límite duro aparte (stop, tope por posición) cubre ese hueco.
-- Riesgo: la volatilidad no reemplaza a las medidas de cola. Se complementa con los módulos 17 y 18.
 - Intradía: la regla de la raíz falla si las barras de 5 minutos tienen eco o patrón horario; medirlo con los datos reales antes de escalar.
 
 ## Funciones del código del curso que se reutilizan
@@ -82,10 +80,15 @@ $$\sigma_t^{2} = \lambda\,\sigma_{t-1}^{2} + (1-\lambda)\,r_t^{2}$$
 - `solution_3.py:autocorr` — autocorrelación a un lag dado. Se reutiliza (la necesitan también los módulos 19 y 23).
 - `solution_3.py:year_factor` — factor de anualización con eco entre días. Se reutiliza cuando la autocorrelación no es despreciable.
 - `solution_3.py:simulate` — años simulados con eco conocido. Banco de pruebas.
-- `project_starter.py:vol` y `report` — volatilidad y reporte básico de una serie. Punto de partida del bloque de riesgo del reporte de backtest.
+- `project_starter.py:vol` y `project_starter.py:report` — volatilidad y reporte básico de una serie. Punto de partida del bloque de riesgo del reporte de backtest.
 
 ## Preguntas abiertas
 - ¿Qué estimador usa el tamaño de posición: EWMA 0.94, ventana de 21 días o ATR (como en TAAIT2)? Compararlos en la fase 3 con los datos reales.
 - Barras por año para 5 minutos (78 por sesión × 252) y cómo tratar el hueco de la noche.
 - El módulo 36 (GARCH) modela las fases de calma y agitación: candidato a filtro de régimen.
 - El término $\sigma^2/2$ que se come el crecimiento se desarrolla en el módulo 10.
+
+**Para decidir Lestard (riesgo y tamaño de posición).** Lo que sigue son observaciones del módulo, no reglas: ninguna IA fija reglas de riesgo en HQ.
+
+- El tamaño de posición por volatilidad (regla 2 del negocio) usa una estimación reciente (EWMA o 21 días) y asume su retraso: tras un salto, el tamaño queda grande durante varias sesiones. Un límite duro aparte (stop, tope por posición) cubre ese hueco.
+- La volatilidad no reemplaza a las medidas de cola. Se complementa con los módulos 17 y 18.

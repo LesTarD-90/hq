@@ -101,7 +101,7 @@ $$R_p = w_A R_A + w_B R_B, \qquad w_A + w_B = 1$$
 - `return_basic.py:simple_return` — retorno simple entre dos precios. Trivial; se reescribe vectorizado en la fase 3.
 - `solution_1.py:rise_to_undo` — subida que deshace una caída. Se reutiliza tal cual en reportes.
 - `solution_2.py:total_return` — producto de factores menos 1. Base del encadenado; se reescribe con logs.
-- `solution_2.py:per_year_from_total` y `per_year_from_logs` — dos formas de anualizar que deben coincidir. Sirven como test cruzado del motor.
+- `solution_2.py:per_year_from_total` y `solution_2.py:per_year_from_logs` — dos formas de anualizar que deben coincidir. Sirven como test cruzado del motor.
 - `solution_3.py:mix_returns` — retornos diarios de una mezcla rebalanceada a pesos fijos. Modelo para carteras con rebalanceo.
 - `solution_3.py:buy_and_hold_total` — total de comprar una vez y no tocar. Modelo para la referencia "comprar y mantener".
 - `project_starter.py:report` — reporte de una serie de precios (total, medias, anualizado, peor y mejor periodo). Punto de partida del reporte de backtest; le falta la caída máxima.

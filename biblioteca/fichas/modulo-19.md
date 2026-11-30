@@ -76,23 +76,26 @@ Bootstrap por bloques: se sortean días de inicio y se toman los $b$ días sigui
 - `motor/`: medir siempre la autocorrelación de lag 1 de los retornos de la estrategia. Si no es despreciable, cambiar automáticamente a bootstrap por bloques y anotarlo en el resultado.
 - `motor/` (veredicto): una regla previa al DSR — si el intervalo del Sharpe incluye el cero, el resultado no puede ser "pasa".
 - Expectativas: con los ~11 años de `lab_velas.db`, el error del Sharpe es ~0.30. Una hipótesis con Sharpe verdadero de 0.5 no se puede distinguir de cero. Que haya velas de 5 minutos no cambia esto.
-- Riesgo (fase 5): el tamaño de posición se apoya en la volatilidad medida (confiable), no en el retorno esperado (poco confiable). Coincide con la regla 3 del negocio, "capital antes que estrategia".
 - Reportes a Telegram y resumen semanal: Sharpe siempre como "0.67 (−0.21 a 1.55)".
 - Semilla fija y número de remuestras configurables para que los intervalos sean reproducibles.
 
 ## Funciones del código del curso que se reutilizan
 - `error_bar_basic.py` — error estándar e intervalo de la media con los números del ejemplo. Test de referencia.
-- `solution_1.py:mean_se` e `interval` — error estándar e intervalo de una media. Se reutilizan tal cual.
+- `solution_1.py:mean_se` e `solution_1.py:interval` — error estándar e intervalo de una media. Se reutilizan tal cual.
 - `solution_2.py:coverage` — mide qué proporción de intervalos contiene la verdad. Para validar por simulación los intervalos del motor.
 - `solution_3.py:sharpe_se` — error estándar del Sharpe anual dados el Sharpe y los años. Se reutiliza.
 - `solution_4.py:bootstrap` — bootstrap genérico de una estadística cualquiera. Base de los intervalos sin fórmula.
 - `example.py:block_boot` — bootstrap por bloques móviles con estadística, largo de bloque y generador configurables. Núcleo para series dependientes; se reutiliza casi tal cual.
 - `solution_5.py:block_se` — error estándar por bloques. Test cruzado de `block_boot`.
 - `example.py:ar1` y `solution_5.py:ar1_paths` — generan series con autocorrelación conocida. Banco de pruebas: el motor debe recuperar el error verdadero.
-- `project_starter.py:boot` y `make` — compara errores por fórmula y por bootstrap en días normales y de colas gruesas.
+- `project_starter.py:boot` y `project_starter.py:make` — compara errores por fórmula y por bootstrap en días normales y de colas gruesas.
 
 ## Preguntas abiertas
 - ¿Qué umbral de autocorrelación dispara el bootstrap por bloques? Propuesta: usarlo siempre, porque cuesta poco y evita la decisión.
 - Largo de bloque para datos de 5 minutos (la dependencia intradía es más fuerte y hay efecto de hora del día).
 - El módulo 58 afina el error del Sharpe con asimetría y curtosis; unificar ambas fórmulas en una sola función.
 - El estimador de Newey-West se menciona como alternativa al bootstrap por bloques: ver si el módulo 21 lo desarrolla.
+
+**Para decidir Lestard (riesgo y tamaño de posición).** Lo que sigue son observaciones del módulo, no reglas: ninguna IA fija reglas de riesgo en HQ.
+
+- El tamaño de posición se apoya en la volatilidad medida (confiable), no en el retorno esperado (poco confiable). Coincide con la regla 3 del negocio, "capital antes que estrategia".

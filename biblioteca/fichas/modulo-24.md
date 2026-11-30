@@ -96,10 +96,10 @@ Walk-forward: el bloque $j$ elige la regla con los días $[b_j - T,\ b_j)$ y la 
 - `example.py:walk_forward` — walk-forward con ventanas de 504 y 126 días. Se reescribe en la fase 3 con ventanas configurables.
 - `example.py:sharpe` y `example.py:growth` — métricas base; se unifican con las del módulo 9.
 - `project_starter.py:truncation_test` — la prueba de truncamiento. Se reutiliza casi tal cual como prueba obligatoria.
-- `project_starter.py:positions_buggy` y `positions_fixed` — el mismo cruce de medias con y sin el error. Caso de prueba: el motor debe marcar la primera.
-- `solution_2.py:removal_day` y `final_wealth` — simulación de sesgo de supervivencia. Solo referencia.
+- `project_starter.py:positions_buggy` y `project_starter.py:positions_fixed` — el mismo cruce de medias con y sin el error. Caso de prueba: el motor debe marcar la primera.
+- `solution_2.py:removal_day` y `solution_2.py:final_wealth` — simulación de sesgo de supervivencia. Solo referencia.
 - `solution_3.py:best_of` — Sharpe de la mejor de $m$ estrategias en pasado y futuro. Referencia para calibrar el umbral por número de intentos.
-- `solution_4.py:windows` y `walk_forward` — generador de ventanas y walk-forward genérico. Base del modo por defecto.
+- `solution_4.py:windows` y `solution_4.py:walk_forward` — generador de ventanas y walk-forward genérico. Base del modo por defecto.
 - `solution_5.py:backtest` — un backtest con interruptores para cada trampa (mirar el futuro, solo sobrevivientes, costo). Útil para tests de regresión.
 
 ## Preguntas abiertas
