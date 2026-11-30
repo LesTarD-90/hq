@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — instalador de `hq-caja` endurecido según la F3-03. **Espero el sudo de Lestard.** Después: las sondas, `systemd-analyze security`, comprar-y-mantener SPY por el sandbox y la PARADA 3. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Fase: 3 — `hq-caja` instalado (nota de seguridad 0.5 SAFE), pero la primera prueba de las sondas encontró dos fallos de la unidad. Corregidos en el repo. **Espero el segundo sudo de Lestard.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
 - Instrucciones: F3-01, F3-02 y F3-03.
-- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "cbcaf3ac263c26cc889b0a9b558011431ac02a90c9cbdbca86d9e2da9fbee9b7  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "3b5a0c271373ed09c045727af02c99fe55afcd0e35c074a5f1aec639afcbb4e9  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas.
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,25 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — `hq-caja` instalado; la prueba encontró dos fallos (PIDO SUDO OTRA VEZ)
+- **Primera instalación (Lestard, 22:09):** los sha256 instalados coinciden con los del commit: `comun.py` c3c71cf7…, `preparar.py` c20a4d77…, `recoger.py` 14285ab0…, `hq-caja.service` cd3e8c3c… y `hq-caja.path` ac321cf7…. `/opt/hq-caja/VERSION`: python 3.14.4, numpy 2.5.5, `requirements-caja.txt` e5f9c3af…. Usuario `hq-caja` (uid 995).
+- **`systemd-analyze security hq-caja.service`: 0.5 SAFE.** Lo que no está en verde:
+  - `SystemCallFilter` incluye `@resources` (0.2): a propósito, porque la caja usa `setrlimit` para bajar sus límites.
+  - Sin `RootDirectory` (0.1).
+  - `AF_UNIX` permitido (0.1).
+  - Sin `PrivateUsers` (0.2).
+  - `ProtectHome` da un /home vacío falso (0.1): es lo que se quiere.
+  - El dispositivo `char-rtc:r` (0.1).
+- **La primera prueba de las sondas falló en dos cosas de la unidad:**
+  1. **El freno de arranques de systemd.** Las sondas fallan a propósito, y 5 fallos en 10 s dispararon "Start request repeated too quickly": `hq-caja.service` y `hq-caja.path` quedaron en `failed` y la cola se paró (5 de 10 trabajos procesados). Arreglo: `StartLimitIntervalSec=0` en la unidad y `TriggerLimitIntervalSec=0` en el `.path`.
+  2. **`hq` no podía leer los resultados.** Los ayudantes de root heredan `UMask=0077` de la unidad, así que `hecho/<id>/` quedó en 700 en vez de 750. Arreglo: `chmod 750` explícito en `comun.py`, y el instalador corrige los permisos de los resultados que ya existen.
+  - No hubo fugas: los trabajos no terminaron "ok". El de control no llegó a correr. Vacié los 5 trabajos que quedaron en la cola.
+  - Probé como `hq` el punto de entrada de la caja con el venv de `/opt/hq-caja` (sin el sandbox): comprar-y-mantener devuelve sus decisiones bien.
+- **El instalador ahora corre la prueba de las sondas al final** (como `hq`, con `runuser`), así se ve el resultado en la misma corrida.
+- **sha256 nuevos** (iguales en homelab2 y en el clon de la Mac): `comun.py` 85951408…42d6, `hq-caja.service` 51cfb223…1355, `hq-caja.path` be0dde16…9023 e `instalar_caja.sh` 3b5a0c27…b4e9. Los demás no cambiaron.
+- **Memoria de `hq.service`:** 125 MB, sin cambios durante la prueba; pico de `hq-caja` de 16 MB.
+- **Pido a Lestard:** `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "3b5a0c271373ed09c045727af02c99fe55afcd0e35c074a5f1aec639afcbb4e9  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`
 
 ### 2026-11-29 — F3-03: instalador de `hq-caja` endurecido (PIDO SUDO)
 - **Ajuste aplicado a `scripts/instalar_caja.sh`:**
