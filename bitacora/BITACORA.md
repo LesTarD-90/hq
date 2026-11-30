@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: **2 cerrada (2026-11-29).** Espero la F3-01; no empiezo la fase 3. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F2-02 (2026-11-29), con el lote A completo.
-- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Cuando quieras, las viñetas "Para decidir Lestard" de las fichas 08, 15, 17, 18, 19, 35, 39 y 60 (fase 5).
+- Fase: 3 — **F3-01 recibida; plan explicado, espero el visto bueno de Lestard.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F3-01 (2026-11-29).
+- **Necesito de Lestard:** (1) visto bueno al plan de la fase 3; (2) visto bueno al cambio de la frase de órdenes en `CLAUDE.md` (texto en la entrada de hoy); (3) el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,18 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F3-01 recibida: plan de la fase 3 (PARA VISTO BUENO)
+- **Comprobado sin cambiar nada:** en homelab2 no están instalados ni Docker ni Podman. Hay 7.2 GB de RAM (6.4 GB libres) y 436 GB de disco. Los user namespaces sin privilegios siguen restringidos (`apparmor_restrict_unprivileged_userns=1`), aunque `hq` ya tiene rangos en `/etc/subuid` y `/etc/subgid`. El archivo final de TAAIT2 está en la Mac, en `~/homelab/archivo/`, con su `.sha256`.
+- **Cambio en `CLAUDE.md` (aclaración de Claude), propuesto y sin aplicar:** "**Nada de órdenes por IA.** Ninguna IA manda órdenes ni fija reglas de riesgo. Hoy HQ no tiene código de órdenes ni de brókers, y `tests/test_sin_ordenes.py` lo vigila. En la fase 5 habrá código de ejecución en paper, determinista, escrito solo por instrucción expresa de Lestard, con las reglas de riesgo que dicte él."
+- **Plan, con las tres paradas:**
+  1. **Sandbox (PARADA 1).** Comparo, con pruebas reales en este servidor: (a) Podman o Docker sin root; (b) Docker con root detrás de una unidad de comando fijo; (c) el sandbox de systemd de `hq-verificar`, ampliado. Mi hipótesis previa: (a) choca con la restricción de user namespaces, salvo que se abra una excepción de AppArmor, lo que también debilita al servidor. (b) agrega un daemon root de unos 100-200 MB y una superficie mayor. (c) no instala nada y ya probó sin red. Lo mido antes de recomendar y te dejo elegir. La prueba de los cinco fallos (socket, leer `secrets/.env`, escribir fuera, memoria y tiempo) se hace con la opción elegida.
+  2. **Datos (PARADA 2).** `lab_velas.db` sale del archivo, con el sha256 comprobado, a `datos/mercado/` en solo lectura. Informe de calidad: cobertura, huecos, duplicados, medias jornadas, saltos, ajuste por splits y dividendos (mirando cómo se bajó en el código de TAAIT2), zona horaria y horario de las barras de 5 minutos. Propuesta del tramo reservado (los últimos 2 años) con las barras de cada lado. Sin llave de Alpaca; si hacen falta datos, propongo un cliente de solo lectura.
+  3. **Registro de intentos** en `registro.db`: hipótesis selladas, corridas y aperturas del tramo reservado.
+  4. **Núcleo del motor**: retornos, volatilidad, backtest con desfase propio y posiciones entre 0 y 1, modelo de costos aparte, prueba de truncamiento obligatoria, walk-forward y plantilla de estrategia pura dentro del sandbox. Código propio, sin copiar nada del curso. Se comprueba contra las salidas de `verificar`.
+  5. **Métricas y pruebas** de las fichas 15 a 60.
+  6. **Veredicto (PARADA 3)**: `config/veredicto.yaml` como propuesta sin activar, con lo que daría comprar-y-mantener SPY.
+  7. **Pruebas de "hecho"**: números del curso, comprar-y-mantener SPY (el único uso de datos reales, registrado), mercados simulados sin ventaja, la prueba de truncamiento, la estrategia maliciosa en el sandbox y la memoria pico con `hq.service` en pie.
 
 ### 2026-11-29 — FASE 2 CERRADA: tabla de cierre
 Fichas 16, 35, 39 y 60 recibidas: commit y push sin editarlas, `indexar` sin rechazos.

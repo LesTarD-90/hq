@@ -3,7 +3,105 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F2-02 — Plantilla aprobada; llegan las fichas
+## Instrucción vigente: F3-01 — Fase 3: datos, sandbox y motor de backtest
+Escrita el 2026-11-29 por Claude (claude.ai). **Fase 2 cerrada y aprobada.** Explica el plan completo
+y espera la confirmación de Lestard. Hay tres paradas obligatorias, marcadas abajo.
+
+**Aclaración a tu nota de la ficha 60.** La regla es: *ninguna IA manda órdenes ni fija reglas de
+riesgo*. No es "HQ nunca tendrá código de órdenes". En la fase 5 habrá código de ejecución en paper,
+determinista, escrito por instrucción expresa de Lestard, y las reglas de riesgo las dicta él. Hasta
+entonces no existe nada de eso, y el test que lo impide se queda. Corrige la frase en `CLAUDE.md`.
+
+### Principios de la fase
+- El motor es código propio de HQ. **No copies código del curso al repo**: las fichas dicen qué
+  función sirve de referencia; se reescribe y se comprueba contra las salidas guardadas por
+  `verificar` (en `datos/`, fuera de git). Los tests que las necesiten se saltan si no están.
+- **Cada corrida sobre datos reales es un intento que se cuenta** (fichas 20 y 58). En esta fase,
+  sobre datos reales solo se corre comprar-y-mantener. Todo lo demás se prueba con datos simulados.
+  No se busca ninguna estrategia todavía.
+- Las fórmulas de las fichas las reconstruí de las explicaciones del curso. Antes de usar una,
+  compruébala contra el código y los números del módulo; si no cuadra, anótalo y manda el código.
+- Umbrales del veredicto y cualquier límite: los propone el motor como configuración y **los decide
+  Lestard**. El motor calcula; no fija.
+
+### Paso 1: sandbox (PARADA 1: propuesta antes de instalar nada)
+Requisitos, sea cual sea la herramienta: sin red; sin acceso a `secrets/`, `registro.db`, `~/.ssh` ni
+a las credenciales de las CLIs; datos montados en solo lectura; una sola carpeta de salida; límites
+de CPU, memoria (~1 GB) y tiempo; imagen o entorno fijo con versiones fijadas; y **`hq` no gana
+privilegios de root** (nada de meter a `hq` en el grupo `docker`).
+Evalúa y compara, con lo que de verdad permite este servidor (recuerda la restricción de user
+namespaces que encontraste):
+- (a) Docker o Podman sin root;
+- (b) Docker con root detrás de una unidad de systemd de comando fijo, como `hq-verificar`;
+- (c) el sandbox de systemd que ya funciona (`PrivateNetwork`, `ProtectSystem`, límites), ampliado.
+Lestard pidió Docker; si (c) da las mismas garantías con menos riesgo y menos RAM, dilo con claridad
+y deja que él elija. Prueba de "hecho": un script de prueba que intenta abrir un socket, leer
+`secrets/.env`, escribir fuera de su carpeta y pasarse de memoria y de tiempo falla en los cinco casos.
+
+### Paso 2: datos (PARADA 2: informe y tramo reservado)
+1. Recupera `lab_velas.db` del archivo final (`~/homelab/archivo/` en la Mac; comprueba el sha256) a
+   `datos/mercado/`, en solo lectura para el motor.
+2. Informe de calidad, sin correr ninguna estrategia: cobertura por símbolo y marco, huecos, barras
+   duplicadas, días de media jornada, saltos mayores a un umbral, y **si los precios están ajustados
+   por splits y por dividendos** (mira en el código archivado de TAAIT2 con qué parámetro de ajuste
+   se bajaron). Zona horaria y horario de las barras de 5 minutos.
+3. **Tramo reservado.** Propuesta para que Lestard decida: los últimos 2 años de datos quedan
+   bloqueados. El motor se niega a leerlos salvo con un comando de Lestard que quede en el registro,
+   pensado para usarse una vez por hipótesis ya elegida. Dime cuántas barras quedan a cada lado.
+4. La llave nueva de Alpaca **no se instala todavía**. Si el informe muestra que hace falta bajar o
+   corregir datos, propón un cliente de solo lectura (sin ningún método de órdenes, con test) y
+   Lestard decide.
+
+### Paso 3: registro de intentos
+Tablas en `registro.db` para hipótesis (id, familia, texto, fecha de sellado), corridas (hipótesis,
+parámetros, datos usados, tramo, semilla, commit del código, resultado, duración) y aperturas del
+tramo reservado. Una hipótesis se sella antes de su primera corrida y después no cambia. El número
+de intentos por conjunto de datos sale de aquí. Sin IA en este paso.
+
+### Paso 4: núcleo del motor (`motor/`)
+- Retornos y encadenado (ficha 01). Volatilidad con frecuencia como parámetro (ficha 08).
+- Backtest: recibe posiciones objetivo y **aplica él el desfase de un periodo**; posiciones entre 0 y
+  1 (sin cortos ni apalancamiento, regla de Lestard, como configuración); retorno con costos en cada
+  cambio (fichas 24 y 60); modelo de costos como pieza aparte (medio spread + impacto por raíz +
+  comisiones), con parámetros en configuración.
+- Prueba de truncamiento automática y obligatoria (ficha 24).
+- Walk-forward con ventanas configurables como modo por defecto.
+- Plantilla de estrategia: una función pura que recibe datos hasta el cierre anterior y devuelve la
+  posición. Corre siempre dentro del sandbox.
+
+### Paso 5: métricas y pruebas estadísticas
+- Con intervalo del 95 %: retorno anual compuesto, Sharpe, volatilidad, caída máxima, tasa de acierto
+  (ficha 19). Autocorrelación y bootstrap por bloques con semilla fija.
+- t, valor p, potencia; Holm y Benjamini-Hochberg por lote (ficha 20).
+- PSR, DSR con el N del registro, años mínimos de backtest y PBO (ficha 58).
+- Colas: curtosis, días más allá de 3σ y 5σ, Hill, "sin los 5 mejores días" (ficha 17).
+- VaR y ES históricos con Kupiec (ficha 18). Kelly con su intervalo, solo como métrica (ficha 15).
+- Rotación, costo de equilibrio y curva de capacidad (ficha 60).
+- Simulación: remuestreo por bloques de los retornos de la estrategia para la distribución de la
+  caída máxima; Monte Carlo normal solo como caso de validación (fichas 16 y 17).
+
+### Paso 6: veredicto (PARADA 3: umbrales para Lestard)
+Implementa el cálculo y deja `config/veredicto.yaml` como **propuesta sin activar**, con cada umbral
+explicado en una línea y qué pasaría con comprar-y-mantener SPY. No apliques ningún veredicto hasta
+que Lestard los apruebe.
+
+### Paso 7: pruebas de "hecho"
+- Números del curso reproducidos: retornos del módulo 1; t = 1.50 (20); DSR = 0.4495 y vara 1.024
+  (58); regla de 20 días honesta frente a la que mira el futuro (24); costo de 22 pb al 1 % del
+  volumen (60); mediana y percentiles exactos del modelo log-normal (16).
+- Comprar-y-mantener SPY sobre el tramo no reservado: el total encadenado coincide con
+  precio final / precio inicial − 1. Es el único resultado sobre datos reales, y queda registrado.
+- Mercados simulados sin ventaja: Sharpe walk-forward cerca de cero, y la mejor de m reglas se
+  comporta como dice la ficha 24.
+- La estrategia con el error de alineación es rechazada por la prueba de truncamiento.
+- Una estrategia que intenta usar la red o leer secretos falla dentro del sandbox.
+- `hq.service` sigue en pie con el motor corriendo; memoria pico anotada.
+
+### Modelo y ritmo
+Opus 5.5 para el sandbox, el núcleo y las pruebas estadísticas; Sonnet 5.5 para lo repetitivo.
+Bitácora antes de cada parada. Si en una sesión llegas al límite de uso, deja anotado el punto exacto.
+
+## Instrucción anterior (cumplida): F2-02 — Plantilla aprobada; llegan las fichas
 Escrita el 2026-11-29 por Claude (claude.ai). Revisé los pasos 1 a 5: muy buen trabajo, en especial el
 verificador sin red y el criterio de los tres ejercicios que imprimen datos.
 
