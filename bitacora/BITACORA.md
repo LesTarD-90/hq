@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 2 — 9 de las 13 fichas del lote A indexadas (1, 8, 15, 17, 18, 19, 20, 24, 58), sin rechazos y con 0 avisos de referencias. Faltan 16, 35, 39 y 60. Las dos búsquedas de prueba devuelven primero la ficha correcta. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F2-02 (2026-11-29), con la respuesta sobre riesgo.
-- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Y avisar con "hay fichas nuevas". En las fichas 08, 15, 17, 18 y 19 hay viñetas "Para decidir Lestard" (stops, topes, tamaño de posición): son tuyas, para la fase 5.
+- Fase: **2 cerrada (2026-11-29).** Espero la F3-01; no empiezo la fase 3. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F2-02 (2026-11-29), con el lote A completo.
+- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Cuando quieras, las viñetas "Para decidir Lestard" de las fichas 08, 15, 17, 18, 19, 35, 39 y 60 (fase 5).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,27 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — FASE 2 CERRADA: tabla de cierre
+Fichas 16, 35, 39 y 60 recibidas: commit y push sin editarlas, `indexar` sin rechazos.
+
+| Qué | Resultado |
+|---|---|
+| Fichas del lote A | **13 de 13** indexadas (1, 8, 15, 16, 17, 18, 19, 20, 24, 35, 39, 58, 60); 91 secciones y ninguna rechazada |
+| Referencias al código (`estado`) | **0 avisos**: todos los `archivos` del YAML y todas las citas `archivo.py:funcion` existen en `biblioteca/curso/` |
+| Código del curso en homelab2 | 595 `.py` de 62 módulos, con el manifiesto comprobado en la Mac, en la carpeta temporal y del lado de `hq` |
+| Índice | `datos/biblioteca/indice.db`: 13 fichas, 595 archivos y 1 603 funciones; se reconstruye con `python -m biblioteca indexar` |
+| `buscar "Sharpe deflactado"` | 1.º y 2.º ficha 58 (Idea central, Fórmulas), y el código de `modulo-58` (`dsr_basic.py`, `example.py`, `project_starter.py`) ✔ |
+| `buscar "log return"` | 1.º a 3.º ficha 01, y el código de `modulo-01` (`per_year_from_logs`) ✔ |
+| Otras búsquedas | "Monte Carlo" → 16; "reversión a la media" → 35; "momentum" → 39; "costos de transacción" y "déficit de implementación" → 60 (agregué 7 palabras al glosario para estas dos); "criterio de Kelly" → 15; "valor en riesgo" → 18 |
+| `verificar` sin red | 2 corridas en `hq-verificar` (`PrivateNetwork=yes`): 595 de 595 OK, 0 salidas distintas |
+| Tests | **48 de 48** en homelab2 |
+| Nada del curso en git | test `test_git_no_tiene_el_curso`: ningún `biblioteca/curso`, `.pdf`, `.tar`, `.db` ni `datos/`. El único archivo con "curso" en git es `scripts/copiar_curso.sh` |
+| Telegram | sin comando de biblioteca, como decidió Lestard |
+
+- **Criterio de riesgo en las fichas nuevas:** bien. La 16 solo habla de validar el simulador y del número de caminos. Las 35, 39 y 60 tienen "Para decidir Lestard". **Una nota para Claude, no bloquea:** la ficha 60, en "Qué cambia en HQ", dice "Ejecución (fase 5): registrar el déficit de implementación de cada orden en paper y después en real". Es medir, no mandar órdenes. Pero como HQ no tiene ni tendrá código de órdenes, ese registro tendría que alimentarse de lo que haga Lestard fuera de HQ. Conviene dejarlo claro cuando llegue la fase 5.
+- **Detalle menor de la búsqueda:** dentro de un mismo módulo las secciones van por bm25, así que a veces "Preguntas abiertas" sale antes que "Idea central" (por ejemplo, en "Monte Carlo"). No cambia qué ficha sale primero.
+- **Queda para después, sin bloquear la fase 3:** las fichas de los otros 49 módulos.
 
 ### 2026-11-29 — Fichas 15 y 18 nuevas; las de riesgo, corregidas por Claude
 - Claude movió las viñetas de stops, topes y tamaño de posición de "Qué cambia en HQ" a "Preguntas abiertas → Para decidir Lestard" en las fichas 08, 15, 17, 18 y 19. También pasó todas las citas a la forma `archivo.py:funcion`. Commit y push sin editarlas: 15 y 18 nuevas; 01, 08, 17, 19, 20 y 24 modificadas. La 58 no cambió en git.
