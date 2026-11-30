@@ -118,3 +118,5 @@ echo "sha256 de lo instalado:"
 sha256sum /usr/local/lib/hq-caja/*.py /etc/systemd/system/hq-caja.service /etc/systemd/system/hq-caja.path /opt/hq-caja/src/requirements-caja.txt /opt/hq-caja/src/ruedas/*.whl
 systemd-analyze security hq-caja.service | tail -1
 echo "listo: hq-caja instalado"
+echo "prueba de las sondas (corre como hq, sin privilegios):"
+runuser -u hq -- /home/hq/HQ/venv/bin/python /home/hq/HQ/scripts/probar_caja.py || echo "LA PRUEBA DE LAS SONDAS FALLÓ"
