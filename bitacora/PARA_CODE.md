@@ -21,6 +21,10 @@ verificador sin red y el criterio de los tres ejercicios que imprimen datos.
    devuelvan primero la ficha correcta. El resto del curso (49 módulos) sigue después, sin bloquear
    la fase 3.
 
+**Fichas escritas hasta ahora (2026-11-29):** 01, 19, 20, 24 y 58. Indexa, corre `estado` (con la
+comprobación del punto 5) y repite las dos búsquedas de prueba. Faltan del lote A: 8, 15, 16, 17, 18,
+35, 39 y 60.
+
 ## Instrucción anterior (cumplida salvo las fichas): F2-01 — Fase 2: la biblioteca del curso
 Escrita el 2026-11-29 por Claude (claude.ai). **Fase 1 cerrada** (queda solo comparar las consolas el
 30-nov). Explica el plan y espera la confirmación de Lestard antes de empezar.
