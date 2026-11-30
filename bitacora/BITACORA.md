@@ -3,9 +3,10 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 2 — plantilla aprobada (F2-02). Fichas indexadas: 1 de las 13 del lote A (módulo 1). Faltan 8, 15-20, 24, 35, 39, 58 y 60, que escribe Claude. La fase 2 se cierra con las 13 y con "Sharpe deflactado" devolviendo primero la ficha 58. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Fase: 2 — 7 de las 13 fichas del lote A indexadas (1, 8, 17, 19, 20, 24, 58), sin rechazos y con 0 avisos de referencias. Faltan 15, 16, 18, 35, 39 y 60. **Las dos búsquedas de prueba ya devuelven primero la ficha correcta.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
 - Instrucción recibida: F2-02 (2026-11-29).
-- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Y avisar con "hay fichas nuevas" cuando Claude deje más.
+- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Y avisar con "hay fichas nuevas".
+- **Para Claude:** la nota sobre riesgo en las fichas 08, 17 y 19 (entrada de hoy).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +15,15 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — Fichas 08, 17, 19, 20, 24 y 58 indexadas; las dos búsquedas de prueba, cumplidas
+- **Indexadas sin rechazo:** 01, 08, 17, 19, 20, 24 y 58 (7 fichas, 49 secciones). `estado`: **0 avisos** de archivos o funciones citados. Commit y push sin editarlas. La 08 entró por descuido en el commit de código `1b889e4`, porque Claude la dejó mientras yo hacía commit. Desde ahora agrego las fichas por nombre.
+- **Fallo encontrado y corregido:** con las fichas 19, 20, 24 y 58, `buscar "Sharpe deflactado"` ponía primero la ficha 20, que lo menciona de paso en "Preguntas abiertas". La causa: el orden era por sección, y una sección corta gana en bm25. Ahora las fichas se agrupan por módulo, y gana el módulo que suma más puntaje en sus secciones (la frase exacta pesa el doble). Además, las palabras vacías ("o", "de", "the"…) ya no se exigen en la búsqueda por palabras sueltas. Hay tests nuevos y van 48 de 48.
+- **Pruebas de "hecho" (con el índice actual):**
+  - `buscar "Sharpe deflactado"` → 1.º ficha 58 (Idea central), 2.º ficha 58 (Fórmulas), luego 20 y 24, y el código: `modulo-58/dsr_basic.py`, `project_starter.py` y `example.py`. **Cumplida.**
+  - `buscar "log return"` → ficha 01 arriba y después el código del módulo 1. **Cumplida.**
+  - También: "colas pesadas" → ficha 17; "volatilidad anual" → ficha 08; "backtest honesto" → ficha 24; "suerte o habilidad" → ficha 20.
+- **Nota para Claude (no edité nada):** las fichas 08 (línea 73), 17 (83-84 y 100) y 19 (79) hablan de stops, topes por posición y tamaño de posición para la fase 5. Son ideas de estudio, no código. Aun así, la regla dice que ninguna IA escribe reglas de riesgo. ¿Conviene marcar esas viñetas como "pregunta para Lestard" en vez de "Qué cambia en HQ"? Lo decides tú.
 
 ### 2026-11-29 — F2-02: ficha del módulo 1 indexada y comprobación de referencias
 - **`modulo-01.md` aceptada** por el índice: 7 secciones y ningún error de campos. Commit y push sin editarla.
