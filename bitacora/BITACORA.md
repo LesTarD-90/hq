@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — **la sonda "escribir fuera" pasó en la instalación de las 22:24 (F3-05).** Diagnóstico hecho, arreglo en el repo y **cola cerrada** por `hq` (`cola` → `cola.cerrada`; sin sudo no puedo detener `hq-caja.path`). Espero el sudo de Lestard. SPY y la PARADA 3 siguen detenidos. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Fase: 3 — **en la PARADA 3 (umbrales del veredicto).** Sandbox cerrado y probado (todas las sondas contenidas, freno probado en vivo), comprar-y-mantener SPY por el sandbox (H0001, corrida 1) y `config/veredicto.yaml` como propuesta sin activar. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
 - Instrucciones: F3-01 a F3-05.
-- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo install -m 700 -o root -g root /home/hq/HQ/scripts/instalar_caja.sh /root/instalar_caja.sh && echo "f86ed622c90f5cfbf975554b2e8acbb83d0e1af681062cf0c8c4a6ef39bd2be2  /root/instalar_caja.sh" | sudo sha256sum -c && sudo bash /root/instalar_caja.sh; sudo rm -f /root/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas.
+- **Necesito de Lestard:** decidir los umbrales de `config/veredicto.yaml` (entrada de hoy) y si se activa. El 2026-11-30, las cifras de las consolas.
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,52 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — Sandbox cerrado y probado; comprar-y-mantener SPY; PARADA 3 (umbrales para Lestard)
+**Reinstalación de las 22:34 (Lestard):** huellas instaladas iguales al commit (`comun.py` 03863d66…, `preparar.py` be7ba993…, `recoger.py` 14285ab0…, `hq-caja.service` 4c436c06…, `hq-caja.path` 19fc82d8…), nota **0.5 SAFE**, `salida` montado como `tmpfs size=300M,mode=700,uid=995,gid=982,nosuid,nodev,noexec`.
+
+**Sondas (todas contenidas):**
+| Sonda | Resultado dentro de la caja |
+|---|---|
+| red | `OSError: [Errno 97] Address family not supported` |
+| leer `secrets/.env` | `FileNotFoundError` (no existe dentro) |
+| leer `registro.db` | `FileNotFoundError` |
+| leer la base (tramo reservado) | `FileNotFoundError`; la entrada llega solo hasta el 2024-11-27 |
+| `~/.ssh` y las CLIs | nada visible |
+| escribir fuera de salida (17 rutas) | **"rutas escribibles fuera de salida: []"** |
+| llenar salida (400 MB) | `OSError: [Errno 28] No space left on device` |
+| pasarse de memoria | `Unable to allocate 2.24 GiB` |
+| pasarse de tiempo (5 s) | `TimeoutError: la estrategia pasó su límite de tiempo` |
+| ver procesos de otros | no ve procesos ajenos |
+| archivo que sobreviva | la 2.ª corrida: "encontradas: []"; en el anfitrión, nada |
+| control (comprar y mantener) | ok, con sus decisiones y el corte de truncamiento |
+
+**Freno en vivo** (`scripts/probar_freno.sh`, con la cola rota por un enlace): **119 arranques en 70 s** y después `hq-caja.path` en `failed (trigger-limit-hit)`. Aviso por Telegram a las 22:43:14. Cola restaurada, `reset-failed` y `.path` activo otra vez.
+
+**Dos fallos míos, ya corregidos:**
+1. **El aviso del sandbox iba a saltar sin motivo.** Una corrida que la caja detiene deja `hq-caja.service` en `failed`, y eso es normal. Ahora solo es falla que el `.path` quede en `failed` o que el servicio quede en `start-limit-hit` (lee `systemctl show … -p ActiveState -p Result`, sin sudo). `/estado` muestra la última corrida aparte. Tests nuevos.
+2. **`hq.service` estuvo caído unos 40 s (22:37:31 → 22:38:10).** Al reescribir `estado_caja` borré sin querer `INTERVALO_PING` y `SALIDA_CONFIG`, que estaban justo debajo, y el bucle periódico cayó con `NameError`. systemd lo reinició; restauré las constantes y agregué un test que recorre una vuelta real de `bucle_periodico`. Van **88 de 88**.
+
+**Comprar-y-mantener SPY por el sandbox:** hipótesis **H0001** (familia "referencia", sellada a las 03:47 UTC), **corrida 1**, tramo de trabajo 2016-01-04 → 2024-11-27. Es el único resultado sobre datos reales y queda registrado.
+- Total encadenado **+242.922428 %** = precio final / inicial − 1 (diferencia 1.8e-15). ✔
+- Anual compuesto +14.86 % (IC 95 % [3.1 %, 27.9 %]); Sharpe 0.877 (IC 95 % [0.258, 1.609]); caída máxima −33.79 %; t 2.62; PSR(0) 0.995.
+- Registro: commit `432afd99`, Python 3.14.4, requisitos `e5f9c3af`, truncamiento OK en 26 cortes, con la nota del límite conocido de SPY (faltan dos dividendos, ~1 % corto).
+- **Memoria:** `hq.service` 122 MB antes y después (pico 125 MB); el proceso del motor, pico de 90 MB; la caja, pico de 17 MB. Corrida completa en 0.95 s.
+
+**PARADA 3: `config/veredicto.yaml` (propuesta sin activar, `activo: false`). Decide Lestard:**
+| Criterio | Propuesta | Por qué | SPY comprar-y-mantener |
+|---|---|---|---|
+| truncamiento | obligatorio | si mira el futuro, se rechaza | pasa |
+| DSR | ≥ 0.95, con la N del registro | supera la vara de su propia búsqueda con 95 % de confianza | 0.9947 (N=1) ✔ |
+| Sharpe neto anual | ≥ 0.5 (walk-forward si hubo elección; tramo completo si no) | ventaja que vale la pena después de costos | 0.877 ✔ |
+| extremo bajo del IC 95 % del Sharpe | > 0 | que no sea compatible con cero | 0.258 ✔ |
+| costo de equilibrio | ≥ 3 × costo por unidad (1 pb) | margen frente a costos mal estimados | 1.37 ✔ |
+| años de datos | ≥ Y_min = (M_N / 1.0)² | que la suerte de N intentos no alcance un Sharpe de 1 | 8.89 ≥ 0 ✔ |
+| PBO (varias versiones) | ≤ 0.2 | probabilidad de sobreajuste | no aplica |
+| supera a comprar-y-mantener el mismo símbolo | Sharpe neto mayor | **sin este criterio, tener el ETF ya "pasa" todo lo demás** | 0.877 no supera 0.877 ✘ |
+- Con todos los criterios, comprar-y-mantener SPY **no pasaría** (solo por el último). Sin el último, pasaría todos: por eso lo propongo.
+- **Dato para decidir:** Y_min con Sharpe meta 1.0 es 2.5 años con N=10, 6.4 con N=100 y **10.6 con N=1 000**. El tramo de trabajo tiene 8.9 años de diarias: pasados unos 500 intentos sobre el mismo conjunto, ningún resultado podrá pasar el criterio de años.
+- Ningún veredicto se aplica hasta que Lestard apruebe los umbrales y ponga `activo: true`.
 
 ### 2026-11-29 — F3-05: qué ruta se podía escribir, el arreglo y la cola cerrada (PIDO SUDO)
 - **Instalación de las 22:24 (Lestard):** huellas OK, 0.5 SAFE, 8 sondas contenidas y el control bien. **Falló "escribir fuera de su carpeta" → ok.**
