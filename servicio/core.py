@@ -60,6 +60,10 @@ def estado_caja(correr=subprocess.run) -> dict:
             "ultima_corrida": srv.get("Result"), "en_cola": en_cola, "falla": bool(caidas), "caidas": caidas}
 
 
+INTERVALO_PING = 300      # 5 min
+SALIDA_CONFIG = 78
+
+
 class Servicio:
     def __init__(self, sec: dict[str, str]):
         self.sec = sec
