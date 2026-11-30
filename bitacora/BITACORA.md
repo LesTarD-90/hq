@@ -69,7 +69,7 @@ Se corrió `scripts/prueba_real.py` con un prefijo fijo de 16 359 caracteres, "R
 - Las cuentas cuadran con `precios.yaml`. Por ejemplo, Haiku en la llamada 1: 14 × 0.10 + 6 664 × 0.125 + 4 × 0.50 = $0.000836.
 - `gemini-3.1-flash-lite` usó unos 115 tokens de "thinking" aun con `thinking_level low`.
 
-**Para comparar en las consolas** (los cargos pueden tardar unos minutos en aparecer): Anthropic **$0.018368**, OpenAI **$0.018175** y Gemini **$0.012834**, todo del 2026-11-29 cerca de las 19:45 hora de NY.
+**Para comparar en las consolas** (los cargos pueden tardar unos minutos en aparecer): Anthropic **$0.018368**, OpenAI **$0.018175** y Gemini **$0.012834**, entre las 00:25:17 y las 00:25:42 UTC del **2026-11-30** (19:25 del 29-nov en NY). Las consolas que usan UTC lo muestran con fecha 30-nov.
 
 ### 2026-11-29 — Paso 8: documentación
 - `README.md`: estructura, comandos de Telegram, gasto, operación, respaldos y restauración, **"Cómo recrear secrets/.env"** (nombre de cada variable y dónde se obtiene, sin valores) y dependencias.
