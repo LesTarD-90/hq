@@ -180,3 +180,15 @@ def uso_por_conjunto(con, sharpe_meta_anual: float = 1.0) -> list[dict]:
         out.append({"conjunto": conjunto, "usados": int(n or 0), "anios": anios,
                     "presupuesto": presupuesto(anios, sharpe_meta_anual) if anios else None})
     return out
+
+
+def sharpes_por_periodo(con, conjunto: str) -> list[float]:
+    """Sharpe por periodo de las corridas terminadas de un conjunto (para la sd del DSR)."""
+    out = []
+    for sr, periodos, anios in con.execute(
+            "SELECT json_extract(resultado,'$.resumen.sharpe.valor'), json_extract(resultado,'$.resumen.periodos'),"
+            " json_extract(resultado,'$.resumen.anios') FROM corridas WHERE conjunto=? AND estado IN ('ok','rechazada')",
+            (conjunto,)):
+        if sr is not None and periodos and anios:
+            out.append(sr / (periodos / anios) ** 0.5)
+    return out

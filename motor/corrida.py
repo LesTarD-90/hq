@@ -17,7 +17,7 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from . import CONFIG, RAIZ, backtest, caja, cola, datos, metricas, registro
+from . import CONFIG, RAIZ, backtest, caja, cola, datos, metricas, registro, veredicto
 from .costos import ModeloCostos
 from .retornos import DIAS_ANIO, barras_por_anio, encadenar
 
@@ -120,6 +120,12 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
         estado = "ok" if not fallos else "rechazada"
         if fallos:
             inf["motivo"] = "mira el futuro: la prueba de truncamiento cambia decisiones"
+        # Veredicto (activo desde el 2026-11-29, juego C): con la N y la dispersión de Sharpe del
+        # registro para este conjunto, contando esta corrida.
+        srs = registro.sharpes_por_periodo(con, conjunto) + [inf["resumen"]["sharpe"]["valor"] / ppa ** 0.5]
+        inf["veredicto"] = veredicto.evaluar(
+            inf, n_intentos=inf["intentos_en_conjunto"], sd_sharpes=float(np.std(srs, ddof=1)) if len(srs) > 1 else None,
+            costo_unidad=modelo.medio_spread + modelo.comision)
         registro.cerrar(con, cid, estado, inf, time.monotonic() - t0)
         inf["corrida_id"], inf["estado"] = cid, estado
         informes.append(inf)

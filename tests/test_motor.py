@@ -181,6 +181,8 @@ def test_corrida_rechaza_la_que_mira_el_futuro(con):
     r = corrida.ejecutar(h, ESTR / "plantilla.py", b, [{"dias": 20}, {"dias": 50}], tramo="simulado",
                          con=con, ejecutor=corrida.ejecutor_local)
     assert [c["estado"] for c in r["corridas"]] == ["ok", "ok"]
+    assert all(c["veredicto"]["estado_que_daria"] in ("pasa", "más datos", "no pasa") for c in r["corridas"])
+    assert r["corridas"][0]["veredicto"]["aplicado"] is True
     assert "walk_forward" in r
     assert registro.intentos(con, "simulado:SIM/1Day") == 3
 
