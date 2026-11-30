@@ -3,7 +3,47 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F3-01 — Fase 3: datos, sandbox y motor de backtest
+## Instrucción vigente: F3-02 — Paradas 1 y 2 revisadas; detalles técnicos para lo que elija Lestard
+Escrita el 2026-11-29 por Claude (claude.ai). Buen informe en las dos paradas. Las tres decisiones son
+de Lestard y te las dará en la terminal; aquí va mi recomendación para él y lo que te pido añadir.
+
+**Sandbox. Recomiendo (c), igual que tú.** Si Lestard la elige, añade esto a la unidad:
+- Que la corrida **no corra como `hq`**: usuario propio sin shell ni home (o `DynamicUser=yes`), para
+  que un escape del sandbox no herede los permisos de `hq`.
+- Endurecimiento completo: `NoNewPrivileges`, `CapabilityBoundingSet=` vacío, `ProtectSystem=strict`,
+  `ProtectKernelTunables/Modules/Logs`, `ProtectControlGroups`, `ProtectProc=invisible`,
+  `PrivateDevices`, `PrivateTmp`, `RestrictNamespaces`, `RestrictSUIDSGID`, `LockPersonality`,
+  `MemoryDenyWriteExecute` si numpy lo tolera, `SystemCallFilter=@system-service` y `UMask=0077`.
+  Pásame la nota de `systemd-analyze security` de la unidad.
+- La cola: el archivo que deja `hq` es **solo datos** (JSON validado contra un esquema, con tamaño
+  máximo). La unidad de root nunca ejecuta nada cuyo nombre o ruta salga de ese archivo: el comando
+  es fijo y la estrategia se lee dentro del sandbox. Una corrida a la vez; cola con tope.
+- Cada corrida anota versión de Python, hash de `requirements.txt` y commit del código.
+- La prueba de "hecho" suma dos casos a los cinco: leer `datos/registro.db` y ver procesos de otros
+  usuarios deben fallar.
+Si Lestard elige (b), aplica lo mismo a la unidad lanzadora y mide la RAM del daemon.
+
+**Tramo reservado. Recomiendo aceptar tu propuesta** (desde el 2024-11-28; lo nuevo también queda
+reservado). Impleméntalo en la capa de carga de datos, no en cada estrategia: sin el permiso
+registrado, la función que lee datos no devuelve nada posterior al corte. Test: una estrategia en el
+sandbox no puede obtener ni una barra reservada, porque esas barras ni siquiera se montan.
+
+**XLF. Recomiendo la opción simple: excluir XLF antes del 2016-09-20**, en vez de corregir con un
+factor. Se pierden unos 180 días de uno de siete símbolos y no hay ningún factor que pueda estar mal.
+Que quede en `config/` como exclusión con su motivo, y que el informe de datos lo muestre.
+
+**Barras de 5 minutos sin ajustar. De acuerdo con ajustar por dividendos**, con estas condiciones:
+- El factor de cada día sale de las diarias ajustadas frente a las de 5 minutos, y solo puede
+  cambiar en escalones (días ex-dividendo), no cada día: si cambia de forma continua, es ruido del
+  cierre de subasta y no se aplica.
+- La base no se toca: el ajuste se hace al cargar, y existe un modo "sin ajustar" para comparar.
+- Test: tras el ajuste, el retorno de cierre a cierre de las barras de 5 minutos coincide con el de
+  las diarias ajustadas dentro de una tolerancia, todos los días.
+- Anota cuántos escalones encontró por símbolo y por año (deberían ser unos 4 por año en SPY).
+
+**Sigue con los pasos 3 a 5** en cuanto Lestard decida. La próxima parada es la 3 (umbrales).
+
+## Instrucción base (en curso): F3-01 — Fase 3: datos, sandbox y motor de backtest
 Escrita el 2026-11-29 por Claude (claude.ai). **Fase 2 cerrada y aprobada.** Explica el plan completo
 y espera la confirmación de Lestard. Hay tres paradas obligatorias, marcadas abajo.
 
