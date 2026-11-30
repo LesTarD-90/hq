@@ -22,7 +22,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - **B** (sin comparar con SPY): Sharpe 1.0 pasa el 84 % con N=1, pero solo el 17-24 % con N de 10 a 100. Sharpe 0.5 pasa el 32 % con N=1. Deja pasar algún falso (2.2 % con N=1).
 - **C** (DSR ≥ 0.90 y P(mejor) ≥ 0.75): falsos ≤ 0.2 %; Sharpe 1.0 pasa el 19-37 % y Sharpe 1.5, el 74-87 %.
 - **Con N=500, nada pasa en ningún juego:** el criterio de años (Y_min) ya no cabe en 8.9 años. El presupuesto real es de **unos 395 intentos** por conjunto con un Sharpe meta de 1.0 (45 con meta 0.75; casi sin límite con 1.5).
-- **La regla del tramo reservado** (Sharpe > 0 y sin derrumbe frente al de trabajo) confirma el 88-97 % de las ventajas reales que pasaron y no confirmó ningún falso, salvo 0.8 % en B con N=1.
+- **La regla del tramo reservado** (Sharpe > 0 y sin derrumbe frente al de trabajo) confirma el 73-97 % de las ventajas reales que pasaron (lo más bajo, con Sharpe 0.5) y no confirmó ningún falso, salvo 0.8 % en B con N=1.
 - **Mi lectura (decide Lestard):** C da casi la misma protección que A contra falsos y deja pasar el doble de ventajas reales. Con cualquiera de los tres, la búsqueda tiene que ser corta (decenas de intentos, no cientos) y apuntar a Sharpe ≥ 1.
 
 **Tabla de calibración** (400 simulaciones por celda; el ± es el error al 95 %; "elegida = la real" es cuántas veces la mejor del tramo de trabajo fue la que tenía ventaja):
@@ -111,7 +111,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 | Registro de intentos: hipótesis selladas, corridas de un solo cierre, aperturas de un solo uso, presupuesto | `registro.db`, `motor/registro.py` | triggers probados; `/estado` muestra 1 / 396 |
 | Núcleo: retornos, volatilidad, backtest con desfase propio y [0, 1], costos aparte, prueba de truncamiento, walk-forward, plantilla | `motor/` | módulos 1, 24 y 60 reproducidos |
 | Métricas: IC por bootstrap, t/p/potencia, Holm/BH/BHY, PSR/DSR, PBO, colas, VaR/ES/Kupiec, Kelly, costos, capacidad, comparación pareada, caída y exposición | `motor/metricas.py`, `motor/simulacion.py` | DSR 0.4495, vara 1.024, t 1.50, log-normal exacto |
-| Veredicto: tres estados, sin activar | `config/veredicto.yaml`, `motor/veredicto.py` | calibración con 19 200 simulaciones |
+| Veredicto: tres estados, sin activar | `config/veredicto.yaml`, `motor/veredicto.py` | calibración con 6 400 búsquedas simuladas (16 celdas × 400), los tres juegos sobre las mismas |
 | Único resultado real: H0001, comprar y mantener SPY | corrida 1 | total = precio final / inicial − 1 (diferencia 1.8e-15) |
 | `hq.service` con el motor corriendo | — | 122 MB (pico 125 MB); motor 90 MB; caja 17 MB |
 - **Incidentes de la fase:** dos sudo de más por fallos de la unidad (freno y permisos, y después las rutas escribibles); `hq.service` caído 40 s por un error mío al editar; avisos falsos del sandbox, corregidos antes de que salieran.
