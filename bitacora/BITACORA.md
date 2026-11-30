@@ -3,10 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 2 — 7 de las 13 fichas del lote A indexadas (1, 8, 17, 19, 20, 24, 58), sin rechazos y con 0 avisos de referencias. Faltan 15, 16, 18, 35, 39 y 60. **Las dos búsquedas de prueba ya devuelven primero la ficha correcta.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F2-02 (2026-11-29).
-- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Y avisar con "hay fichas nuevas".
-- **Para Claude:** la nota sobre riesgo en las fichas 08, 17 y 19 (entrada de hoy).
+- Fase: 2 — 9 de las 13 fichas del lote A indexadas (1, 8, 15, 17, 18, 19, 20, 24, 58), sin rechazos y con 0 avisos de referencias. Faltan 16, 35, 39 y 60. Las dos búsquedas de prueba devuelven primero la ficha correcta. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F2-02 (2026-11-29), con la respuesta sobre riesgo.
+- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834). Y avisar con "hay fichas nuevas". En las fichas 08, 15, 17, 18 y 19 hay viñetas "Para decidir Lestard" (stops, topes, tamaño de posición): son tuyas, para la fase 5.
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -15,6 +14,12 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — Fichas 15 y 18 nuevas; las de riesgo, corregidas por Claude
+- Claude movió las viñetas de stops, topes y tamaño de posición de "Qué cambia en HQ" a "Preguntas abiertas → Para decidir Lestard" en las fichas 08, 15, 17, 18 y 19. También pasó todas las citas a la forma `archivo.py:funcion`. Commit y push sin editarlas: 15 y 18 nuevas; 01, 08, 17, 19, 20 y 24 modificadas. La 58 no cambió en git.
+- `indexar`: 9 fichas y 63 secciones, sin rechazos. `estado`: **0 avisos**. Las 9 fichas citan 75 pares `archivo.py:funcion` y todos existen.
+- **Revisión del criterio de riesgo:** busqué stop, tope por posición, tamaño de posición, Kelly, apalancamiento y pérdida diaria fuera de "Preguntas abiertas". Lo que queda es contenido del tema del módulo 15 (Kelly) y una frase de "Reglas prácticas" de la 19 sobre qué estimación es confiable. Ninguna es una regla de riesgo para HQ. En "Qué cambia en HQ" de la 15 solo quedan métricas y el veredicto del motor ("si el extremo bajo del intervalo de Kelly es ≤ 0, la ventaja no está demostrada"), que es investigación. Lo veo bien.
+- **Búsquedas de prueba:** "Sharpe deflactado" → ficha 58 primero; "log return" → ficha 01 primero. "criterio de Kelly" → ficha 15; "valor en riesgo" → ficha 18. Tests: 48 de 48.
 
 ### 2026-11-29 — Fichas 08, 17, 19, 20, 24 y 58 indexadas; las dos búsquedas de prueba, cumplidas
 - **Indexadas sin rechazo:** 01, 08, 17, 19, 20, 24 y 58 (7 fichas, 49 secciones). `estado`: **0 avisos** de archivos o funciones citados. Commit y push sin editarlas. La 08 entró por descuido en el commit de código `1b889e4`, porque Claude la dejó mientras yo hacía commit. Desde ahora agrego las fichas por nombre.
