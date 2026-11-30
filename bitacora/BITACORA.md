@@ -3,14 +3,35 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1. Pasos 0–4 y 6 hechos. Paso 5 casi listo (falta el inicio de sesión de `agy`). Pasos 7–8 pendientes.
+- Fase: 1. Pasos 0–6 hechos. Paso 7 (prueba real) en curso; paso 8 pendiente.
 - Instrucción recibida: F1-06 (2026-11-29)
-- **Necesito de Lestard:**
-  1. Iniciar sesión en `agy`: `ssh -t homelab2 'sudo -u hq -i agy'` (detalle en la entrada "pedidos a Lestard").
-  2. Decir si movió `~/homelab/CLAUDE.md` de la Mac. Al empezar hoy (2026-11-29) ese archivo ya no estaba.
-  3. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
+- Necesito de Lestard: revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo. Contar qué plan y qué modelo le mostró `agy` en su interfaz.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — Paso 5 cerrado: `agy` con sesión, reglas deny probadas, las 3 CLIs con suscripción
+- **`~/homelab/CLAUDE.md`:** Lestard dice que **lo borró él**. No se reconstruye; el paso 8 no lo va a recrear salvo que él lo pida.
+- **Lestard inició sesión en `agy`** (existe `~/.gemini/antigravity-cli/antigravity-oauth-token`; su contenido no se miró).
+- **Problema encontrado y corregido:** en el primer arranque se aceptó confiar en `/home/hq` entero (`trustedWorkspaces`). Así `agy` podía *leer* `secrets/.env`, `~/.ssh`, y las credenciales de Claude Code y Codex, y mandar lo leído a Google.
+  - Ahora `trustedWorkspaces` es solo `/home/hq/HQ`, con `allowNonWorkspaceAccess: false` y `toolPermission: request-review`. `agy` borra del archivo los valores por defecto cuando lo guarda.
+  - Hay 14 reglas `deny`: `write_file(*)`, `command(*)`, `execute_url(*)`, `mcp(*)` y `unsandboxed(*)`, más `read_file(...)` para `HQ/secrets/`, `HQ/datos/`, `~/.ssh/`, `~/.claude/`, `~/.codex/` y `~/.gemini/`.
+- **Reglas deny probadas** con `agy -p`, usando un archivo señuelo y nunca un secreto real:
+  - Leer un señuelo en una carpeta con `read_file` prohibido → "Permission denied … Matches user-configured deny rule".
+  - Crear un archivo → denegado, y el archivo no existe.
+  - `touch` → denegado (por la regla `unsandboxed`), y el archivo no existe.
+  - El comodín `*` sí funciona en la CLI. El señuelo se borró.
+- **Prueba de solo lectura:** se le preguntó cómo evita `router.py` pasar el tope con llamadas en paralelo. Respondió bien (cota → `BEGIN IMMEDIATE` → fila `en_curso` con la cota → ajuste al costo real) y no cambió nada.
+- **Plan, modelo y cuota:**
+  - `agy -p /usage`: "Gemini Models" tiene 100 % del límite semanal (se renueva el 2026-12-07) y 100 % del de 5 horas. "Claude and GPT models" también aparece con 100 %.
+  - `agy -p /credits`: "Remaining credits 0", con enlace de mejora.
+  - En modo no interactivo **no se muestra el nombre del plan ni el modelo por defecto**. Lestard lo ve con `/usage` y `/model` en la interfaz.
+  - `agy models` ofrece Gemini 4 Neon, Carbon, Argon y Hydrogen (cada uno con niveles low a xhigh), Orchestrator y Gemini 3.8 Flash.
+- **Privacidad:** no se cambió nada. La telemetría se elige en `/config` y la decide Lestard.
+- **Las 3 CLIs usan la suscripción, no la API:**
+  - Claude Code: `claude auth status` → `authMethod: claude.ai`, `apiProvider: firstParty`; credencial OAuth con `subscriptionType: max`.
+  - Codex: `codex login status` → "Logged in using ChatGPT"; `auth.json` con `auth_mode: chatgpt` y sin `OPENAI_API_KEY`.
+  - `agy`: cuenta de Google, sin `modelProvider`.
+  - El entorno de `hq` no tiene ninguna `*_API_KEY`.
 
 ### 2026-11-29 — Paso 6 cerrado: respaldo OK y restauración probada
 - Lestard corrió `hq-respaldo-fix-sudo.sh`, que instaló la unidad corregida. El respaldo de las 18:32 salió bien: `registro-2026-11-29T2332Z.db.gz` (842 bytes) llegó a `homelab1:~/respaldos/hq`, y `sha256sum -c` dio OK en homelab1.
