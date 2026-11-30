@@ -295,17 +295,25 @@ def _inf(sr=0.9, ic=(0.3, 1.5), p_mejor=0.95, trunc=True, ceq=1.0):
 
 def test_veredicto_tres_estados_y_sin_activar():
     from motor import veredicto
-    ev = lambda inf, **k: veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, **k)
+    apagado = dict(veredicto.leer(), activo=False)
+    ev = lambda inf, cfg=apagado: veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, cfg=cfg)
     v = ev(_inf())
     assert v["veredicto"].startswith("sin activar") and not v["aplicado"]
     assert v["estado_que_daria"] == "pasa"
     assert ev(_inf(p_mejor=0.3))["estado_que_daria"] == "no pasa"          # tener el ETF es mejor
-    assert ev(_inf(p_mejor=0.7))["estado_que_daria"] == "más datos"        # entre 0.5 y 0.9
+    assert ev(_inf(p_mejor=0.6))["estado_que_daria"] == "más datos"        # entre 0.4 y 0.75
     assert ev(_inf(trunc=False))["estado_que_daria"] == "no pasa"
     assert ev(_inf(ceq=0.00005))["estado_que_daria"] == "no pasa"          # pierde con costos
     assert ev(_inf(sr=0.6, ic=(-0.1, 1.2)))["estado_que_daria"] == "más datos"
-    cfg = dict(veredicto.leer(), activo=True)
-    assert ev(_inf(), cfg=cfg)["veredicto"] == "pasa"
+    assert ev(_inf(), cfg=dict(apagado, activo=True))["veredicto"] == "pasa"
+
+
+def test_veredicto_decidido_por_lestard_juego_c():
+    from motor import veredicto
+    c = veredicto.leer()
+    assert c["activo"] is True
+    assert c["criterios"]["dsr_minimo"] == 0.90 and c["criterios"]["p_mejor_que_referencia_minimo"] == 0.75
+    assert c["no_pasa"]["p_mejor_que_referencia_menor_que"] == 0.4
 
 
 def test_presupuesto_de_intentos():
