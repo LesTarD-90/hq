@@ -1,0 +1,71 @@
+# /etc/systemd/system/hq-caja.service — sandbox de estrategias (F3-01 paso 1, opción c)
+# Una corrida por vez. Corre como hq-caja (sin shell ni home), sin red, sin ver /home/hq.
+# Ve solo: el código de motor/ (lectura), su entrada (lectura) y su carpeta de salida.
+[Unit]
+Description=HQ - sandbox de estrategias (una corrida)
+
+[Service]
+Type=oneshot
+User=hq-caja
+Group=hq-caja
+ExecStartPre=+/usr/bin/python3 -I /usr/local/lib/hq-caja/preparar.py
+ExecStart=/opt/hq-caja/venv/bin/python -I -c "import sys; sys.path.insert(0, '/home/caja/codigo'); import motor.caja as c; sys.exit(c.main_si_hay())"
+ExecStopPost=+/usr/bin/python3 -I /usr/local/lib/hq-caja/recoger.py
+StandardOutput=append:/var/lib/hq-caja/registro.txt
+StandardError=append:/var/lib/hq-caja/registro.txt
+WorkingDirectory=/home/caja/salida
+UMask=0077
+Environment=OMP_NUM_THREADS=1 OPENBLAS_NUM_THREADS=1 MKL_NUM_THREADS=1 PYTHONHASHSEED=0 PYTHONDONTWRITEBYTECODE=1 HOME=/home/caja/salida
+
+# Archivos: /home vacío salvo tres montajes; el resto del sistema en solo lectura
+ProtectHome=tmpfs
+BindReadOnlyPaths=/home/hq/HQ/motor:/home/caja/codigo/motor
+BindReadOnlyPaths=/var/lib/hq-caja/entrada:/home/caja/entrada
+BindPaths=/var/lib/hq-caja/salida:/home/caja/salida
+InaccessiblePaths=/var/lib/hq-caja/hecho
+ProtectSystem=strict
+PrivateTmp=yes
+PrivateDevices=yes
+PrivateIPC=yes
+ProtectProc=invisible
+ProcSubset=pid
+
+# Red: ninguna
+PrivateNetwork=yes
+IPAddressDeny=any
+RestrictAddressFamilies=AF_UNIX
+
+# Privilegios
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+AmbientCapabilities=
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+MemoryDenyWriteExecute=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+KeyringMode=private
+RemoveIPC=yes
+SystemCallFilter=@system-service
+SystemCallFilter=~@privileged
+SystemCallErrorNumber=EPERM
+SystemCallArchitectures=native
+
+# Recursos
+MemoryMax=1G
+MemorySwapMax=0
+CPUQuota=200%
+TasksMax=16
+RuntimeMaxSec=1900
+LimitFSIZE=512M
+LimitCORE=0
+OOMPolicy=kill
+Nice=10
+CPUWeight=20
+IOSchedulingClass=idle

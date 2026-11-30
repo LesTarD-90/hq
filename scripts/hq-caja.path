@@ -1,0 +1,10 @@
+# /etc/systemd/system/hq-caja.path — arranca hq-caja.service cuando hq deja un trabajo listo
+[Unit]
+Description=HQ - cola del sandbox de estrategias
+
+[Path]
+PathExistsGlob=/home/hq/HQ/datos/sandbox/cola/*/listo
+Unit=hq-caja.service
+
+[Install]
+WantedBy=multi-user.target

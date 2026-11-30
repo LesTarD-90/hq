@@ -1,0 +1,289 @@
+"""Métricas y pruebas estadísticas (fichas 15 a 20, 24, 58 y 60). Solo calculan; no deciden.
+
+Convenciones: retornos simples por periodo; Sharpe sin tasa libre de riesgo; desviaciones con
+ddof=1 salvo en los momentos (asimetría y curtosis, que usan la de la población como el curso).
+"""
+
+from __future__ import annotations
+
+import math
+from itertools import combinations
+from statistics import NormalDist
+
+import numpy as np
+
+from .retornos import DIAS_ANIO, caida_maxima
+
+N01 = NormalDist()
+EULER = 0.5772156649
+
+
+# ---------------------------------------------------------------------------- básicas
+
+def sharpe(r, periodos_por_anio: float | None = None) -> float:
+    r = np.asarray(r, dtype=float)
+    s = np.std(r, ddof=1)
+    d = float(np.mean(r) / s) if s > 0 else 0.0
+    return d if periodos_por_anio is None else d * math.sqrt(periodos_por_anio)
+
+
+def anual_compuesto(r, periodos_por_anio: float = DIAS_ANIO) -> float:
+    r = np.asarray(r, dtype=float)
+    return float(np.exp(np.sum(np.log1p(r)) * periodos_por_anio / len(r)) - 1) if len(r) else float("nan")
+
+
+def tasa_acierto(r, posicion=None) -> float:
+    """Proporción de periodos con ganancia, entre los periodos con posición (o todos)."""
+    r = np.asarray(r, dtype=float)
+    m = np.ones(len(r), bool) if posicion is None else np.asarray(posicion) != 0
+    return float(np.mean(r[m] > 0)) if m.any() else float("nan")
+
+
+def autocorrelacion(r, lag: int = 1) -> float:
+    r = np.asarray(r, dtype=float)
+    if len(r) <= lag + 1:
+        return float("nan")
+    a, b = r[:-lag] - r.mean(), r[lag:] - r.mean()
+    return float(np.sum(a * b) / np.sum((r - r.mean()) ** 2))
+
+
+def momentos(r) -> tuple[float, float]:
+    """(asimetría, curtosis) con la desviación de la población; curtosis 3 en la normal."""
+    r = np.asarray(r, dtype=float)
+    z = (r - r.mean()) / r.std()
+    return float(np.mean(z ** 3)), float(np.mean(z ** 4))
+
+
+# ---------------------------------------------------------------------------- bootstrap
+
+def bootstrap_bloques(r, estadistico, B: int = 2000, bloque: int | None = None, semilla: int = 0) -> np.ndarray:
+    """Valores del estadístico en B remuestras por bloques (ficha 19). Bloque por defecto n^(1/3)."""
+    r = np.asarray(r, dtype=float)
+    n = len(r)
+    b = bloque or max(1, round(n ** (1 / 3)))
+    rng = np.random.default_rng(semilla)
+    k = math.ceil(n / b)
+    inicios = rng.integers(0, n - b + 1, size=(B, k))
+    idx = (inicios[:, :, None] + np.arange(b)).reshape(B, -1)[:, :n]
+    return np.array([estadistico(r[i]) for i in idx])
+
+
+def intervalo(valores, nivel: float = 0.95) -> tuple[float, float]:
+    a = (1 - nivel) / 2
+    return float(np.quantile(valores, a)), float(np.quantile(valores, 1 - a))
+
+
+def resumen(r, periodos_por_anio: float = DIAS_ANIO, posicion=None, B: int = 2000, semilla: int = 0) -> dict:
+    """Retorno anual compuesto, Sharpe, volatilidad, caída máxima y acierto, con intervalo del 95 %
+    por bootstrap de bloques con semilla fija."""
+    r = np.asarray(r, dtype=float)
+    f = {
+        "anual_compuesto": lambda x: anual_compuesto(x, periodos_por_anio),
+        "sharpe": lambda x: sharpe(x, periodos_por_anio),
+        "volatilidad": lambda x: float(np.std(np.log1p(x), ddof=1) * math.sqrt(periodos_por_anio)),
+        "caida_maxima": caida_maxima,
+        "acierto": lambda x: float(np.mean(x[x != 0] > 0)) if np.any(x != 0) else float("nan"),
+    }
+    out = {}
+    for nombre, fn in f.items():
+        boot = bootstrap_bloques(r, fn, B=B, semilla=semilla)
+        out[nombre] = {"valor": fn(r), "ic95": intervalo(boot[~np.isnan(boot)]) if np.any(~np.isnan(boot)) else None}
+    out["autocorrelacion_1"] = autocorrelacion(r, 1)
+    out["periodos"] = len(r)
+    out["anios"] = len(r) / periodos_por_anio
+    return out
+
+
+# ---------------------------------------------------------------------------- pruebas (ficha 20)
+
+def t_stat(r) -> float:
+    r = np.asarray(r, dtype=float)
+    return float(np.mean(r) / (np.std(r, ddof=1) / math.sqrt(len(r))))
+
+
+def p_dos_lados(t: float) -> float:
+    return math.erfc(abs(t) / math.sqrt(2))
+
+
+def potencia(sr_anual: float, anios: float, z: float = 1.96) -> float:
+    e = sr_anual * math.sqrt(anios)
+    return N01.cdf(e - z) + N01.cdf(-e - z)
+
+
+def anios_para_potencia(sr_anual: float, potencia_: float = 0.8, z: float = 1.96) -> float:
+    return ((z + N01.inv_cdf(potencia_)) / sr_anual) ** 2
+
+
+def bonferroni(p, alpha=0.05) -> np.ndarray:
+    p = np.asarray(p, dtype=float)
+    return p <= alpha / len(p)
+
+
+def holm(p, alpha=0.05) -> np.ndarray:
+    p = np.asarray(p, dtype=float)
+    m, orden = len(p), np.argsort(p)
+    pasa = np.zeros(m, bool)
+    for i, j in enumerate(orden):
+        if p[j] <= alpha / (m - i):
+            pasa[j] = True
+        else:
+            break
+    return pasa
+
+
+def benjamini_hochberg(p, q=0.05, dependencia_arbitraria: bool = False) -> np.ndarray:
+    """BH; con `dependencia_arbitraria` es BHY (línea dividida por sum 1/j, ficha 58)."""
+    p = np.asarray(p, dtype=float)
+    m, orden = len(p), np.argsort(p)
+    c = sum(1 / j for j in range(1, m + 1)) if dependencia_arbitraria else 1.0
+    lineas = np.arange(1, m + 1) * q / (m * c)
+    debajo = np.flatnonzero(p[orden] <= lineas)
+    pasa = np.zeros(m, bool)
+    if len(debajo):
+        pasa[orden[: debajo[-1] + 1]] = True
+    return pasa
+
+
+# ---------------------------------------------------------------------------- ficha 58
+
+def esperado_maximo(n: int) -> float:
+    """M_N: valor esperado del mayor de N normales estándar (aproximación del curso)."""
+    if n <= 1:
+        return 0.0
+    return (1 - EULER) * N01.inv_cdf(1 - 1 / n) + EULER * N01.inv_cdf(1 - 1 / (n * math.e))
+
+
+def psr(sr: float, sr_ref: float, t: int, asimetria: float = 0.0, curtosis: float = 3.0) -> float:
+    """Sharpe probabilístico: P(Sharpe verdadero > sr_ref). Sharpe por periodo, t periodos."""
+    den = 1 - asimetria * sr + (curtosis - 1) / 4 * sr ** 2
+    return N01.cdf((sr - sr_ref) * math.sqrt(t - 1) / math.sqrt(den))
+
+
+def dsr(sr: float, sd_sharpes: float, n_intentos: int, t: int, asimetria: float = 0.0,
+        curtosis: float = 3.0) -> dict:
+    """Sharpe deflactado: PSR contra la vara SR0 = sd_sharpes · M_N (todo por periodo)."""
+    vara = sd_sharpes * esperado_maximo(n_intentos)
+    return {"dsr": psr(sr, vara, t, asimetria, curtosis), "vara": vara, "m_n": esperado_maximo(n_intentos)}
+
+
+def sharpe_recortado(sr: float, t: int, n_intentos: int) -> float:
+    p = 1 - N01.cdf(sr * math.sqrt(t))
+    p_aj = min(1.0, n_intentos * p)
+    if p_aj >= 0.5:
+        return 0.0
+    return N01.inv_cdf(1 - p_aj) / math.sqrt(t)
+
+
+def anios_minimos(n_intentos: int, sr_meta_anual: float) -> float:
+    return (esperado_maximo(n_intentos) / sr_meta_anual) ** 2
+
+
+def t_minimo(sr: float, sr_ref: float, asimetria: float = 0.0, curtosis: float = 3.0, z: float = 1.645) -> float:
+    return 1 + (1 - asimetria * sr + (curtosis - 1) / 4 * sr ** 2) * (z / (sr - sr_ref)) ** 2
+
+
+def pbo(matriz, bloques: int = 10) -> dict:
+    """Probabilidad de sobreajuste por CSCV. `matriz`: (periodos, versiones) de retornos."""
+    x = np.asarray(matriz, dtype=float)
+    t, n = x.shape
+    partes = np.array_split(np.arange(t), bloques)
+    lambdas = []
+    for elegidos in combinations(range(bloques), bloques // 2):
+        dentro = np.concatenate([partes[i] for i in elegidos])
+        fuera = np.concatenate([partes[i] for i in range(bloques) if i not in elegidos])
+        sr_in = x[dentro].mean(0) / x[dentro].std(0, ddof=1)
+        sr_out = x[fuera].mean(0) / x[fuera].std(0, ddof=1)
+        mejor = int(np.argmax(sr_in))
+        rango = 1 + np.sum(sr_out < sr_out[mejor])          # 1 = peor, n = mejor
+        w = rango / (n + 1)
+        lambdas.append(math.log(w / (1 - w)))
+    lam = np.array(lambdas)
+    return {"pbo": float(np.mean(lam < 0)), "particiones": len(lam)}
+
+
+# ---------------------------------------------------------------------------- colas (ficha 17)
+
+def colas(r, k_hill: int | None = None) -> dict:
+    r = np.asarray(r, dtype=float)
+    z = (r - r.mean()) / r.std(ddof=1)
+    a = np.sort(np.abs(r - r.mean()))[::-1]
+    k = k_hill or max(10, len(r) // 20)
+    k = min(k, len(a) - 1)
+    hill = k / np.sum(np.log(a[:k] / a[k])) if a[k] > 0 else float("nan")
+    sin5 = np.sort(r)[:-5] if len(r) > 5 else r
+    asim, curt = momentos(r)
+    return {
+        "curtosis": curt, "asimetria": asim,
+        "dias_mas_3sd": int(np.sum(np.abs(z) > 3)), "esperados_normal_3sd": len(r) * math.erfc(3 / math.sqrt(2)),
+        "dias_mas_5sd": int(np.sum(np.abs(z) > 5)), "esperados_normal_5sd": len(r) * math.erfc(5 / math.sqrt(2)),
+        "hill_alpha": float(hill), "hill_se": float(hill / math.sqrt(k)), "hill_k": int(k),
+        "total_sin_5_mejores": float(np.prod(1 + sin5) - 1), "total": float(np.prod(1 + r) - 1),
+    }
+
+
+# ---------------------------------------------------------------------------- VaR (ficha 18)
+
+def var_es(r, nivel: float = 0.99) -> dict:
+    perdidas = -np.asarray(r, dtype=float)
+    var = float(np.quantile(perdidas, nivel))
+    cola = perdidas[perdidas > var]
+    return {"var": var, "es": float(cola.mean()) if len(cola) else var, "nivel": nivel}
+
+
+def kupiec(cruces: int, n: int, nivel: float) -> float:
+    """Valor p de la prueba de Kupiec para `cruces` de VaR en `n` periodos."""
+    p = 1 - nivel
+    s = cruces / n
+    def ll(q):
+        a = (n - cruces) * math.log(1 - q) if cruces < n else 0.0
+        b = cruces * math.log(q) if cruces > 0 else 0.0
+        return a + b
+    lr = -2 * (ll(p) - ll(s)) if 0 < s < 1 else -2 * (ll(p) - 0.0)
+    return math.erfc(math.sqrt(max(lr, 0.0) / 2))
+
+
+def var_fuera_de_muestra(r, ventana: int = 500, nivel: float = 0.99) -> dict:
+    """VaR histórico móvil (solo con el pasado) y su prueba de Kupiec."""
+    r = np.asarray(r, dtype=float)
+    cruces, n = 0, 0
+    for t in range(ventana, len(r)):
+        v = np.quantile(-r[t - ventana:t], nivel)
+        cruces += int(-r[t] > v)
+        n += 1
+    return {"cruces": cruces, "dias": n, "esperados": n * (1 - nivel),
+            "kupiec_p": kupiec(cruces, n, nivel) if n else float("nan")}
+
+
+# ---------------------------------------------------------------------------- Kelly (ficha 15)
+
+def kelly(r, periodos_por_anio: float = DIAS_ANIO, B: int = 2000, semilla: int = 0) -> dict:
+    """Fracción de Kelly continua μ/σ² con intervalo por bootstrap. Solo como métrica."""
+    r = np.asarray(r, dtype=float)
+    f = lambda x: float(np.mean(x) / np.var(x, ddof=1)) if np.var(x) > 0 else 0.0
+    boot = bootstrap_bloques(r, f, B=B, semilla=semilla)
+    return {"f": f(r), "ic95": intervalo(boot)}
+
+
+# ---------------------------------------------------------------------------- costos (ficha 60)
+
+def rotacion_y_equilibrio(bruto, cambios, periodos_por_anio: float = DIAS_ANIO) -> dict:
+    bruto, cambios = np.asarray(bruto, dtype=float), np.asarray(cambios, dtype=float)
+    total_cambios = float(np.sum(cambios))
+    return {
+        "rotacion_por_periodo": float(np.mean(cambios)) if len(cambios) else 0.0,
+        "rotacion_anual": float(np.mean(cambios) * periodos_por_anio) if len(cambios) else 0.0,
+        "costo_equilibrio": float(np.sum(bruto) / total_cambios) if total_cambios > 0 else float("inf"),
+    }
+
+
+def curva_capacidad(bruto, cambios, sigma, valor_dia, modelo, capitales=(1e3, 1e4, 1e5, 1e6),
+                    periodos_por_anio: float = DIAS_ANIO) -> list[dict]:
+    from dataclasses import replace
+    out = []
+    bruto, cambios = np.asarray(bruto, float), np.asarray(cambios, float)
+    for a in capitales:
+        m = replace(modelo, capital=float(a))
+        neto = bruto - m.por_unidad(cambios, sigma, valor_dia)
+        out.append({"capital": a, "anual_compuesto": anual_compuesto(neto, periodos_por_anio),
+                    "sharpe": sharpe(neto, periodos_por_anio)})
+    return out

@@ -1,0 +1,3 @@
+# Entorno del sandbox hq-caja (/opt/hq-caja/venv). Solo numpy: las estrategias no necesitan más.
+#   ~/.herramientas/bin/pip-compile --generate-hashes -o requirements-caja.txt requirements-caja.in
+numpy==2.5.5

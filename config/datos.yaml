@@ -1,0 +1,24 @@
+# Datos de mercado del motor (F3-01 paso 2, decisiones de Lestard del 2026-11-29).
+base: datos/mercado/lab_velas.db        # copia de solo lectura (sha256 en la bitácora)
+sha256: 6681fa183b27722699ae54ba8d45322458a02c7e8d794e52f9ee8d6758cc0032
+
+# Tramo reservado: todo lo que empieza en esta fecha (hora de Nueva York) o después, incluido lo
+# que llegue en el futuro. La capa de carga no lo devuelve sin una apertura registrada por Lestard.
+corte_reservado: 2024-11-28
+
+# Exclusiones: barras que el motor nunca devuelve. Cada una con su motivo.
+exclusiones:
+  - simbolo: XLF
+    marco: 1Day
+    antes_de: 2016-09-20
+    motivo: >-
+      Escisión de XLRE (dividendo especial) del 2016-09-19 sin ajustar en Alpaca: salto falso de
+      -19.6 %. Lestard eligió excluir en vez de corregir con un factor.
+
+# Ajuste por dividendos de las barras de 5 minutos (vienen sin ajustar). El factor sale de comparar
+# las diarias ajustadas con las de 5 minutos agregadas por día, y solo cambia en escalones.
+ajuste_5min:
+  activo: true
+  ventana: 5            # días a cada lado para medir un escalón (mediana)
+  umbral_escalon: 0.0008  # cambio mínimo de log(factor) para aceptar un escalón (0.08 %)
+  tolerancia_test: 0.004  # diferencia máxima, en retorno, entre cierre 5 min ajustado y diaria

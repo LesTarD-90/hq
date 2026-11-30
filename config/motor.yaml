@@ -1,0 +1,27 @@
+# Configuración del motor (F3-01 paso 4). PROPUESTA de Claude Code: los valores los decide Lestard.
+# El motor calcula con lo que diga este archivo; no fija nada por su cuenta.
+
+posiciones:
+  minimo: 0.0          # sin cortos (regla de Lestard)
+  maximo: 1.0          # sin apalancamiento (regla de Lestard)
+
+costos:                # fracciones del valor operado
+  medio_spread: 0.0001 # 1 pb. Propuesta prudente: el spread real de SPY/QQQ/IWM es ~0.1-0.3 pb;
+                       # sin cotizaciones medidas se usa más (ficha 60: medirlo, no suponerlo)
+  y_impacto: 1.0       # constante de la regla de la raíz (ficha 60)
+  comision: 0.0
+  cargos_venta: 0.0000278   # tasa de la SEC sobre lo vendido (aprox.; revisar la vigente)
+  capital: 10000       # dólares, para el impacto y la curva de capacidad
+
+walk_forward:          # en barras del marco usado
+  1Day: {eleccion: 504, operacion: 126}     # 2 años para elegir, 6 meses para operar (ficha 24)
+  5Min: {eleccion: 19656, operacion: 4914}  # lo mismo en barras de 5 min (78 por día)
+
+estadistica:
+  bootstrap: 2000      # remuestras
+  semilla: 20261129    # fija: las corridas se repiten igual
+  cortes_truncamiento: 25
+
+sandbox:
+  limite_segundos: 1800
+  tope_cola: 20

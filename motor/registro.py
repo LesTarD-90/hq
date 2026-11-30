@@ -1,0 +1,154 @@
+"""Registro de intentos en registro.db (F3-01 paso 3). Sin IA.
+
+- hipotesis: se sella antes de su primera corrida y después no cambia (triggers).
+- corridas: cada corrida se anota al empezar (`en_curso`) y se cierra una sola vez.
+- aperturas: permiso de Lestard para leer el tramo reservado, una por hipótesis, de un solo uso.
+
+El número de intentos por conjunto de datos (para el DSR y las correcciones) sale de aquí.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import sqlite3
+from datetime import datetime, timezone
+from pathlib import Path
+
+from . import RAIZ
+
+DB = RAIZ / "datos" / "registro.db"
+
+ESQUEMA = """
+CREATE TABLE IF NOT EXISTS hipotesis (
+    id TEXT PRIMARY KEY,                -- H0001, H0002...
+    familia TEXT NOT NULL,              -- agrupa variantes de una misma idea
+    texto TEXT NOT NULL,
+    autor TEXT NOT NULL,
+    sellada_utc TEXT NOT NULL,
+    sha256 TEXT NOT NULL                -- de familia + texto
+);
+CREATE TRIGGER IF NOT EXISTS hipotesis_sin_cambios BEFORE UPDATE ON hipotesis
+BEGIN SELECT RAISE(ABORT, 'una hipótesis sellada no cambia'); END;
+CREATE TRIGGER IF NOT EXISTS hipotesis_sin_borrar BEFORE DELETE ON hipotesis
+BEGIN SELECT RAISE(ABORT, 'una hipótesis sellada no se borra'); END;
+
+CREATE TABLE IF NOT EXISTS corridas (
+    id INTEGER PRIMARY KEY,
+    hipotesis_id TEXT NOT NULL REFERENCES hipotesis(id),
+    inicio_utc TEXT NOT NULL,
+    fin_utc TEXT,
+    duracion_s REAL,
+    parametros TEXT NOT NULL,           -- JSON
+    datos TEXT NOT NULL,                -- JSON: símbolos, marco, desde, hasta, ajuste
+    conjunto TEXT NOT NULL,             -- base@sha:símbolos/marco (para contar intentos)
+    tramo TEXT NOT NULL CHECK (tramo IN ('trabajo', 'reservado', 'simulado')),
+    apertura_id INTEGER REFERENCES aperturas(id),
+    semilla INTEGER,
+    commit_git TEXT NOT NULL,
+    python TEXT NOT NULL,
+    requisitos_sha256 TEXT NOT NULL,
+    estado TEXT NOT NULL CHECK (estado IN ('en_curso', 'ok', 'rechazada', 'error')),
+    resultado TEXT                      -- JSON
+);
+CREATE INDEX IF NOT EXISTS corridas_conjunto ON corridas (conjunto, estado);
+CREATE TRIGGER IF NOT EXISTS corridas_se_cierran_una_vez BEFORE UPDATE ON corridas
+WHEN OLD.estado != 'en_curso'
+BEGIN SELECT RAISE(ABORT, 'una corrida cerrada no cambia'); END;
+CREATE TRIGGER IF NOT EXISTS corridas_sin_borrar BEFORE DELETE ON corridas
+BEGIN SELECT RAISE(ABORT, 'las corridas no se borran: cada intento cuenta'); END;
+CREATE TRIGGER IF NOT EXISTS corridas_hipotesis_sellada BEFORE INSERT ON corridas
+WHEN (SELECT COUNT(*) FROM hipotesis WHERE id = NEW.hipotesis_id) = 0
+BEGIN SELECT RAISE(ABORT, 'la hipótesis debe estar sellada antes de correr'); END;
+
+CREATE TABLE IF NOT EXISTS aperturas (
+    id INTEGER PRIMARY KEY,
+    hipotesis_id TEXT NOT NULL UNIQUE REFERENCES hipotesis(id),
+    quien TEXT NOT NULL,
+    motivo TEXT NOT NULL,
+    abierta_utc TEXT NOT NULL,
+    usada_en_corrida INTEGER REFERENCES corridas(id)
+);
+CREATE TRIGGER IF NOT EXISTS aperturas_sin_borrar BEFORE DELETE ON aperturas
+BEGIN SELECT RAISE(ABORT, 'las aperturas no se borran'); END;
+CREATE TRIGGER IF NOT EXISTS aperturas_un_uso BEFORE UPDATE ON aperturas
+WHEN OLD.usada_en_corrida IS NOT NULL OR NEW.id != OLD.id OR NEW.hipotesis_id != OLD.hipotesis_id
+     OR NEW.quien != OLD.quien OR NEW.motivo != OLD.motivo OR NEW.abierta_utc != OLD.abierta_utc
+BEGIN SELECT RAISE(ABORT, 'una apertura se usa una sola vez y no cambia'); END;
+"""
+
+
+def _ahora() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
+
+
+def abrir(ruta: Path | str = DB) -> sqlite3.Connection:
+    con = sqlite3.connect(str(ruta), timeout=30)
+    con.execute("PRAGMA journal_mode=WAL")
+    con.execute("PRAGMA busy_timeout=30000")
+    con.execute("PRAGMA foreign_keys=ON")
+    con.executescript(ESQUEMA)
+    return con
+
+
+def sellar(con, familia: str, texto: str, autor: str) -> str:
+    """Sella una hipótesis nueva y devuelve su id. Si el mismo texto ya existe, devuelve ese id."""
+    h = hashlib.sha256(f"{familia}\n{texto}".encode()).hexdigest()
+    previa = con.execute("SELECT id FROM hipotesis WHERE sha256=?", (h,)).fetchone()
+    if previa:
+        return previa[0]
+    n = con.execute("SELECT COUNT(*) FROM hipotesis").fetchone()[0] + 1
+    hid = f"H{n:04d}"
+    with con:
+        con.execute("INSERT INTO hipotesis VALUES (?,?,?,?,?,?)", (hid, familia, texto, autor, _ahora(), h))
+    return hid
+
+
+def empezar(con, hipotesis_id: str, *, parametros: dict, datos: dict, conjunto: str, tramo: str,
+            commit_git: str, python: str, requisitos_sha256: str, semilla: int | None = None,
+            apertura_id: int | None = None) -> int:
+    with con:
+        if tramo == "reservado":
+            fila = con.execute("SELECT hipotesis_id, usada_en_corrida FROM aperturas WHERE id=?",
+                               (apertura_id,)).fetchone()
+            if not fila or fila[0] != hipotesis_id or fila[1] is not None:
+                raise PermissionError("sin apertura válida para el tramo reservado")
+        cur = con.execute(
+            "INSERT INTO corridas (hipotesis_id, inicio_utc, parametros, datos, conjunto, tramo,"
+            " apertura_id, semilla, commit_git, python, requisitos_sha256, estado)"
+            " VALUES (?,?,?,?,?,?,?,?,?,?,?, 'en_curso')",
+            (hipotesis_id, _ahora(), json.dumps(parametros, sort_keys=True), json.dumps(datos, sort_keys=True),
+             conjunto, tramo, apertura_id, semilla, commit_git, python, requisitos_sha256))
+        cid = cur.lastrowid
+        if tramo == "reservado":
+            con.execute("UPDATE aperturas SET usada_en_corrida=? WHERE id=?", (cid, apertura_id))
+    return cid
+
+
+def cerrar(con, corrida_id: int, estado: str, resultado: dict, duracion_s: float) -> None:
+    with con:
+        con.execute("UPDATE corridas SET estado=?, resultado=?, fin_utc=?, duracion_s=? WHERE id=?",
+                    (estado, json.dumps(resultado, sort_keys=True, default=float), _ahora(), duracion_s, corrida_id))
+
+
+def intentos(con, conjunto: str) -> int:
+    """Corridas terminadas (ok o rechazadas) sobre un conjunto de datos: la N del DSR."""
+    return con.execute("SELECT COUNT(*) FROM corridas WHERE conjunto=? AND estado IN ('ok','rechazada')",
+                       (conjunto,)).fetchone()[0]
+
+
+def abrir_reservado(con, hipotesis_id: str, quien: str, motivo: str) -> int:
+    """Solo la llama el comando interactivo de Lestard (`python -m motor abrir-reservado`)."""
+    if not motivo.strip():
+        raise ValueError("hace falta un motivo")
+    with con:
+        if not con.execute("SELECT 1 FROM hipotesis WHERE id=?", (hipotesis_id,)).fetchone():
+            raise ValueError(f"no existe la hipótesis {hipotesis_id}")
+        cur = con.execute("INSERT INTO aperturas (hipotesis_id, quien, motivo, abierta_utc) VALUES (?,?,?,?)",
+                          (hipotesis_id, quien, motivo.strip(), _ahora()))
+    return cur.lastrowid
+
+
+def apertura_valida(con, apertura_id: int) -> bool:
+    f = con.execute("SELECT usada_en_corrida FROM aperturas WHERE id=?", (apertura_id,)).fetchone()
+    return bool(f) and f[0] is None
