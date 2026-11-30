@@ -111,18 +111,25 @@ def buscar(texto: str, para: str | None = None, prioridad: str | None = None,
     # Primero lo que trae las palabras juntas y en orden; después el resto.
     consultas = ['"' + " ".join(palabras) + '"*'] if len(palabras) > 1 else []
     consultas.append(q)
-    vistos, salida = set(), []
+    vistos, candidatos = set(), []
     con = sqlite3.connect(f"file:{indice}?mode=ro", uri=True)
     con.row_factory = sqlite3.Row
     try:
         for c in consultas:
-            for f in _consultar(con, c, para, prioridad, limite):
-                if f["rowid"] not in vistos and len(salida) < limite:
+            for f in _consultar(con, c, para, prioridad, limite * 5):
+                if f["rowid"] not in vistos:
                     vistos.add(f["rowid"])
-                    salida.append(f)
+                    candidatos.append(f)
     finally:
         con.close()
-    return salida
+    # Orden final: fichas, luego el código de los módulos cuya ficha coincidió, luego el resto.
+    # Dentro de cada grupo se respeta el orden anterior (frase exacta primero, después bm25).
+    con_ficha = {int(f["modulo"]) for f in candidatos if f["tipo"] == "ficha"}
+    def grupo(f):
+        if f["tipo"] == "ficha":
+            return 0
+        return 1 if int(f["modulo"]) in con_ficha else 2
+    return sorted(candidatos, key=grupo)[:limite]
 
 
 def _consultar(con, q, para, prioridad, limite) -> list[dict]:

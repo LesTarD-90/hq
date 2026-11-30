@@ -83,6 +83,11 @@ def biblio(tmp_path):
             return math.log(s1 / s0)
         print(log_return(100, 50))
         ''')
+    _py(curso, 10, "solution_2.py", '''
+        def g(r):
+            # log return
+            return r
+        ''')
     db = tmp_path / "indice.db"
     r = indice.indexar(destino=db, carpeta_fichas=fch, curso=curso)
     return {"db": db, "resumen": r, "fichas": fch, "curso": curso}
@@ -99,7 +104,7 @@ def test_plantilla_tiene_campos_y_secciones():
 def test_indexar_cuenta(biblio):
     r = biblio["resumen"]
     assert r["fichas"] == 2 and r["secciones"] == 14
-    assert r["archivos"] == 2 and r["funciones"] == 2
+    assert r["archivos"] == 3 and r["funciones"] == 3
     assert r["errores"] == []
 
 
@@ -114,8 +119,10 @@ def test_buscar_sharpe_deflactado(biblio):
 
 def test_buscar_log_return(biblio):
     filas = indice.buscar("log return", indice=biblio["db"])
-    assert filas and all(int(f["modulo"]) == 1 for f in filas)
-    assert {"ficha", "funcion"} <= {f["tipo"] for f in filas}
+    # El módulo 10 también dice "log return", pero el código del módulo de la ficha va antes.
+    assert filas[0]["tipo"] == "ficha" and int(filas[0]["modulo"]) == 1
+    assert [int(f["modulo"]) for f in filas[:3]] == [1, 1, 1]
+    assert 10 in {int(f["modulo"]) for f in filas}
     fn = next(f for f in filas if f["tipo"] == "funcion")
     assert fn["ruta"] == "biblioteca/curso/modulo-01/example.py" and fn["seccion"] == "log_return"
 
@@ -125,6 +132,7 @@ def test_filtros(biblio):
     assert {int(f["modulo"]) for f in indice.buscar("sharpe", para="motor", indice=db)} == {58}
     assert indice.buscar("sharpe", para="reportes", indice=db) == []
     assert {int(f["modulo"]) for f in indice.buscar("return", prioridad="b", indice=db)} == {1}
+    assert 10 in {int(f["modulo"]) for f in indice.buscar("return", indice=db)}
 
 
 def test_consulta_rara_no_rompe(biblio):
@@ -211,8 +219,10 @@ def test_curso_real_busqueda(tmp_path):
     indice.indexar(destino=db, carpeta_fichas=tmp_path / "sin_fichas", curso=ruta_curso())
     filas = indice.buscar("Sharpe deflactado", indice=db)
     assert filas and int(filas[0]["modulo"]) == 58
+    # Sin fichas, "log return" sale en muchos módulos; el 1 debe estar entre los primeros.
+    # Con las fichas, la prueba de "hecho" exige la ficha y el .py del módulo 1 arriba.
     filas = indice.buscar("log return", indice=db)
-    assert int(filas[0]["modulo"]) == 1
+    assert 1 in {int(f["modulo"]) for f in filas}
     assert set(LOTE_A) <= set(codigo.modulos_con_codigo(ruta_curso()))
 
 
