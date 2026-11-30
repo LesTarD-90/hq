@@ -3,11 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 1 — **cerrada salvo el punto 5 de la F1-07** (comparar con las consolas). No empiezo la fase 2 hasta recibir la F2-01.
+- Fase: 1 — **cerrada salvo el punto 5 de la F1-07.** Las consolas todavía no muestran la prueba; Lestard las revisa mañana (2026-11-30). No empiezo la fase 2 hasta recibir la F2-01.
 - Instrucción recibida: F1-07 (2026-11-29)
-- **Necesito de Lestard:**
-  1. Las cifras de la prueba real que muestra la consola de cada proveedor (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
-  2. Revocar las llaves viejas de TAAIT2 (D5), si todavía no lo hizo.
+- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -16,6 +14,17 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — D5 cancelado: las llaves de TAAIT2 NO se revocan
+- **Lestard: "las llaves de TAAIT2 están en uso en el bot de homelab1".** Manda Lestard sobre la F1-02 (D5): **no se revocan.** Queda sin efecto la lista de últimos 4 caracteres que se le pasó.
+- **Comprobación sin tocar nada en homelab1:**
+  - `centinela.service` y `centinela-ciudad.service` están activos.
+  - Ninguna unidad de systemd ni ningún proceso apunta a `~/TAAIT2.0`, la carpeta que se borró en el paso 2. El bot de homelab1 tiene su propia copia de las llaves.
+  - El journal no tiene ninguna mención a `TAAIT2.0` desde el borrado.
+  - No se miró la configuración de Centinela.
+- **Telegram:** HQ usa el token del bot que venía de TAAIT2. El log de `hq` no tiene ningún error de Telegram, así que no hay choque con otro proceso leyendo el mismo bot.
+- **A tener en cuenta (para Claude):** HQ usa sus propias llaves de API, creadas el 29-nov. En las consolas hay que filtrar por esas llaves para que no se mezclen con el gasto del bot de homelab1.
+- **Consolas:** a las 19:25 de NY la prueba todavía no aparecía. Lestard las revisa el 2026-11-30.
 
 ### 2026-11-29 — F1-07: regla inválida quitada y modelo de `agy`
 - **`unsandboxed(*)` quitada** de `~/.gemini/antigravity-cli/settings.json`; `agy` decía: `Invalid "unsandboxed" permission rules found; they are ignored and grant nothing`. No se cambió ninguna otra regla, y quedan 13 deny. Se repitió la prueba del señuelo:
