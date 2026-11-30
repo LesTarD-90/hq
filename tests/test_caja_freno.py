@@ -109,3 +109,16 @@ def test_preparar_nunca_deja_un_trabajo_que_no_puede_procesar(tmp_path, monkeypa
     monkeypatch.setattr(preparar, "abrir_dir_seguro", comun.abrir_dir_seguro)
     assert preparar.ejecutar() == 0
     assert not os.listdir(tmp_path / "entrada")
+
+
+def test_bucle_periodico_una_vuelta(monkeypatch):
+    """Recorre bucle_periodico de verdad (así se atrapa un nombre que falte, como el del 2026-11-29)."""
+    s = _servicio()
+    s.parar = __import__("threading").Event()
+    hechas = []
+    for nombre in ("revisar_modelos", "ping", "revisar_avisos", "aviso_precios_mensual", "revisar_caja"):
+        monkeypatch.setattr(s, nombre, lambda n=nombre: hechas.append(n))
+    monkeypatch.setattr(s.parar, "wait", lambda t: (hechas.append(("espera", t)), s.parar.set()))
+    s.bucle_periodico()
+    assert ("espera", core.INTERVALO_PING) in hechas and "revisar_caja" in hechas
+    assert core.SALIDA_CONFIG == 78
