@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — **F3-01 recibida; plan explicado, espero el visto bueno de Lestard.** De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F3-01 (2026-11-29).
-- **Necesito de Lestard:** (1) visto bueno al plan de la fase 3; (2) visto bueno al cambio de la frase de órdenes en `CLAUDE.md` (texto en la entrada de hoy); (3) el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- Fase: 3 — **en las paradas 1 (sandbox) y 2 (datos).** Hecho: la frase de `CLAUDE.md`, la comparación de sandbox y el informe de calidad de `lab_velas.db`. No instalé nada. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucción recibida: F3-01 (2026-11-29). Lestard aprobó el plan y el cambio de `CLAUDE.md`.
+- **Necesito de Lestard:** (1) elegir el sandbox: (c) systemd [recomendado], (b) Docker con root detrás de una unidad, o (a) Podman sin root; (2) decidir el tramo reservado (propuesta: desde el 2024-11-28); (3) decidir qué hacer con el salto de XLF del 2016-09-19; (4) el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,46 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F3-01 PARADAS 1 y 2: propuesta de sandbox e informe de datos
+**`CLAUDE.md`:** la regla queda como "Nada de órdenes por IA", con el texto aprobado por Lestard (commit `8a17054`). `tests/test_sin_ordenes.py` sigue igual.
+
+**PARADA 1: sandbox.** Lo que hay en homelab2 (Ubuntu 26.04.1, kernel 7.0, systemd 259): ni Docker ni Podman instalados. Candidatos de apt: `podman` 5.7.0 y `docker.io` 29.1.3. Los user namespaces sin privilegios siguen restringidos, **pero Ubuntu trae perfiles de AppArmor `flags=(unconfined)` con `userns`** para `podman`, `buildah`, `crun`, `runc` y `slirp4netns`. `hq` ya tiene un rango en `/etc/subuid`.
+| | (a) Podman sin root | (b) Docker con root + unidad de comando fijo | (c) sandbox de systemd ampliado |
+|---|---|---|---|
+| Sin red | `--network=none` | `--network=none` | `PrivateNetwork=yes` + `IPAddressDeny=any` + solo `AF_UNIX` (ya probado en `hq-verificar`) |
+| Sin `secrets/`, `registro.db`, `~/.ssh` ni CLIs | solo ve lo que se monta | solo ve lo que se monta | `TemporaryFileSystem=/home/hq` + `BindReadOnlyPaths` del código, el venv y los datos, + `BindPaths` de una carpeta de salida. No ve el resto de `/home/hq` |
+| Datos en solo lectura y una sola salida | sí (`:ro`) | sí (`:ro`) | sí |
+| CPU, ~1 GB y tiempo | `--memory` y `--cpus`. Sin root necesita delegar cgroups (linger de `hq`) | `--memory`, `--cpus`, `--pids-limit` y `timeout` | `MemoryMax=1G`, `CPUQuota`, `TasksMax`, `RuntimeMaxSec` |
+| Entorno fijo | imagen por digest | imagen por digest | venv con hashes. El Python del sistema puede subir de parche con las actualizaciones automáticas; se mitiga anotando en cada corrida la versión de Python y el hash de `requirements.txt` |
+| ¿`hq` gana algo? | **sí: user namespaces a través de `podman`** (`podman unshare`), justo lo que la restricción de Ubuntu quiere cerrar | nada, si `hq` no entra al grupo `docker`. Pero queda **un daemon root** en el servidor, y Docker reescribe `iptables` (convive mal con ufw si algún día se publica un puerto) | nada |
+| RAM en reposo | ~0 (sin daemon) | dockerd + containerd, **estimado 100-200 MB** (se mide si se elige) | 0 |
+| Disco | imagen python-slim + numpy/pandas, ~300 MB | igual | 0 |
+| Instalación | apt (sudo), linger y cgroups | apt (sudo), imagen y unidad lanzadora | solo unidades (sudo) |
+- **Cómo lanza `hq` cada corrida (igual en (b) y (c)):** `hq` no tiene sudo. El motor deja la corrida (estrategia, parámetros y datos pedidos) en `datos/sandbox/cola/`. Una unidad `.path` de root ve el archivo y arranca el servicio de comando fijo, que corre la corrida y deja el resultado en `datos/sandbox/salida/<id>/`. Fuera del sandbox, el motor lee la salida y escribe en `registro.db`, así que el sandbox nunca toca `registro.db`. En (b) ese servicio llama a `docker run` con argumentos fijos; en (c) es la propia unidad con su sandbox.
+- **Recomendación: (c).** Da las mismas garantías que Docker para este uso: sin red, sin secretos, solo lectura, límites y `hq` sin privilegios nuevos. No suma un daemon root, no gasta RAM en reposo y ya está probado en este servidor. Su única desventaja es el entorno fijo: el venv con hashes es reproducible, pero el Python del sistema puede cambiar de parche. Eso queda registrado en cada corrida, y si un día hace falta, el venv se puede construir sobre un Python fijo propio. **Si Lestard prefiere Docker, la variante segura es (b), nunca meter a `hq` al grupo `docker`.** No recomiendo (a): abre los user namespaces para `hq`.
+- La prueba de "hecho" (socket, `secrets/.env`, escribir fuera, memoria y tiempo) la corro con la opción elegida, después de instalarla.
+
+**PARADA 2: datos.** `lab_velas.db` salió del archivo final (con el sha256 del `.tar.gz` comprobado) y está en `homelab2:/home/hq/HQ/datos/mercado/lab_velas.db`: carpeta 500 y archivo 400, de `hq`. sha256 `6681fa18…58cc0032` igual en la Mac y en homelab2, `integrity_check` = ok y 658 401 velas. El motor la abrirá con `immutable=1`, en solo lectura.
+| Qué | Resultado |
+|---|---|
+| Cobertura | Diarias: EFA, IWM, QQQ, SPY, XLF, XLK y XLV, 2016-01-04 → 2026-11-27, 2 742 por símbolo, las mismas fechas en los 7. 5 minutos: SPY, IWM y QQQ, 2016-01-04 09:30 → 2026-11-27 12:55, ~213 070 por símbolo |
+| Duplicados | ninguno (clave primaria y una diaria por fecha) |
+| OHLC | ninguna vela con h < max(o,c), l > min(o,c) o precio ≤ 0; ningún volumen 0 |
+| Huecos en diarias | ninguno de más de 4 días naturales; los 7 símbolos tienen los mismos días |
+| Zona y horario de las barras de 5 min | hora de Nueva York con su desfase (`-05:00` / `-04:00`); `inicio` es el comienzo de la barra. Solo horario regular (TAAIT2 filtró pre y post mercado): la primera es 09:30 y la última 15:55, o 12:55 en media jornada |
+| Medias jornadas | 22 días con 42 barras: viernes tras Acción de Gracias, 3 de julio y 24 de diciembre. Correcto |
+| Barras que faltan | 2016-02-02 (77, los 3), QQQ 2016-02-22 (70), SPY e IWM 2019-08-12 (73, terminan 15:30), y 2020-03-09, 12, 16 y 18 (76: las pausas por circuit breaker, que son reales). En total, 6 días con barras faltantes por símbolo |
+| Saltos diarios > 8 % | Marzo 2020, 9-abr-2025 (+10 % a +13 %), Brexit 2016 en EFA y XLK en noviembre de 2026 (−8.3 % y +8.6 %, con volumen alto y rangos coherentes: parecen reales). **Error de datos: XLF 2016-09-19, −19.6 %.** Abre en 16.10 tras cerrar en 19.55, con un rango de 1 %: es la escisión de XLRE (dividendo especial) que el ajuste de Alpaca no corrigió |
+| Saltos de 5 min > 3 % | 1 en SPY y QQQ (2025-04-07 10:10) y 4 en IWM (marzo 2020 y abril 2025). Reales |
+| **Ajuste** | El código de TAAIT2 (`datos.py`) pidió `adjustment="all"` (splits y dividendos) para las **diarias** y `"raw"` (sin ajustar) para las de **5 minutos**. Se confirma con los datos: la razón entre el cierre diario y el último cierre de 5 min sube cada año de forma pareja (SPY 0.853 en 2016 → 0.995 en 2026, ~1.3 % al año, como su dividendo). En las ETF de 5 min no hubo splits; los dividendos no están, así que cada día ex-dividendo trae un salto de apertura falso del tamaño del dividendo |
+
+- **Propuesta de tramo reservado (decide Lestard):** desde el **2024-11-28** hasta el final, los últimos 2 años. Queda bloqueado salvo con el comando de Lestard, que se registra.
+  - Diarias: 2 242 velas por símbolo para trabajar y 500 reservadas.
+  - 5 minutos: unas 174 286 para trabajar y 38 784 reservadas por símbolo.
+  - Lo nuevo que llegue después de hoy también cae del lado reservado.
+- **Para el salto de XLF propongo** corregirlo en el motor: un archivo de correcciones en `config/`, con la fecha, el factor y la fuente, aplicado al cargar, sin tocar la base. Otra opción es excluir XLF antes de 2016-09-19. Decide Lestard.
+- **Para las barras de 5 min sin ajuste propongo** que el motor ajuste los dividendos con los factores que salen de comparar diarias y 5 minutos, o que marque los días ex-dividendo. **No hace falta bajar datos nuevos** para la fase 3, así que la llave de Alpaca sigue sin instalarse.
 
 ### 2026-11-29 — F3-01 recibida: plan de la fase 3 (PARA VISTO BUENO)
 - **Comprobado sin cambiar nada:** en homelab2 no están instalados ni Docker ni Podman. Hay 7.2 GB de RAM (6.4 GB libres) y 436 GB de disco. Los user namespaces sin privilegios siguen restringidos (`apparmor_restrict_unprivileged_userns=1`), aunque `hq` ya tiene rangos en `/etc/subuid` y `/etc/subgid`. El archivo final de TAAIT2 está en la Mac, en `~/homelab/archivo/`, con su `.sha256`.
