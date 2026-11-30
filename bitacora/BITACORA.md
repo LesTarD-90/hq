@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: 3 — **en las paradas 1 (sandbox) y 2 (datos).** Hecho: la frase de `CLAUDE.md`, la comparación de sandbox y el informe de calidad de `lab_velas.db`. No instalé nada. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucción recibida: F3-01 (2026-11-29). Lestard aprobó el plan y el cambio de `CLAUDE.md`.
-- **Necesito de Lestard:** (1) elegir el sandbox: (c) systemd [recomendado], (b) Docker con root detrás de una unidad, o (a) Podman sin root; (2) decidir el tramo reservado (propuesta: desde el 2024-11-28); (3) decidir qué hacer con el salto de XLF del 2016-09-19; (4) el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- Fase: 3 — pasos 2 a 5 hechos en código y tests (74 de 74). **Espero el sudo de Lestard para instalar el sandbox `hq-caja`** (opción c). Después: la prueba de las sondas, comprar-y-mantener SPY por el sandbox y la PARADA 3 (umbrales). De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
+- Instrucciones: F3-01 + F3-02. Decisiones de Lestard: sandbox (c); tramo reservado desde el 2024-11-28; XLF excluido antes del 2016-09-20.
+- **Necesito de Lestard:** correr `ssh -t homelab2 'sudo bash /home/hq/HQ/scripts/instalar_caja.sh'`. El 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
 
 ## Pendientes para la fase 4
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -14,6 +14,46 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-29 — F3-01/F3-02: datos, registro, motor y métricas listos; pido sudo para `hq-caja`
+**Decisiones de Lestard:** sandbox **(c)**; tramo reservado **desde el 2024-11-28**; XLF **excluido antes del 2016-09-20**. Leí la F3-02 (detalles de Claude para (c)) y la apliqué.
+
+**Paso 2, datos** (`motor/datos.py`, `config/datos.yaml`):
+- **Corte y exclusión en la capa de carga.** `cargar()` no devuelve nada desde el corte sin una apertura registrada. Pedir un `desde` reservado da `TramoReservado`, y la exclusión de XLF queda en `config/` con su motivo. Ninguna estrategia lee la base; al sandbox solo llega un `.npz` con las barras permitidas.
+- **Ajuste por dividendos de las barras de 5 min al cargar** (la base no se toca y existe `ajustar=False`):
+  - Cada día se mide log(diaria/5 min) con la mediana de apertura, máximo, mínimo y cierre.
+  - Un escalón se acepta si la mediana de 5 días a cada lado cambia más de 0.08 %, y se ubica en el día del mayor salto de un día al siguiente. La primera versión lo ubicaba a veces un día tarde, por la meseta de la mediana. Lo vi porque el ajuste empeoraba esos días y lo corregí.
+  - Escalones por año: QQQ e IWM, 4 en todos los años 2016-2023 (3 en 2024 antes del corte). SPY también 4, salvo 2016 y 2018, con 3.
+  - **En SPY faltan dos dividendos en las diarias de Alpaca** (ex-dividendo 2016-03-18 y 2018-06-15). La razón diaria/5 min no cambia esos días, así que el error es de las diarias ajustadas, no del detector. Comprar-y-mantener SPY sobre diarias queda corto en ~1 % en total por eso. Lo anoto como límite conocido de los datos.
+  - Test, en todos los días: el ajuste nunca empeora la coincidencia de cierre a cierre con la diaria en más de 0.1 %. Los días fuera de la tolerancia (0.4 %) son los mismos con y sin ajuste: subastas agitadas, casi todas de marzo de 2020. En los días ex-dividendo, la mediana del error baja a menos de la cuarta parte.
+
+**Paso 3, registro** (`motor/registro.py`, tablas nuevas en `registro.db`):
+- `hipotesis`, con triggers que impiden cambiarla o borrarla.
+- `corridas`: se abre en `en_curso` y se cierra una sola vez; no se borra, y no se puede correr una hipótesis sin sellar.
+- `aperturas`: una por hipótesis, de un solo uso.
+- `intentos(conjunto)` cuenta las corridas terminadas (ok o rechazadas) por conjunto de datos. Cada juego de parámetros es un intento.
+- El comando de Lestard `python -m motor abrir-reservado H000N --motivo …` solo funciona en una terminal interactiva: pide escribir el id y registra quién.
+
+**Paso 4, núcleo** (`motor/`): retornos y encadenado, volatilidad (log, ddof=1, frecuencia como parámetro, EWMA), backtest con el desfase puesto por el motor y posiciones recortadas a [0, 1] (en `config/motor.yaml`), y costos como pieza aparte (medio spread + Y·σ·√(Q/V) + comisión + cargos de venta). La prueba de truncamiento corre con cada juego de parámetros y la que falla queda "rechazada: mira el futuro". El walk-forward es el modo por defecto con varios juegos. Plantilla en `motor/estrategias/plantilla.py`.
+
+**Paso 5, métricas** (`motor/metricas.py`, `simulacion.py`): resumen con IC 95 % por bootstrap de bloques con semilla fija (anual compuesto, Sharpe, volatilidad, caída máxima, acierto), autocorrelación, t, p y potencia, Bonferroni, Holm, BH y BHY, M_N, PSR, DSR, Sharpe recortado, años y T mínimos, PBO por CSCV, colas (curtosis, días > 3σ y 5σ, Hill, sin los 5 mejores), VaR/ES con Kupiec fuera de muestra, Kelly con intervalo (solo métrica), rotación, costo de equilibrio, curva de capacidad, distribución de la caída máxima y el log-normal exacto.
+
+**Fórmulas de las fichas frente al código y los números del curso:** cuadran todas las que se usan (58: M_N, PSR y DSR con T−1 y la curtosis no excedida; 24: R_t y truncamiento; 60: la regla de la raíz; 16: el log-normal; 20: t, p y potencia). Ninguna discrepancia.
+
+**Pruebas de "hecho" que ya pasan** (`tests/test_motor_curso.py`, contra las salidas de `verificar`): retornos del módulo 1; **t = 1.501** y p = 13.34 % (20); **DSR = 0.4495 y vara = 1.024** (58); regla de 20 días honesta **−37.12 %** contra **+497.38 %** mirando el futuro (24); **22 pb** al 1 % del volumen (60); **mediana, percentiles 10 y 90 y media exactos** del log-normal (16). En `tests/test_motor.py`: 20 mercados sin ventaja con Sharpe walk-forward promedio cerca de 0; la mejor de 63 reglas, alta en la muestra y cerca de 0 fuera; la estrategia con el error de alineación, rechazada; datos reales solo por el sandbox. **74 de 74 tests** en homelab2 (pico de 190 MB en los tests del motor).
+
+**Paso 1, sandbox (c), listo para instalar:**
+- `hq-caja.service` corre como el usuario **`hq-caja`** (sin shell ni home). Tiene `ProtectHome=tmpfs` y ve solo tres montajes: `motor/` en lectura, su entrada en lectura y su salida. Sin red (`PrivateNetwork`, `IPAddressDeny=any`, solo `AF_UNIX`).
+- Endurecimiento completo de la F3-02: `ProtectProc=invisible`, `MemoryDenyWriteExecute`, `SystemCallFilter=@system-service ~@privileged`, `UMask=0077`, `CapabilityBoundingSet=` vacío, etc. Límites: `MemoryMax=1G`, `MemorySwapMax=0`, `CPUQuota=200%`, `TasksMax=16` y `TimeoutStartSec=1900`. Dentro, `RLIMIT_AS` de 1 GB y una alarma con el límite de tiempo del trabajo.
+- **La cola es solo datos.** `hq` deja `datos/sandbox/cola/<id>/` con `trabajo.json`, `estrategia.py`, `datos.npz` y `listo`. `hq-caja.path` lo ve.
+  - El ayudante de root (`preparar.py`, instalado en `/usr/local/lib/hq-caja/` y fuera del alcance de `hq`) abre cada componente sin seguir enlaces y exige que todo sea de `hq`, que sean archivos normales con tope de tamaño y que el JSON cumpla el esquema y el id. Lo copia a `/var/lib/hq-caja/entrada`.
+  - El comando de la unidad es fijo; nada del trabajo se usa como ruta ni se ejecuta fuera del sandbox. Tope de 20 en la cola y una corrida a la vez.
+  - `recoger.py` copia solo `decisiones.npz` (sin seguir enlaces y exigiendo que sea de `hq-caja`) y el registro a `/var/lib/hq-caja/hecho/<id>/` (root:hq).
+- **La estrategia solo devuelve decisiones (números).** El backtest y las métricas se calculan fuera, así que no puede inventar sus resultados.
+- Entorno fijo: `/opt/hq-caja/venv` de root, solo con numpy 2.5.5 por hash (`requirements-caja.txt`), instalado sin red con la rueda que `hq` ya bajó (sha256 `c48960d4…`). Cada corrida anota el commit, el Python, el hash de requisitos y la versión de la caja.
+- La prueba (`scripts/probar_caja.py`) suma los dos casos de la F3-02 (leer `registro.db` y ver procesos ajenos) y otros: leer la base (tramo reservado), `~/.ssh` y las CLIs.
+
+**Pido a Lestard (sudo):** `ssh -t homelab2 'sudo bash /home/hq/HQ/scripts/instalar_caja.sh'`. Crea `hq-caja`, el venv de `/opt/hq-caja`, los ayudantes, las carpetas, las dos unidades y `/etc/sudoers.d/hq-caja` (para `lestard`, solo `status`, `journalctl` y `systemd-analyze security` de `hq-caja`). Comprueba con `visudo -c` y `systemd-analyze verify`, activa `hq-caja.path` y muestra la nota de `systemd-analyze security`.
 
 ### 2026-11-29 — F3-01 PARADAS 1 y 2: propuesta de sandbox e informe de datos
 **`CLAUDE.md`:** la regla queda como "Nada de órdenes por IA", con el texto aprobado por Lestard (commit `8a17054`). `tests/test_sin_ordenes.py` sigue igual.
