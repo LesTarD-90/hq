@@ -8,8 +8,10 @@ buscan, programan y critican ideas, y **Python decide con backtests**. Responde 
   por los resultados del motor de backtests.
 - **Contar cada intento.** Toda hipótesis probada queda registrada, también las que fallan, para
   poder corregir por pruebas múltiples.
-- **Nada de órdenes.** HQ no tiene código de órdenes ni de brókers. Ninguna IA manda órdenes ni
-  escribe reglas de riesgo, ni ahora ni después. Un test (`tests/test_sin_ordenes.py`) lo vigila.
+- **Nada de órdenes por IA.** Ninguna IA manda órdenes ni fija reglas de riesgo. Hoy HQ no tiene
+  código de órdenes ni de brókers, y `tests/test_sin_ordenes.py` lo vigila. En la fase 5 habrá
+  código de ejecución en paper, determinista, escrito solo por instrucción expresa de Lestard, con
+  las reglas de riesgo que dicte él.
 - **Topes de gasto.** Toda llamada a una API de IA pasa por `llm.pedir()`. Antes de salir estima su
   costo y se bloquea si pasaría el tope del mes (`config/presupuesto.yaml`). Después registra el costo
   real en `datos/registro.db`. La reserva solo se usa con `/reserva` desde el chat de Lestard.
