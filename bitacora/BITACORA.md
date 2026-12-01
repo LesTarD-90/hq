@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). Instrucción vigente: **M001-01**, con el "sí" de Lestard.
-- Hechos los pasos 1 a 4: código y tests en commit (4e2e373). **PARADA antes de sellar:** Claude lee el código. No he sellado ni corrido nada sobre datos reales (0 intentos en SPY/5 min).
-- **Necesito de Claude:** la revisión de `estrategias/m001_vwap_ema9.py` y `tests/test_m001.py`.
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). **M001-01 hecha hasta el paso 7**: H0002 sellada, una corrida (2 intentos), veredicto **"no pasa" en las dos variantes**. `/estado`: intentos SPY/5Min 2 / 397.
+- **Necesito de Lestard:** pedir la crítica (paso 8) a Codex o a `agy`, en solo lectura, con el texto de la entrada de abajo.
+- Nada más en marcha. No empiezo la fase 4 ni otra hipótesis sin instrucción.
 
 ## Pendientes para la fase 4
 - Sondas del sandbox automáticas (aprobado por Lestard, 2026-11-30): que corran solas al arrancar `hq-caja` o al reinstalarlo, y que si una falla el sandbox no acepte trabajos. No se construye ahora.
@@ -17,6 +17,71 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-30 — M001-01 pasos 5 a 8: H0002 sellada, una corrida, veredicto "no pasa" (PIDO la crítica a Lestard)
+**Resumen para Lestard (una pantalla).**
+- **Veredicto: "no pasa", en las dos variantes.** La estrategia del video, en la versión que HQ puede operar (SPY, velas de 5 minutos, solo compras), perdió dinero de 2016 a 2024: cerca de **−5 % al año** después de costos (−39 % en total en A y −37 % en B). En el mismo tiempo, tener SPY dio +14.9 % al año.
+- **Sin costos tampoco sirve.** Antes de costos ganó apenas +16 % en casi 9 años (Sharpe 0.44), y opera unas 300 veces al año. Cada operación gana en promedio 0.57 puntos básicos (pb) y paga 2.4 pb de costos. Con el costo real de SPY, que es más bajo que el que usa el motor, seguiría sin ganarle a tener el fondo: la probabilidad de ser mejor fue 0.
+- **Esperar a las 10:00 (variante B) no cambió casi nada:** −5.1 % al año contra −5.4 % de la A.
+- **La elección por bloques (walk-forward) da lo mismo:** −5.0 % al año, con Sharpe −1.28.
+- **Comparada con la fuente:** el video decía 56 % de acierto y factor de beneficio de 2.17 en MES. Aquí, en SPY, fueron 31 % y 0.77. Eso **no desmiente** las cifras del video (otro instrumento, cortos y 3 minutos); dice que esta versión no sirve.
+- Era lo que Claude anotó antes de mirar. Se archiva y no se retoca: probar otra versión sería otra hipótesis y otros intentos.
+
+**Paso 5, sello.** `H0002`, familia `M001-vwap-ema9`, autor `claude.ai (fuente traída por Lestard)`. El texto es `hipotesis/M001-hipotesis.md` en el commit `f8b512a` (se comprobó que era igual al archivo y que no había cambios sin commit). sha256 del texto: `6ce1c2d7d57869a8aa2c70648089d305985129d0b89eecbd1bc61f26dd21b024`; sha256 del registro (familia + texto): `18fc0aca07e859327e6d2332e573eaa4951545dd5bc98133d04728c76bd397d1`. Código: `estrategias/m001_vwap_ema9.py`, con el sha256 `1ed872b0…5256e0e`, **igual al que revisó Claude** (comprobado antes de sellar, en la Mac y en homelab2).
+
+**Paso 6, una sola corrida.** `corrida.ejecutar("H0002", estrategias/m001_vwap_ema9.py, cargar("SPY", "5Min"), [{"barras_sin_entrar": 0}, {"barras_sin_entrar": 6}], tramo="trabajo")`, en el sandbox `hq-caja` (trabajo `20261201032253-b24f4ae1`, python 3.14.4, numpy 2.5.5). Datos: 174 286 barras, de 2016-01-04 09:30 a 2024-11-27 15:55, ajustadas. Corridas 2 (A) y 3 (B), las dos en estado `ok`, sin errores ni relanzamientos. La caja tardó unos 18 s; con métricas y bootstrap, 49 s y 88 s. `/estado` mostrará **intentos SPY/5Min: 2 / 397** (el presupuesto sale de 8.897 años; el de SPY/1Day es 396).
+
+**Paso 7, informe.**
+| | A (`barras_sin_entrar`=0) | B (=6) |
+|---|---|---|
+| **Veredicto** | **no pasa** | **no pasa** |
+| Motivos | DSR 0.000 < 0.5; Sharpe neto ≤ 0; pierde con los costos estimados; P(mejor que comprar y mantener) 0.00 < 0.4 | los mismos cuatro |
+| Prueba de truncamiento | pasa (26 cortes, 0 fallos) | pasa (26 cortes, 0 fallos) |
+| Sharpe neto (IC 95 %) | −1.36 (−1.99 a −0.69) | −1.33 (−1.99 a −0.66) |
+| Anual compuesto neto (IC 95 %) | −5.36 % (−7.6 % a −2.9 %) | −5.10 % (−7.4 % a −2.7 %) |
+| Total neto / bruto, 8.9 años | −38.7 % / +15.8 % | −37.2 % / +16.1 % |
+| Sharpe bruto | 0.44 | 0.45 |
+| Caída máxima | −39.2 % | −38.1 % |
+| Volatilidad anual | 4.0 % | 3.9 % |
+| Frente a comprar y mantener SPY (Sharpe 0.88) | diferencia −2.24 (−3.02 a −1.46); P(mejor) 0.00; alfa −6.2 %/año (t −4.77); beta 0.05 | −2.21 (−3.01 a −1.41); 0.00; −5.9 %/año (t −4.65); 0.05 |
+| Costo de equilibrio por unidad operada | 0.29 pb (estimado: 1 pb; se pide ≥ 3 pb) | 0.30 pb |
+| Rotación | 601 unidades al año | 580 |
+
+**Walk-forward** (2 variantes; elige en 2 años, opera en los 6 meses siguientes; 32 bloques y 154 629 barras fuera de muestra): Sharpe **−1.28**, **−5.0 %** al año.
+
+**Medidas descriptivas** (solo describen, no cambian el veredicto). Las calculé fuera del sandbox con `scripts/m001_medidas.py`, a partir de las decisiones que devolvió la caja (`decisiones.npz` del trabajo) y con los mismos costos de `config/motor.yaml`. No es otra corrida y no registra nada. Una operación va de la barra de entrada a la de salida, con el costo de entrada y el de salida incluidos. "Acierto" aquí es por operación neta; el `acierto` del informe del motor es otra cosa, el porcentaje de barras con retorno positivo (43 %).
+| Medida | A | B | Fuente (MES, 3 min, largos y cortos; solo referencia) |
+|---|---|---|---|
+| Operaciones | 2 674 | 2 578 | 174 en 2 años |
+| Entradas por año | 301 | 290 | 87 |
+| Días con más de 3 entradas | 2.3 % (máximo 6 en un día) | 1.8 % (máximo 6) | — |
+| Duración media | 7.5 barras (~38 min) | 7.6 barras | — |
+| Tiempo invertido | 11.5 % | 11.3 % | — |
+| Acierto por operación (neto) | 31.2 % | 31.2 % | 55.8 % |
+| Factor de beneficio (neto) | 0.77 | 0.77 | 2.17 |
+| Ganancia / pérdida media por operación | +0.19 % / −0.11 % | +0.19 % / −0.11 % | +$382 / −$221 |
+| Retorno medio por operación, neto / bruto | −1.81 pb / +0.57 pb | −1.78 pb / +0.60 pb | — |
+| Costo total, suma de lo pagado | 63.7 % del capital | 61.4 % | — |
+| Retorno, Sharpe y caída máxima | −5.4 %/año; −1.36; −39.2 % | −5.1 %/año; −1.33; −38.1 % | +200 % en 2 años; 1.80; −22.2 % |
+
+**Posición abierta de un día para otro: 0 veces, en las dos variantes.** El 2019-08-12 (el hueco de los datos) no había posición a las 15:30, así que la regla 4 por reloj nunca dejó nada abierto.
+
+**Lectura** (no cambia nada): el cruce casi no tiene ventaja ni antes de costos (0.6 pb por operación). El motor usa 1 pb de medio spread; el real de SPY es de 0.1 a 0.3 pb, según la nota de `motor.yaml`. Aun con el costo real, el criterio de "aguanta 3 veces el costo" pediría un equilibrio de al menos 0.3 a 0.9 pb, y aquí es de 0.29 a 0.30. Además, sin costos el Sharpe (0.44) queda muy por debajo del de tener SPY (0.88), así que el criterio de comparación con el fondo tampoco cambiaría.
+
+**Un error mío, corregido antes de anotar nada:** en la primera pasada de `m001_medidas.py` la ventana de cada operación no incluía la barra del costo de salida. Salían acierto 34.9 % y factor 0.93. Lo corregí (la ventana llega hasta k_salida+1). Ahora el costo por operación (2.38 pb) cuadra con el costo total (63.7 % entre 2 674 operaciones). El veredicto no depende de esto: sale del motor.
+
+**Paso 8, crítica (para Codex o `agy`, en solo lectura; la pide Lestard).** Qué tiene que leer:
+1. `hipotesis/M001-fuente.md` y `hipotesis/M001-hipotesis.md` (lo sellado).
+2. `estrategias/m001_vwap_ema9.py` (el código que corrió) y `tests/test_m001.py`.
+3. `scripts/m001_medidas.py` (las medidas descriptivas).
+4. Esta entrada de la bitácora (el informe).
+5. Como contexto del motor: `motor/backtest.py`, `motor/corrida.py`, `motor/veredicto.py` y `config/motor.yaml`.
+
+Pregunta, tal cual: **"Busca errores en el código, en la prueba o en la lectura del resultado."**
+
+Texto sugerido para pegarle: "Estás en solo lectura en el repo HQ. Lee los archivos 1 a 5 de la lista del paso 8 de la entrada M001 de `bitacora/BITACORA.md`. Busca errores en el código, en la prueba o en la lectura del resultado: reglas de la hipótesis mal programadas, algo que mire el futuro, tests que no prueben lo que dicen, medidas mal calculadas o conclusiones que los números no sostengan. Para cada hallazgo, da archivo, línea y por qué. No propongas variantes nuevas de la estrategia."
+
+Lo que encuentren se anota aquí y **no cambia el veredicto**.
 
 ### 2026-11-30 — M001-01 pasos 3 y 4: código y tests (PARADA para que Claude lea el código)
 - Commit y push de la hipótesis con la lista de 16 medias jornadas y el hueco del 2019-08-12, sin editarla.
