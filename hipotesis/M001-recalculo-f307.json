@@ -1,0 +1,513 @@
+{
+ "H0001": {
+  "barras": 2242,
+  "desde": "2016-01-04T00:00:00-05:00",
+  "hasta": "2024-11-27T00:00:00-05:00",
+  "lote": {
+   "variantes": 1,
+   "n_intentos": 1,
+   "pbo": null,
+   "walk_forward": null
+  },
+  "variantes": [
+   {
+    "parametros": {},
+    "original": {
+     "veredicto": null,
+     "motivos_no_pasa": null,
+     "criterios": {},
+     "dsr": null,
+     "sharpe_neto": [
+      0.8769760456119265,
+      [
+       0.2583675843943999,
+       1.6093511082238752
+      ]
+     ],
+     "anual_compuesto": [
+      0.14862280078764734,
+      [
+       0.030778210738520294,
+       0.27871326018018966
+      ]
+     ],
+     "caida_maxima": -0.3379388816644995,
+     "total_neto": 2.428856539723082,
+     "total_bruto": 2.4292242793531735,
+     "sharpe_bruto": 0.8770444287407643,
+     "p_mejor": null,
+     "dif_sharpe_ic95": null,
+     "alfa_anual": null,
+     "alfa_ic95": null,
+     "alfa_t": null,
+     "beta": null,
+     "costo_equilibrio_pb": 13705.88345445345,
+     "costo_por_unidad_observado_pb": null,
+     "rotacion_anual": 0.11244979919678715,
+     "acierto_barras_invertidas": null,
+     "acierto_viejo": 0.5523724261414503,
+     "truncamiento": true,
+     "notas": []
+    },
+    "recalculo": {
+     "veredicto": "no pasa",
+     "motivos_no_pasa": [
+      "P(mejor que comprar y mantener) 0.00 < 0.4"
+     ],
+     "criterios": {
+      "truncamiento": [
+       true,
+       "pasa",
+       true
+      ],
+      "dsr": [
+       0.9947,
+       ">= 0.9 (N=1)",
+       true
+      ],
+      "sharpe_neto": [
+       0.877,
+       ">= 0.5 (tramo completo)",
+       true
+      ],
+      "ic95_sharpe_bajo": [
+       0.258,
+       "> 0.0",
+       true
+      ],
+      "costo_equilibrio": [
+       0.685294,
+       ">= 3 × 0.000116",
+       true
+      ],
+      "anios": [
+       8.89,
+       ">= Y_min 0.00",
+       true
+      ],
+      "p_mejor_que_comprar_y_mantener": [
+       0.0,
+       ">= 0.75",
+       false
+      ]
+     },
+     "dsr": 0.9947,
+     "sharpe_neto": [
+      0.8768945728821859,
+      [
+       0.2583675843943999,
+       1.6093559464955
+      ]
+     ],
+     "anual_compuesto": [
+      0.14860662122029678,
+      [
+       0.030778210738520294,
+       0.27871326018018966
+      ]
+     ],
+     "caida_maxima": -0.3379388816644995,
+     "total_neto": 2.4284270468518434,
+     "total_bruto": 2.4292242793531735,
+     "sharpe_bruto": 0.8770444287407643,
+     "p_mejor": 0.0,
+     "dif_sharpe_ic95": [
+      -9.17777359655647e-05,
+      0.0
+     ],
+     "alfa_anual": -2.6326387061992394e-05,
+     "alfa_ic95": [
+      -1.5239405709367227e-05,
+      1.0928757898653885e-16
+     ],
+     "alfa_t": null,
+     "beta": 1.000001351271668,
+     "costo_equilibrio_pb": 6852.941727226725,
+     "costo_por_unidad_observado_pb": 1.1613238101521481,
+     "rotacion_anual": 0.2248995983935743,
+     "acierto_barras_invertidas": 0.5506470325747435,
+     "acierto_viejo": null,
+     "truncamiento": true,
+     "notas": [
+      "liquidación final: posición 1 cerrada al cierre de la última barra (costo 0.000132265)"
+     ]
+    }
+   }
+  ]
+ },
+ "H0002": {
+  "barras": 174286,
+  "desde": "2016-01-04T09:30:00-05:00",
+  "hasta": "2024-11-27T15:55:00-05:00",
+  "lote": {
+   "variantes": 2,
+   "n_intentos": 2,
+   "pbo": {
+    "pbo": 0.5634920634920635,
+    "particiones": 252
+   },
+   "walk_forward": {
+    "sharpe": -1.2957006928061041,
+    "anual_compuesto": -0.053939442271335736,
+    "periodos": 134973,
+    "bloques": 14
+   }
+  },
+  "variantes": [
+   {
+    "parametros": {
+     "barras_sin_entrar": 0
+    },
+    "original": {
+     "veredicto": "no pasa",
+     "motivos_no_pasa": [
+      "DSR 0.000 < 0.5",
+      "Sharpe neto <= 0",
+      "pierde con los costos estimados",
+      "P(mejor que comprar y mantener) 0.00 < 0.4"
+     ],
+     "criterios": {
+      "truncamiento": [
+       true,
+       "pasa",
+       true
+      ],
+      "dsr": [
+       0.0,
+       ">= 0.9 (N=1)",
+       false
+      ],
+      "sharpe_neto": [
+       -1.361,
+       ">= 0.5 (tramo completo)",
+       false
+      ],
+      "ic95_sharpe_bajo": [
+       -1.988,
+       "> 0.0",
+       false
+      ],
+      "costo_equilibrio": [
+       2.9e-05,
+       ">= 3 × 0.000100",
+       false
+      ],
+      "anios": [
+       8.9,
+       ">= Y_min 0.00",
+       true
+      ],
+      "p_mejor_que_comprar_y_mantener": [
+       0.0,
+       ">= 0.75",
+       false
+      ]
+     },
+     "dsr": 0.0,
+     "sharpe_neto": [
+      -1.361497137368736,
+      [
+       -1.9877728074977812,
+       -0.6860242831412663
+      ]
+     ],
+     "anual_compuesto": [
+      -0.05360028770065295,
+      [
+       -0.07611951786540067,
+       -0.02855919935462692
+      ]
+     ],
+     "caida_maxima": -0.39184306530636226,
+     "total_neto": -0.38745061045879514,
+     "total_bruto": 0.15840658090161175,
+     "sharpe_bruto": 0.4354225411159632,
+     "p_mejor": 0.0,
+     "dif_sharpe_ic95": [
+      -3.0156114816848665,
+      -1.456234461411724
+     ],
+     "alfa_anual": -0.062132276193067576,
+     "alfa_ic95": null,
+     "alfa_t": -4.768733418495041,
+     "beta": 0.05066307875055001,
+     "costo_equilibrio_pb": 0.28811771828864574,
+     "costo_por_unidad_observado_pb": null,
+     "rotacion_anual": 601.1167407286614,
+     "acierto_barras_invertidas": null,
+     "acierto_viejo": 0.43127856920960367,
+     "truncamiento": true,
+     "notas": []
+    },
+    "recalculo": {
+     "veredicto": "no pasa",
+     "motivos_no_pasa": [
+      "DSR 0.000 < 0.5",
+      "Sharpe neto <= 0",
+      "pierde con los costos estimados",
+      "P(mejor que comprar y mantener) 0.00 < 0.4",
+      "PBO 0.56 > 0.5"
+     ],
+     "criterios": {
+      "truncamiento": [
+       true,
+       "pasa",
+       true
+      ],
+      "dsr": [
+       0.0,
+       ">= 0.9 (N=2)",
+       false
+      ],
+      "sharpe_neto": [
+       -1.296,
+       ">= 0.5 (walk-forward)",
+       false
+      ],
+      "ic95_sharpe_bajo": [
+       -1.967,
+       "> 0.0",
+       false
+      ],
+      "costo_equilibrio": [
+       2.9e-05,
+       ">= 3 × 0.000120",
+       false
+      ],
+      "anios": [
+       8.9,
+       ">= Y_min 0.27",
+       true
+      ],
+      "pbo": [
+       0.563,
+       "<= 0.2",
+       false
+      ],
+      "p_mejor_que_comprar_y_mantener": [
+       0.0,
+       ">= 0.75",
+       false
+      ]
+     },
+     "dsr": 0.0,
+     "sharpe_neto": [
+      -1.3781471466530386,
+      [
+       -1.9668049909959233,
+       -0.8015051738014274
+      ]
+     ],
+     "anual_compuesto": [
+      -0.05423054775766234,
+      [
+       -0.07389474116756094,
+       -0.032706625683026506
+      ]
+     ],
+     "caida_maxima": -0.3953347212091738,
+     "total_neto": -0.3910703486785311,
+     "total_bruto": 0.15840658090161175,
+     "sharpe_bruto": 0.4354225411159632,
+     "p_mejor": 0.0,
+     "dif_sharpe_ic95": [
+      -3.1776826752894767,
+      -1.4521062272333198
+     ],
+     "alfa_anual": -0.062798142442024,
+     "alfa_ic95": [
+      -0.08316236479072216,
+      -0.041911628150210156
+     ],
+     "alfa_t": null,
+     "beta": 0.05066147923969205,
+     "costo_equilibrio_pb": 0.28811771828864574,
+     "costo_por_unidad_observado_pb": 1.2024309429697493,
+     "rotacion_anual": 601.1167407286614,
+     "acierto_barras_invertidas": 0.4826866709722291,
+     "acierto_viejo": null,
+     "truncamiento": true,
+     "notas": []
+    }
+   },
+   {
+    "parametros": {
+     "barras_sin_entrar": 6
+    },
+    "original": {
+     "veredicto": "no pasa",
+     "motivos_no_pasa": [
+      "DSR 0.000 < 0.5",
+      "Sharpe neto <= 0",
+      "pierde con los costos estimados",
+      "P(mejor que comprar y mantener) 0.00 < 0.4"
+     ],
+     "criterios": {
+      "truncamiento": [
+       true,
+       "pasa",
+       true
+      ],
+      "dsr": [
+       0.0,
+       ">= 0.9 (N=2)",
+       false
+      ],
+      "sharpe_neto": [
+       -1.329,
+       ">= 0.5 (tramo completo)",
+       false
+      ],
+      "ic95_sharpe_bajo": [
+       -1.989,
+       "> 0.0",
+       false
+      ],
+      "costo_equilibrio": [
+       3e-05,
+       ">= 3 × 0.000100",
+       false
+      ],
+      "anios": [
+       8.9,
+       ">= Y_min 0.27",
+       true
+      ],
+      "p_mejor_que_comprar_y_mantener": [
+       0.0,
+       ">= 0.75",
+       false
+      ]
+     },
+     "dsr": 0.0,
+     "sharpe_neto": [
+      -1.3292380056560202,
+      [
+       -1.9892471276002468,
+       -0.657706847861485
+      ]
+     ],
+     "anual_compuesto": [
+      -0.050971940408000904,
+      [
+       -0.07364690988725142,
+       -0.026546702639680293
+      ]
+     ],
+     "caida_maxima": -0.38084332945673405,
+     "total_neto": -0.37214860460647414,
+     "total_bruto": 0.1606299397581865,
+     "sharpe_bruto": 0.45213446928309525,
+     "p_mejor": 0.0,
+     "dif_sharpe_ic95": [
+      -3.0126707050140684,
+      -1.4100191627966971
+     ],
+     "alfa_anual": -0.05898077323627249,
+     "alfa_ic95": null,
+     "alfa_t": -4.647037684513717,
+     "beta": 0.047942592372418734,
+     "costo_equilibrio_pb": 0.3018298900450682,
+     "costo_por_unidad_observado_pb": null,
+     "rotacion_anual": 579.5358854145434,
+     "acierto_barras_invertidas": null,
+     "acierto_viejo": 0.4324656412123419,
+     "truncamiento": true,
+     "notas": []
+    },
+    "recalculo": {
+     "veredicto": "no pasa",
+     "motivos_no_pasa": [
+      "DSR 0.000 < 0.5",
+      "Sharpe neto <= 0",
+      "pierde con los costos estimados",
+      "P(mejor que comprar y mantener) 0.00 < 0.4",
+      "PBO 0.56 > 0.5"
+     ],
+     "criterios": {
+      "truncamiento": [
+       true,
+       "pasa",
+       true
+      ],
+      "dsr": [
+       0.0,
+       ">= 0.9 (N=2)",
+       false
+      ],
+      "sharpe_neto": [
+       -1.296,
+       ">= 0.5 (walk-forward)",
+       false
+      ],
+      "ic95_sharpe_bajo": [
+       -1.944,
+       "> 0.0",
+       false
+      ],
+      "costo_equilibrio": [
+       3e-05,
+       ">= 3 × 0.000120",
+       false
+      ],
+      "anios": [
+       8.9,
+       ">= Y_min 0.27",
+       true
+      ],
+      "pbo": [
+       0.563,
+       "<= 0.2",
+       false
+      ],
+      "p_mejor_que_comprar_y_mantener": [
+       0.0,
+       ">= 0.75",
+       false
+      ]
+     },
+     "dsr": 0.0,
+     "sharpe_neto": [
+      -1.3452513869136808,
+      [
+       -1.943512516412227,
+       -0.7924614882143767
+      ]
+     ],
+     "anual_compuesto": [
+      -0.051563259306180886,
+      [
+       -0.07229927814087413,
+       -0.03129399106955655
+      ]
+     ],
+     "caida_maxima": -0.3841671883322507,
+     "total_neto": -0.37562047840149526,
+     "total_bruto": 0.1606299397581865,
+     "sharpe_bruto": 0.45213446928309525,
+     "p_mejor": 0.0,
+     "dif_sharpe_ic95": [
+      -3.154886528796194,
+      -1.4412936709642057
+     ],
+     "alfa_anual": -0.059603758641467594,
+     "alfa_ic95": [
+      -0.08139829101257623,
+      -0.03969628629267693
+     ],
+     "alfa_t": null,
+     "beta": 0.04794112276158179,
+     "costo_equilibrio_pb": 0.3018298900450682,
+     "costo_por_unidad_observado_pb": 1.20233235336379,
+     "rotacion_anual": 579.5358854145434,
+     "acierto_barras_invertidas": 0.483265513733469,
+     "acierto_viejo": null,
+     "truncamiento": true,
+     "notas": []
+    }
+   }
+  ]
+ },
+ "PARAR": false,
+ "variantes_que_dejan_de_ser_no_pasa": []
+}

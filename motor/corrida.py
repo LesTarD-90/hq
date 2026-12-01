@@ -103,19 +103,40 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
                                                "caja": salida}, time.monotonic() - t0)
         return {"estado": "error", "salida": {k: v for k, v in salida.items() if k != "decisiones"}}
 
-    dec = salida["decisiones"]
+    # F3-07: N y dispersión de Sharpe se leen ANTES de cerrar ninguna variante del lote.
+    ev = evaluar_lote(barras, salida["decisiones"], parametros, cortes, cfg,
+                      n_antes=registro.intentos(con, conjunto),
+                      sharpes_antes=registro.sharpes_por_periodo(con, conjunto), walk_forward=walk_forward)
+    for cid, inf in zip(ids, ev["corridas"]):
+        estado = inf.pop("estado")
+        registro.cerrar(con, cid, estado, inf, time.monotonic() - t0)
+        inf["corrida_id"], inf["estado"] = cid, estado
+    out = {"estado": "ok", "corridas": ev["corridas"], "caja": salida.get("caja")}
+    for k in ("walk_forward", "pbo"):
+        if ev["lote"][k] is not None:
+            out[k] = ev["lote"][k]
+    return out
+
+
+def evaluar_lote(barras, dec: dict, parametros: list[dict], cortes: list[int], cfg: dict, *, n_antes: int,
+                 sharpes_antes: list[float], walk_forward: bool | None = None) -> dict:
+    """Informes y veredictos de un lote de K variantes a partir de sus decisiones. No registra nada.
+
+    F3-07: todas las variantes se evalúan con la misma N (`n_antes` + K) y la misma dispersión de
+    Sharpe (las de antes más las K), así que el resultado no depende del orden. El walk-forward y el
+    PBO del lote (con las variantes que pasan la prueba de truncamiento, si son al menos dos) se
+    calculan antes y van al veredicto de cada variante.
+    """
+    est = cfg["estadistica"]
+    n = len(barras)
     modelo = ModeloCostos.desde_config(cfg["costos"])
     lim = cfg["posiciones"]
     ppa = DIAS_ANIO if barras.marco == "1Day" else barras_por_anio(barras.fecha)
     sigma, valor_dia = _sigma_y_valor(barras, float(cfg["costos"].get("sigma_inicial_diaria", 0.01)))
-    ses = datos.sesiones(barras)
-    grupos = None if barras.marco == "1Day" else ses[1:]     # sesión de cada retorno (barras 1..n-1)
+    grupos = None if barras.marco == "1Day" else datos.sesiones(barras)[1:]   # sesión de cada retorno
     ref = barras.c[1:] / barras.c[:-1] - 1                    # comprar y mantener el mismo símbolo
-    # F3-07: todas las variantes del lote se evalúan con la misma N (cerradas antes + K del lote) y
-    # la misma dispersión de Sharpe (con las K). Se leen ANTES de cerrar ninguna: no depende del orden.
     k_lote = len(parametros)
-    n_lote = registro.intentos(con, conjunto) + k_lote
-    srs_antes = registro.sharpes_por_periodo(con, conjunto)
+    n_lote = n_antes + k_lote
     informes, netos, costos_unidad = [], [], []
     for i, p in enumerate(parametros):
         d = dec[f"p{i}"]
@@ -128,17 +149,14 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
         inf["estado"] = "ok" if not fallos else "rechazada"
         if fallos:
             inf["motivo"] = "mira el futuro: la prueba de truncamiento cambia decisiones"
-        # Costo por unidad operada OBSERVADO en esta corrida (spread, impacto, comisión, cargos de
-        # venta y liquidación final): contra él se compara el costo de equilibrio (F3-07).
+        # Costo por unidad operada OBSERVADO (spread, impacto, comisión, cargos de venta y
+        # liquidación final): contra él se compara el costo de equilibrio (F3-07).
         rot = float(np.sum(res.cambios))
         costos_unidad.append(float(np.sum(res.costos)) / rot if rot > 0 else modelo.medio_spread + modelo.comision)
         inf["costos"]["costo_por_unidad_observado"] = costos_unidad[-1]
         informes.append(inf)
         netos.append(res.neto)
 
-    out = {"estado": "ok", "corridas": informes, "caja": salida.get("caja")}
-    # Walk-forward y PBO del lote ANTES del veredicto (F3-07), con las variantes que pasan la prueba
-    # de truncamiento, cuando son al menos dos.
     wf = walk_forward if walk_forward is not None else k_lote > 1
     ok = [i for i, x in enumerate(informes) if x["estado"] == "ok"]
     lote = {"variantes": k_lote, "n_intentos": n_lote, "walk_forward": None, "pbo": None}
@@ -149,23 +167,19 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
                                   criterio=lambda r: metricas.sharpe(r) if len(r) > 2 else -np.inf,
                                   minimo=lim["minimo"], maximo=lim["maximo"], sigma=sigma, valor_dia=valor_dia)
         if len(w["neto"]) > 2:
-            lote["walk_forward"] = out["walk_forward"] = {
+            lote["walk_forward"] = {
                 "sharpe": metricas.sharpe(w["neto"], ppa), "anual_compuesto": metricas.anual_compuesto(w["neto"], ppa),
                 "periodos": len(w["neto"]), "bloques": len(w["elecciones"]),
                 "elecciones": [e["param"] for e in w["elecciones"]]}
-        pb = metricas.pbo(np.column_stack([netos[i] for i in ok]), int(est.get("pbo_bloques", 10)))
-        lote["pbo"] = out["pbo"] = pb
-    srs = srs_antes + [x["resumen"]["sharpe"]["valor"] / ppa ** 0.5 for x in informes]
+        lote["pbo"] = metricas.pbo(np.column_stack([netos[i] for i in ok]), int(est.get("pbo_bloques", 10)))
+    srs = list(sharpes_antes) + [x["resumen"]["sharpe"]["valor"] / ppa ** 0.5 for x in informes]
     sd = float(np.std(srs, ddof=1)) if len(srs) > 1 else None
-    for cid, inf, cu in zip(ids, informes, costos_unidad):
+    for inf, cu in zip(informes, costos_unidad):
         inf["lote"] = lote
         inf["veredicto"] = veredicto.evaluar(
             inf, n_intentos=n_lote, sd_sharpes=sd, costo_unidad=cu, walk_forward=lote["walk_forward"],
             pbo=lote["pbo"]["pbo"] if lote["pbo"] else None)
-        estado = inf.pop("estado")
-        registro.cerrar(con, cid, estado, inf, time.monotonic() - t0)
-        inf["corrida_id"], inf["estado"] = cid, estado
-    return out
+    return {"corridas": informes, "lote": lote}
 
 
 def _sigma_y_valor(barras, sigma_inicial: float = 0.01):
