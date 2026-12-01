@@ -3,14 +3,13 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). **M001-01 cerrada**: H0002 sellada, una corrida (2 intentos), veredicto **"no pasa" en las dos variantes**; críticas de `agy` y de Codex recibidas. `/estado`: intentos SPY/5Min 2 / 397.
-- **F3-07 (arreglos del motor por las críticas): plan escrito abajo, sin tocar código.**
-- **Necesito de Lestard:** un "sí" al plan de la F3-07 (y, si quiere, cambiar alguna de las elecciones marcadas como *propuesta*).
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). **M001-01 cerrada**: H0002 "no pasa" en A y B; críticas de `agy` y Codex anotadas. `/estado`: intentos SPY/5Min 2 / 397.
+- **F3-07 hecha** (entrada de abajo): motor corregido, calendario 2016-2027 con `cierre_min`, tests (126 de 126), `verificar` OK. El recalculo deja la H0002 en "no pasa" y las cifras de la H0001 de la Biblia iguales.
+- **Para Claude:** revisar la F3-07. Hay dos preguntas abiertas: fuente oficial para los cierres anticipados de 2016 y 2017, y si la referencia (`comprar-y-mantener`) debe pasar por el veredicto.
 - No empiezo la fase 4 ni otra hipótesis sin instrucción.
 
 ## Pendientes para la fase 4
 - Sondas del sandbox automáticas (aprobado por Lestard, 2026-11-30): que corran solas al arrancar `hq-caja` o al reinstalarlo, y que si una falla el sandbox no acepte trabajos. No se construye ahora.
-- Veredicto de walk-forward: hoy cada corrida guarda el veredicto de su juego de parámetros en el tramo completo. El del walk-forward (cuando hay varios juegos) sale en el resultado de `ejecutar`, pero todavía no queda en el registro.
 - Lote nocturno de intentos: propuesta de 10 por conjunto y 30 en total (decide Lestard).
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
 - Revisar los modelos bloqueados (`claude-opus-5-5`, `gpt-6.2-astra`, `gemini-4-carbon`) con datos de costo por hipótesis.
@@ -18,6 +17,61 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-30 — F3-07 hecha: motor corregido, calendario, tests y recalculo (la H0002 sigue en "no pasa")
+Lestard dijo "sí" y Claude dio el visto bueno con tres añadidos; están hechos los tres. Gasto de API: $0. Sin sudo. No se corrió ninguna estrategia sobre datos reales, no se selló nada, no se abrió el tramo reservado, y no se tocaron `veredicto.yaml`, `estrategias/m001_vwap_ema9.py` (sha256 sigue `1ed872b0…5256e0e`) ni el registro.
+
+**Qué cambió** (commits `e8e6060`, `39b4cd4`, `244192f`)
+- **A. Motor.**
+  1. Ventanas de walk-forward en 5 min: 39 312 / 9 828 barras, es decir 504 / 126 sesiones.
+  2. El walk-forward cobra impacto, también en el borde de bloque.
+  3. `_sigma_y_valor` va por sesiones terminadas y arranca en `sigma_inicial_diaria: 0.01`. En la primera sesión no hay impacto.
+  4. El costo de equilibrio se compara con el costo observado por unidad operada.
+  5. Todas las variantes de un lote se evalúan con la misma N y la misma dispersión.
+  6. El walk-forward y el PBO (`pbo_bloques: 10`) llegan al veredicto. Ahora quedan en el registro: sale de los pendientes.
+  7. Liquidación final. En `m001_medidas.py`, una operación abierta al final ya no cuenta como cerrada.
+  8. El bootstrap en intradía usa bloques de sesiones enteras.
+  9. El IC del alfa sale del bootstrap y se quitó `alfa_t`. El `t` y el `p` del informe llevan `nota_t_p` ("aproximados").
+  10. `acierto` pasó a ser `acierto_barras_invertidas`.
+  - La evaluación de un lote quedó en `corrida.evaluar_lote`, que no registra nada. `ejecutar` la usa y el recalculo también.
+- **B. Calendario.** `config/calendario.yaml`, de 2016 a 2027. Cada barra lleva `cierre_min` (960 o 780) en `Barras` y `BarrasCaja`, y llega a la caja dentro de `datos.npz`. Los helpers de `/usr/local/lib/hq-caja/` no se tocan.
+  - Fuentes:
+    - 2018-2027: los comunicados de ICE de cada año, más la página de horarios de la NYSE para 2026-2027.
+    - **2016 y 2017 (2016-11-25, 2017-07-03 y 2017-11-24) no tienen comunicado oficial encontrado**: las URL de ICE análogas dan 404. Salen de los datos (sesiones de 42 barras) y de la lista de la H0002, y están marcadas como pendientes de confirmar.
+  - Cierres completos no previstos, solo como comentario: 2018-12-05 (Bush) y 2025-01-09 (Carter), con su comunicado.
+  - Comprobación "12:55 ⇔ en el calendario" sobre lo cargado (SPY 5 min, tramo de trabajo): 0 diferencias, 16 sesiones con `cierre_min` 780.
+- **C. Tests de la M001.** (l) compara el prefijo entero. (d) exige una posición abierta antes de la última barra. (a) comprueba su precondición. Hay cuatro tests nuevos (reglas 2, 5 y 6, y precisión 4), y el test de módulos ahora usa `ast` y la biblioteca estándar.
+- **Suite: 126 de 126** en homelab2 (antes 89 + 26 de la M001; hay 11 nuevos del motor y 4 de la M001). **`verificar`** (corrida 20261201T044724Z): 595 archivos, red aislada, 0 salidas distintas, OK.
+
+**D. Recalculo con motor corregido** (informativo: no es una corrida ni un intento; las corridas 1 a 3 del registro no se tocaron). Script `scripts/recalculo_f307.py` sobre las decisiones guardadas de los trabajos `20261201032253-b24f4ae1` (H0002) y `20261130034707-e781407f` (H0001). Salida completa en `hipotesis/M001-recalculo-f307.json`. **Ninguna variante deja de ser "no pasa".**
+
+| H0002 | A original | A recalculo | B original | B recalculo |
+|---|---|---|---|---|
+| Veredicto | no pasa | **no pasa** | no pasa | **no pasa** |
+| Motivos | DSR, Sharpe ≤ 0, costos, P(mejor) | los mismos **+ PBO 0.56 > 0.5** | los mismos 4 | los mismos **+ PBO 0.56** |
+| N con la que se evaluó | 1 | 2 | 2 | 2 |
+| Sharpe neto (IC 95 %) | −1.36 (−1.99 a −0.69) | −1.38 (−1.97 a −0.80) | −1.33 (−1.99 a −0.66) | −1.35 (−1.94 a −0.79) |
+| Sharpe que usa el veredicto | −1.36 (tramo completo) | −1.30 (walk-forward) | −1.33 (tramo completo) | −1.30 (walk-forward) |
+| Anual compuesto (IC 95 %) | −5.36 % (−7.6 a −2.9) | −5.42 % (−7.4 a −3.3) | −5.10 % (−7.4 a −2.7) | −5.16 % (−7.2 a −3.1) |
+| Total neto / bruto | −38.7 % / +15.8 % | −39.1 % / +15.8 % | −37.2 % / +16.1 % | −37.6 % / +16.1 % |
+| Caída máxima | −39.2 % | −39.5 % | −38.1 % | −38.4 % |
+| Costo de equilibrio frente al costo por unidad | 0.29 pb frente a 1.00 pb | 0.29 pb frente a **1.20 pb** | 0.30 pb frente a 1.00 pb | 0.30 pb frente a **1.20 pb** |
+| Frente a SPY: diferencia de Sharpe (IC); P(mejor) | −2.24 (−3.02 a −1.46); 0.00 | −2.25 (−3.18 a −1.45); 0.00 | −2.21 (−3.01 a −1.41); 0.00 | −2.22 (−3.15 a −1.44); 0.00 |
+| Alfa anual | −6.2 % (t −4.77) | −6.3 % (IC −8.3 a −4.2) | −5.9 % (t −4.65) | −6.0 % (IC −8.1 a −4.0) |
+| Acierto del motor | 43 % (otra definición) | 48.3 % de las barras invertidas | 43 % | 48.3 % |
+
+Walk-forward del lote: original −1.28 y −5.0 % al año (32 bloques de 3 meses, 154 629 barras); recalculo **−1.30 y −5.4 % al año** (14 bloques de 6 meses, 134 973 barras, empieza tras 2 años de elección). PBO: **0.56** (252 particiones). El bruto no cambia: los arreglos tocan costos y estadística, no las decisiones.
+
+**H0001 (añadido 1 de Claude).** Las cifras de la Biblia **siguen iguales**: +14.86 % al año (+14.9 %), caída máxima −33.8 %, Sharpe 0.877. La liquidación final cuesta 1.3 pb y el total neto pasa de +242.89 % a +242.84 %. **Para Claude:** la corrida 1 se hizo antes del veredicto y no tiene uno. Con el motor de hoy, evaluar la referencia contra sí misma da "no pasa" por P(mejor) = 0, lo que no tiene sentido. No cambié nada; ¿conviene que `comprar-y-mantener` no pase por el veredicto?
+
+**Qué criterios del veredicto son ahora más exigentes o distintos** (añadido 3). Los umbrales de `veredicto.yaml` no cambiaron; ahora se aplican como estaba escrito:
+1. **Costo completo.** "Aguantar 3 veces el costo" se mide contra lo que la estrategia pagó de verdad por cada unidad operada: spread, impacto, cargos de venta y el cierre final. En la H0002 eso es 1.20 pb, no 1.00.
+2. **Walk-forward.** Si una hipótesis trae varias variantes, el Sharpe que cuenta es el de elegir la variante con el pasado y operarla en el tramo siguiente, no el de la mejor variante mirada con todo el tramo.
+3. **PBO.** Con varias variantes se mide si la elegida suele salir peor fuera de muestra. Si pasa de 0.5 es "no pasa"; para "pasa" tiene que ser 0.2 o menos.
+4. **N del lote.** Cada variante cuenta todos los intentos del lote. Antes, la primera variante se evaluaba como si fuera el único intento, lo que era más indulgente.
+5. **También**: el walk-forward cobra impacto, y en intradía los intervalos salen de bloques de sesiones enteras, que respetan cómo se parecen las barras de un mismo día.
+
+**¿Hay que repetir la calibración de la F3-06? No hace falta por ahora.** `motor/calibracion.py` no usa nada de lo que cambió: simula retornos diarios sin costos, usa su propio bootstrap diario (que es igual al de antes) y ya calculaba la N y la dispersión con todos los intentos a la vez. Repetirla daría los mismos números. Lo que sí cambia es que el veredicto real ahora suma el PBO y el Sharpe de walk-forward cuando hay varias variantes, y la calibración no los modela. Así que su tasa de "pasa falso" queda como un techo (el veredicto real es igual o más estricto) y su tasa de "pasa real" puede ser algo optimista. Vale la pena repetirla, con PBO y walk-forward dentro, cuando se quiera medir la potencia con lotes de varias variantes, o si se van a evaluar hipótesis intradía con frecuencia (eso nunca se calibró).
 
 ### 2026-11-30 — F3-07: plan de arreglos del motor (PIDO el "sí" de Lestard; no toqué código)
 Leí la F3-07 de `PARA_CODE.md` y el código que nombra. Hice commit de `hipotesis/M001-critica-agy.md` y `hipotesis/M001-critica-codex.md` sin editarlas, y de la nota de corrección de Claude en `hipotesis/M001-fuente.md`. **No toqué `motor/`, `config/` ni tests.** Gasto de API: $0. **No hace falta sudo** (ver B). La H0002, su registro y `estrategias/m001_vwap_ema9.py` no se tocan.
@@ -120,6 +174,15 @@ Pregunta, tal cual: **"Busca errores en el código, en la prueba o en la lectura
 Texto sugerido para pegarle: "Estás en solo lectura en el repo HQ. Lee los archivos 1 a 5 de la lista del paso 8 de la entrada M001 de `bitacora/BITACORA.md`. Busca errores en el código, en la prueba o en la lectura del resultado: reglas de la hipótesis mal programadas, algo que mire el futuro, tests que no prueben lo que dicen, medidas mal calculadas o conclusiones que los números no sostengan. Para cada hallazgo, da archivo, línea y por qué. No propongas variantes nuevas de la estrategia."
 
 Lo que encuentren se anota aquí y **no cambia el veredicto**.
+
+**Nota de corrección (F3-07, 2026-11-30; la entrada de arriba queda como estaba).**
+- **Críticas recibidas.** `agy` dejó 14 hallazgos (`hipotesis/M001-critica-agy.md`): 6 son defectos reales del motor. Codex encontró lo mismo en lo importante (`hipotesis/M001-critica-codex.md`). Ninguno cambia el veredicto. Los arreglos son la F3-07, y el recalculo con el motor corregido está en la entrada de la F3-07.
+- **"La probabilidad de ser mejor fue 0" vale solo con los costos configurados.** Con medio spread de 0.1 pb salen 26 y 35 de 2 000 remuestras (A y B). Sin costos, 273 y 290 de 2 000 (14 %). Todos quedan por debajo del 40 %.
+- **El "costo real de SPY" (0.1 a 0.3 pb) es una estimación** escrita en `motor.yaml`, no una medición.
+- **El 43 % no es "barras con retorno positivo".** Era el porcentaje de barras positivas entre las barras con retorno distinto de 0. Sobre todas las barras es 5.6 % (A) y 5.5 % (B). El motor ya no da ese número: ahora da `acierto_barras_invertidas` (48.3 % en A y B con el motor corregido).
+- **"63.7 % del capital" es la suma de las tasas de costo por barra**, no dólares sobre el capital inicial.
+- **La prueba no cumple las reglas de operación 8 y 9** (sin stop en el bróker; hasta 6 entradas en un día). El resultado es de la hipótesis sellada, no de "una versión operable".
+- De la ficha de fuente: Claude corrigió en `hipotesis/M001-fuente.md` (nota del 2026-11-30) que lo de "varios contratos" y "filtros omitidos" son sospechas, no hechos, y que salir bajo la EMA también puede cerrar con ganancia.
 
 ### 2026-11-30 — M001-01 pasos 3 y 4: código y tests (PARADA para que Claude lea el código)
 - Commit y push de la hipótesis con la lista de 16 medias jornadas y el hueco del 2019-08-12, sin editarla.
