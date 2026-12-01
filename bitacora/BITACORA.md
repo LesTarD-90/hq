@@ -3,8 +3,8 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). M001-01 cerrada (H0002 "no pasa"). F3-07 hecha. `/estado`: intentos SPY/5Min 2 / 397.
-- **F3-08 en marcha:** puntos 1 (fuentes de 2016-2017) y 2 (la referencia sin veredicto) hechos; punto 3 (medición del PBO con datos simulados) corriendo en homelab2.
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). M001-01 cerrada (H0002 "no pasa"). F3-07 y **F3-08 hechas** (entrada de abajo). `/estado`: intentos SPY/5Min 2 / 397.
+- **Decisión de Lestard (la explica Claude):** qué hacer con el criterio del PBO. La medición muestra que, con variantes casi iguales, el PBO ronda 0.5 aunque la estrategia sea buena. No cambié ninguna regla.
 - No empiezo la fase 4 ni otra hipótesis sin instrucción.
 
 ## Pendientes para la fase 4
@@ -16,6 +16,51 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-01 — F3-08 hecha: fuentes de 2016-2017, la referencia sin veredicto y medición del PBO
+Gasto de API: $0. Sin sudo. Nada sobre datos reales. `veredicto.yaml` sin cambios.
+
+**1. Calendario.** Las tres fechas de 2016-2017 llevan ahora las fuentes que dio Claude (dos PDF de NYSE/ICE y un comunicado de ICE) y ya no están marcadas como pendientes. Los dos PDF responden 200 desde la Mac; el comunicado de `ir.theice.com` le da 403 a `curl` (bloqueo de bots), así que no lo pude leer yo y queda como consulta de Claude.
+
+**2. La referencia no recibe veredicto** (`cd9ad91`).
+- La marca va en el registro: tabla nueva `familias_referencia`, que no se puede cambiar ni borrar, con `registro.marcar_referencia` y `registro.es_referencia`. Decide la familia marcada, no el nombre del archivo de la estrategia.
+- Las hipótesis de una familia marcada reciben `veredicto: {"estado": "no aplica", "motivo": "es la referencia"}`, y sus corridas siguen contando como intentos.
+- `comprar-y-mantener` marca su familia al sellar.
+- En el registro real de homelab2 marqué la familia `referencia` (la de la H0001). Se agregó una sola fila en la tabla nueva y las corridas no se tocaron: H0001 es referencia, H0002 no, y siguen siendo 3 corridas.
+- Test nuevo; suite **127 de 127**.
+
+**3. Medición del PBO con pocas variantes (solo medir).**
+- Script: `scripts/medir_pbo_f308.py`, con el simulador de la calibración (diarias GARCH con t(5), 8.9 años, sin costos, sin registro).
+- 500 simulaciones por celda; el error de cada porcentaje es de unos ±4 puntos. Tardó 18 minutos; la primera vez se cortó el SSH y lo relancé desacoplado.
+- En cada simulación: PBO del lote (CSCV de 10 bloques), walk-forward del lote y veredicto completo (juego C, N = K) de la variante con mejor Sharpe.
+- "Iguales" son K variantes con correlación 0.95 entre sí y el mismo Sharpe real. "Una" es una variante con ventaja y K−1 sin ninguna.
+- Salida completa: `bitacora/F3-08-medicion-pbo.json`.
+
+| Caso | Sharpe real | K | PBO mediana | PBO > 0.2 | PBO > 0.5 | Sin PBO: pasa / más datos / no pasa | Con PBO: pasa / más datos / no pasa |
+|---|---|---|---|---|---|---|---|
+| iguales | 0 | 2 / 3 / 5 / 10 | 0.50 / 0.31 / 0.39 / 0.49 | 78 / 67 / 77 / 88 % | 49 / 29 / 34 / 48 % | 0 / ≈2 / ≈98 % en todos | 0 / ≈1 / ≈99 % en todos |
+| iguales | 0.5 | 2 | 0.57 | 80 % | 56 % | 4 / 19 / 77 | 1 / 10 / 90 |
+| iguales | 0.5 | 10 | 0.50 | 90 % | 50 % | 5 / 22 / 72 | 1 / 15 / 84 |
+| iguales | 1.0 | 2 | 0.48 | 76 % | 48 % | 42 / 33 / 26 | 12 / 27 / 61 |
+| iguales | 1.0 | 3 | 0.32 | 66 % | 24 % | 43 / 37 / 20 | 16 / 46 / 38 |
+| iguales | 1.0 | 5 | 0.40 | 79 % | 35 % | 46 / 38 / 17 | 12 / 44 / 44 |
+| iguales | 1.0 | 10 | 0.48 | 89 % | 48 % | 42 / 38 / 20 | 5 / 38 / 57 |
+| iguales | 1.5 | 2 | 0.54 | 80 % | 55 % | **90** / 9 / 2 | **18** / 26 / **55** |
+| iguales | 1.5 | 3 | 0.28 | 63 % | 24 % | 91 / 8 / 2 | 34 / 40 / 26 |
+| iguales | 1.5 | 5 | 0.37 | 77 % | 32 % | 92 / 7 / 1 | 21 / 47 / 32 |
+| iguales | 1.5 | 10 | 0.50 | 89 % | 51 % | 93 / 7 / 0 | 11 / 38 / 51 |
+| una | 0.5 | 2 / 3 / 5 / 10 | 0.21 / 0.14 / 0.18 / 0.33 | 51 / 39 / 47 / 70 % | 26 / 10 / 16 / 28 % | ≈1 / ≈14 / ≈85 | igual (±1) |
+| una | 1.0 | 2 / 3 / 5 / 10 | 0.00 / 0.00 / 0.02 / 0.06 | 15 / 5 / 11 / 17 % | 5 / 0 / 2 / 3 % | 32 / 39 / 29 (K=2) … 22 / 46 / 32 (K=10) | igual (±1) |
+| una | 1.5 | 2 / 3 / 5 / 10 | 0.00 en todos | 0-2 % | 0 % | 85 / 13 / 2 (K=2) … 72 / 25 / 3 (K=10) | igual |
+
+En "una", la variante elegida es la que tiene la ventaja entre el 60 % (Sharpe 0.5, K=10) y el 100 % (Sharpe 1.5) de las veces.
+
+**Lectura.**
+- Con variantes casi iguales, el PBO ronda 0.5 por construcción, tenga o no ventaja la estrategia. El PBO mide si la elegida queda en la mitad de abajo fuera de muestra, y entre variantes igual de buenas eso es una moneda al aire.
+- El valor más bajo con K = 3 es un efecto de los rangos discretos: con 3 variantes, la del medio da ω = 0.5 y λ = 0, que no cuenta como "por debajo".
+- Cuando solo una variante tiene ventaja, el PBO hace lo que debe: queda cerca de 0 y casi no cambia ningún veredicto.
+
+**Conclusión (en una frase):** el PBO no distingue entre "sobreajuste" y "variantes igual de buenas". Con variantes parecidas, la regla "PBO > 0.5 ⇒ no pasa" tumba por azar cerca de la mitad de las estrategias buenas (Sharpe real 1.5 con K = 2: "pasa" baja del 90 % al 18 % y "no pasa" sube del 2 % al 55 %). En cambio, casi no aporta nada cuando el riesgo real es elegir la mejor entre variantes sin ventaja. Qué hacer con el PBO lo decide Lestard.
 
 ### 2026-11-30 — F3-07 hecha: motor corregido, calendario, tests y recalculo (la H0002 sigue en "no pasa")
 Lestard dijo "sí" y Claude dio el visto bueno con tres añadidos; están hechos los tres. Gasto de API: $0. Sin sudo. No se corrió ninguna estrategia sobre datos reales, no se selló nada, no se abrió el tramo reservado, y no se tocaron `veredicto.yaml`, `estrategias/m001_vwap_ema9.py` (sha256 sigue `1ed872b0…5256e0e`) ni el registro.

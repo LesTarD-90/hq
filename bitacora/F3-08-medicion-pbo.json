@@ -1,0 +1,578 @@
+{
+ "umbrales": {
+  "dsr_minimo": 0.9,
+  "sharpe_neto_minimo": 0.5,
+  "sharpe_meta_anual": 1.0,
+  "dsr_no_pasa": 0.5,
+  "p_mejor_minimo": 0.75,
+  "p_mejor_no_pasa": 0.4,
+  "pbo_maximo": 0.2,
+  "pbo_no_pasa": 0.5
+ },
+ "corr_variantes": 0.95,
+ "dias": 2242,
+ "bootstrap": 300,
+ "segundos": 1082,
+ "celdas": [
+  {
+   "caso": "iguales",
+   "K": 2,
+   "sharpe_real": 0.0,
+   "sims": 500,
+   "pbo_mediana": 0.5,
+   "pbo_mayor_0_2": 0.778,
+   "pbo_mayor_0_5": 0.486,
+   "sin_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.01,
+    "no pasa": 0.99
+   },
+   "con_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.006,
+    "no pasa": 0.994
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 3,
+   "sharpe_real": 0.0,
+   "sims": 500,
+   "pbo_mediana": 0.30753968253968256,
+   "pbo_mayor_0_2": 0.67,
+   "pbo_mayor_0_5": 0.286,
+   "sin_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.018,
+    "no pasa": 0.982
+   },
+   "con_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.012,
+    "no pasa": 0.988
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 5,
+   "sharpe_real": 0.0,
+   "sims": 500,
+   "pbo_mediana": 0.39285714285714285,
+   "pbo_mayor_0_2": 0.774,
+   "pbo_mayor_0_5": 0.336,
+   "sin_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.01,
+    "no pasa": 0.99
+   },
+   "con_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.008,
+    "no pasa": 0.992
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 10,
+   "sharpe_real": 0.0,
+   "sims": 500,
+   "pbo_mediana": 0.4861111111111111,
+   "pbo_mayor_0_2": 0.882,
+   "pbo_mayor_0_5": 0.478,
+   "sin_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.028,
+    "no pasa": 0.972
+   },
+   "con_pbo": {
+    "pasa": 0.0,
+    "más datos": 0.018,
+    "no pasa": 0.982
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 2,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.5714285714285714,
+   "pbo_mayor_0_2": 0.798,
+   "pbo_mayor_0_5": 0.56,
+   "sin_pbo": {
+    "pasa": 0.038,
+    "más datos": 0.19,
+    "no pasa": 0.772
+   },
+   "con_pbo": {
+    "pasa": 0.008,
+    "más datos": 0.096,
+    "no pasa": 0.896
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 3,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.29365079365079366,
+   "pbo_mayor_0_2": 0.638,
+   "pbo_mayor_0_5": 0.26,
+   "sin_pbo": {
+    "pasa": 0.056,
+    "más datos": 0.204,
+    "no pasa": 0.74
+   },
+   "con_pbo": {
+    "pasa": 0.034,
+    "más datos": 0.17,
+    "no pasa": 0.796
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 5,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.3888888888888889,
+   "pbo_mayor_0_2": 0.766,
+   "pbo_mayor_0_5": 0.32,
+   "sin_pbo": {
+    "pasa": 0.05,
+    "más datos": 0.182,
+    "no pasa": 0.768
+   },
+   "con_pbo": {
+    "pasa": 0.014,
+    "más datos": 0.15,
+    "no pasa": 0.836
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 10,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.501984126984127,
+   "pbo_mayor_0_2": 0.898,
+   "pbo_mayor_0_5": 0.5,
+   "sin_pbo": {
+    "pasa": 0.054,
+    "más datos": 0.222,
+    "no pasa": 0.724
+   },
+   "con_pbo": {
+    "pasa": 0.01,
+    "más datos": 0.146,
+    "no pasa": 0.844
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 2,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.47619047619047616,
+   "pbo_mayor_0_2": 0.76,
+   "pbo_mayor_0_5": 0.482,
+   "sin_pbo": {
+    "pasa": 0.416,
+    "más datos": 0.326,
+    "no pasa": 0.258
+   },
+   "con_pbo": {
+    "pasa": 0.118,
+    "más datos": 0.274,
+    "no pasa": 0.608
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 3,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.31746031746031744,
+   "pbo_mayor_0_2": 0.656,
+   "pbo_mayor_0_5": 0.24,
+   "sin_pbo": {
+    "pasa": 0.43,
+    "más datos": 0.366,
+    "no pasa": 0.204
+   },
+   "con_pbo": {
+    "pasa": 0.158,
+    "más datos": 0.464,
+    "no pasa": 0.378
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 5,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.3968253968253968,
+   "pbo_mayor_0_2": 0.794,
+   "pbo_mayor_0_5": 0.346,
+   "sin_pbo": {
+    "pasa": 0.456,
+    "más datos": 0.376,
+    "no pasa": 0.168
+   },
+   "con_pbo": {
+    "pasa": 0.12,
+    "más datos": 0.442,
+    "no pasa": 0.438
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 10,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.48412698412698413,
+   "pbo_mayor_0_2": 0.89,
+   "pbo_mayor_0_5": 0.478,
+   "sin_pbo": {
+    "pasa": 0.424,
+    "más datos": 0.376,
+    "no pasa": 0.2
+   },
+   "con_pbo": {
+    "pasa": 0.05,
+    "más datos": 0.38,
+    "no pasa": 0.57
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 2,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.5436507936507937,
+   "pbo_mayor_0_2": 0.8,
+   "pbo_mayor_0_5": 0.55,
+   "sin_pbo": {
+    "pasa": 0.896,
+    "más datos": 0.088,
+    "no pasa": 0.016
+   },
+   "con_pbo": {
+    "pasa": 0.182,
+    "más datos": 0.264,
+    "no pasa": 0.554
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 3,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.2777777777777778,
+   "pbo_mayor_0_2": 0.63,
+   "pbo_mayor_0_5": 0.244,
+   "sin_pbo": {
+    "pasa": 0.908,
+    "más datos": 0.076,
+    "no pasa": 0.016
+   },
+   "con_pbo": {
+    "pasa": 0.344,
+    "más datos": 0.398,
+    "no pasa": 0.258
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 5,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.36904761904761907,
+   "pbo_mayor_0_2": 0.77,
+   "pbo_mayor_0_5": 0.318,
+   "sin_pbo": {
+    "pasa": 0.918,
+    "más datos": 0.074,
+    "no pasa": 0.008
+   },
+   "con_pbo": {
+    "pasa": 0.21,
+    "más datos": 0.468,
+    "no pasa": 0.322
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "iguales",
+   "K": 10,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.503968253968254,
+   "pbo_mayor_0_2": 0.886,
+   "pbo_mayor_0_5": 0.508,
+   "sin_pbo": {
+    "pasa": 0.926,
+    "más datos": 0.074,
+    "no pasa": 0.0
+   },
+   "con_pbo": {
+    "pasa": 0.112,
+    "más datos": 0.38,
+    "no pasa": 0.508
+   },
+   "elegida_es_la_real": null
+  },
+  {
+   "caso": "una",
+   "K": 2,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.21428571428571427,
+   "pbo_mayor_0_2": 0.512,
+   "pbo_mayor_0_5": 0.262,
+   "sin_pbo": {
+    "pasa": 0.016,
+    "más datos": 0.13,
+    "no pasa": 0.854
+   },
+   "con_pbo": {
+    "pasa": 0.012,
+    "más datos": 0.124,
+    "no pasa": 0.864
+   },
+   "elegida_es_la_real": 0.902
+  },
+  {
+   "caso": "una",
+   "K": 3,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.14285714285714285,
+   "pbo_mayor_0_2": 0.388,
+   "pbo_mayor_0_5": 0.104,
+   "sin_pbo": {
+    "pasa": 0.014,
+    "más datos": 0.106,
+    "no pasa": 0.88
+   },
+   "con_pbo": {
+    "pasa": 0.014,
+    "más datos": 0.106,
+    "no pasa": 0.88
+   },
+   "elegida_es_la_real": 0.812
+  },
+  {
+   "caso": "una",
+   "K": 5,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.18055555555555555,
+   "pbo_mayor_0_2": 0.472,
+   "pbo_mayor_0_5": 0.162,
+   "sin_pbo": {
+    "pasa": 0.012,
+    "más datos": 0.16,
+    "no pasa": 0.828
+   },
+   "con_pbo": {
+    "pasa": 0.012,
+    "más datos": 0.16,
+    "no pasa": 0.828
+   },
+   "elegida_es_la_real": 0.704
+  },
+  {
+   "caso": "una",
+   "K": 10,
+   "sharpe_real": 0.5,
+   "sims": 500,
+   "pbo_mediana": 0.3273809523809524,
+   "pbo_mayor_0_2": 0.698,
+   "pbo_mayor_0_5": 0.278,
+   "sin_pbo": {
+    "pasa": 0.008,
+    "más datos": 0.136,
+    "no pasa": 0.856
+   },
+   "con_pbo": {
+    "pasa": 0.008,
+    "más datos": 0.136,
+    "no pasa": 0.856
+   },
+   "elegida_es_la_real": 0.596
+  },
+  {
+   "caso": "una",
+   "K": 2,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.0,
+   "pbo_mayor_0_2": 0.146,
+   "pbo_mayor_0_5": 0.048,
+   "sin_pbo": {
+    "pasa": 0.318,
+    "más datos": 0.392,
+    "no pasa": 0.29
+   },
+   "con_pbo": {
+    "pasa": 0.312,
+    "más datos": 0.394,
+    "no pasa": 0.294
+   },
+   "elegida_es_la_real": 0.984
+  },
+  {
+   "caso": "una",
+   "K": 3,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.003968253968253968,
+   "pbo_mayor_0_2": 0.048,
+   "pbo_mayor_0_5": 0.002,
+   "sin_pbo": {
+    "pasa": 0.248,
+    "más datos": 0.452,
+    "no pasa": 0.3
+   },
+   "con_pbo": {
+    "pasa": 0.248,
+    "más datos": 0.452,
+    "no pasa": 0.3
+   },
+   "elegida_es_la_real": 0.988
+  },
+  {
+   "caso": "una",
+   "K": 5,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.01984126984126984,
+   "pbo_mayor_0_2": 0.106,
+   "pbo_mayor_0_5": 0.022,
+   "sin_pbo": {
+    "pasa": 0.224,
+    "más datos": 0.48,
+    "no pasa": 0.296
+   },
+   "con_pbo": {
+    "pasa": 0.224,
+    "más datos": 0.48,
+    "no pasa": 0.296
+   },
+   "elegida_es_la_real": 0.972
+  },
+  {
+   "caso": "una",
+   "K": 10,
+   "sharpe_real": 1.0,
+   "sims": 500,
+   "pbo_mediana": 0.06349206349206349,
+   "pbo_mayor_0_2": 0.174,
+   "pbo_mayor_0_5": 0.032,
+   "sin_pbo": {
+    "pasa": 0.22,
+    "más datos": 0.456,
+    "no pasa": 0.324
+   },
+   "con_pbo": {
+    "pasa": 0.22,
+    "más datos": 0.456,
+    "no pasa": 0.324
+   },
+   "elegida_es_la_real": 0.948
+  },
+  {
+   "caso": "una",
+   "K": 2,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.0,
+   "pbo_mayor_0_2": 0.016,
+   "pbo_mayor_0_5": 0.004,
+   "sin_pbo": {
+    "pasa": 0.854,
+    "más datos": 0.126,
+    "no pasa": 0.02
+   },
+   "con_pbo": {
+    "pasa": 0.848,
+    "más datos": 0.132,
+    "no pasa": 0.02
+   },
+   "elegida_es_la_real": 1.0
+  },
+  {
+   "caso": "una",
+   "K": 3,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.0,
+   "pbo_mayor_0_2": 0.002,
+   "pbo_mayor_0_5": 0.0,
+   "sin_pbo": {
+    "pasa": 0.76,
+    "más datos": 0.196,
+    "no pasa": 0.044
+   },
+   "con_pbo": {
+    "pasa": 0.76,
+    "más datos": 0.196,
+    "no pasa": 0.044
+   },
+   "elegida_es_la_real": 0.998
+  },
+  {
+   "caso": "una",
+   "K": 5,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.0,
+   "pbo_mayor_0_2": 0.006,
+   "pbo_mayor_0_5": 0.002,
+   "sin_pbo": {
+    "pasa": 0.712,
+    "más datos": 0.252,
+    "no pasa": 0.036
+   },
+   "con_pbo": {
+    "pasa": 0.712,
+    "más datos": 0.252,
+    "no pasa": 0.036
+   },
+   "elegida_es_la_real": 0.998
+  },
+  {
+   "caso": "una",
+   "K": 10,
+   "sharpe_real": 1.5,
+   "sims": 500,
+   "pbo_mediana": 0.0,
+   "pbo_mayor_0_2": 0.022,
+   "pbo_mayor_0_5": 0.0,
+   "sin_pbo": {
+    "pasa": 0.72,
+    "más datos": 0.246,
+    "no pasa": 0.034
+   },
+   "con_pbo": {
+    "pasa": 0.72,
+    "más datos": 0.246,
+    "no pasa": 0.034
+   },
+   "elegida_es_la_real": 1.0
+  }
+ ]
+}
