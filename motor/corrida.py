@@ -106,7 +106,8 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
     # F3-07: N y dispersión de Sharpe se leen ANTES de cerrar ninguna variante del lote.
     ev = evaluar_lote(barras, salida["decisiones"], parametros, cortes, cfg,
                       n_antes=registro.intentos(con, conjunto),
-                      sharpes_antes=registro.sharpes_por_periodo(con, conjunto), walk_forward=walk_forward)
+                      sharpes_antes=registro.sharpes_por_periodo(con, conjunto), walk_forward=walk_forward,
+                      referencia=registro.es_referencia(con, hipotesis_id))
     for cid, inf in zip(ids, ev["corridas"]):
         estado = inf.pop("estado")
         registro.cerrar(con, cid, estado, inf, time.monotonic() - t0)
@@ -119,13 +120,16 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
 
 
 def evaluar_lote(barras, dec: dict, parametros: list[dict], cortes: list[int], cfg: dict, *, n_antes: int,
-                 sharpes_antes: list[float], walk_forward: bool | None = None) -> dict:
+                 sharpes_antes: list[float], walk_forward: bool | None = None, referencia: bool = False) -> dict:
     """Informes y veredictos de un lote de K variantes a partir de sus decisiones. No registra nada.
 
     F3-07: todas las variantes se evalúan con la misma N (`n_antes` + K) y la misma dispersión de
     Sharpe (las de antes más las K), así que el resultado no depende del orden. El walk-forward y el
     PBO del lote (con las variantes que pasan la prueba de truncamiento, si son al menos dos) se
     calculan antes y van al veredicto de cada variante.
+
+    Con `referencia` (familia marcada en el registro, F3-08) no hay veredicto: compararla consigo
+    misma no tiene sentido. El informe se calcula igual.
     """
     est = cfg["estadistica"]
     n = len(barras)
@@ -176,6 +180,9 @@ def evaluar_lote(barras, dec: dict, parametros: list[dict], cortes: list[int], c
     sd = float(np.std(srs, ddof=1)) if len(srs) > 1 else None
     for inf, cu in zip(informes, costos_unidad):
         inf["lote"] = lote
+        if referencia:
+            inf["veredicto"] = {"estado": "no aplica", "motivo": "es la referencia"}
+            continue
         inf["veredicto"] = veredicto.evaluar(
             inf, n_intentos=n_lote, sd_sharpes=sd, costo_unidad=cu, walk_forward=lote["walk_forward"],
             pbo=lote["pbo"]["pbo"] if lote["pbo"] else None)

@@ -3,6 +3,8 @@
 - hipotesis: se sella antes de su primera corrida y después no cambia (triggers).
 - corridas: cada corrida se anota al empezar (`en_curso`) y se cierra una sola vez.
 - aperturas: permiso de Lestard para leer el tramo reservado, una por hipótesis, de un solo uso.
+- familias_referencia: familias marcadas como referencia (comprar y mantener). Sus hipótesis no
+  reciben veredicto, pero sus corridas cuentan como intentos igual que las demás (F3-08).
 
 El número de intentos por conjunto de datos (para el DSR y las correcciones) sale de aquí.
 """
@@ -69,6 +71,16 @@ CREATE TABLE IF NOT EXISTS aperturas (
     abierta_utc TEXT NOT NULL,
     usada_en_corrida INTEGER REFERENCES corridas(id)
 );
+CREATE TABLE IF NOT EXISTS familias_referencia (
+    familia TEXT PRIMARY KEY,
+    motivo TEXT NOT NULL,
+    marcada_utc TEXT NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS familias_referencia_sin_cambios BEFORE UPDATE ON familias_referencia
+BEGIN SELECT RAISE(ABORT, 'una marca de referencia no cambia'); END;
+CREATE TRIGGER IF NOT EXISTS familias_referencia_sin_borrar BEFORE DELETE ON familias_referencia
+BEGIN SELECT RAISE(ABORT, 'una marca de referencia no se borra'); END;
+
 CREATE TRIGGER IF NOT EXISTS aperturas_sin_borrar BEFORE DELETE ON aperturas
 BEGIN SELECT RAISE(ABORT, 'las aperturas no se borran'); END;
 CREATE TRIGGER IF NOT EXISTS aperturas_un_uso BEFORE UPDATE ON aperturas
@@ -102,6 +114,19 @@ def sellar(con, familia: str, texto: str, autor: str) -> str:
     with con:
         con.execute("INSERT INTO hipotesis VALUES (?,?,?,?,?,?)", (hid, familia, texto, autor, _ahora(), h))
     return hid
+
+
+def marcar_referencia(con, familia: str, motivo: str) -> None:
+    """Marca una familia como referencia (sus hipótesis no reciben veredicto). Idempotente."""
+    if not motivo.strip():
+        raise ValueError("hace falta un motivo")
+    with con:
+        con.execute("INSERT OR IGNORE INTO familias_referencia VALUES (?,?,?)", (familia, motivo.strip(), _ahora()))
+
+
+def es_referencia(con, hipotesis_id: str) -> bool:
+    return con.execute("SELECT 1 FROM hipotesis h JOIN familias_referencia f ON f.familia = h.familia"
+                       " WHERE h.id=?", (hipotesis_id,)).fetchone() is not None
 
 
 def empezar(con, hipotesis_id: str, *, parametros: dict, datos: dict, conjunto: str, tramo: str,

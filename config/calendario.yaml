@@ -12,10 +12,14 @@
 #   ICE_2021: https://ir.theice.com/press/news-details/2021/NYSE-Group-Announces-2022-2023-and-2024-Holiday-and-Early-Closings-Calendar/default.aspx
 #   ICE_2024: https://ir.theice.com/press/news-details/2024/NYSE-Group-Announces-2025-2026-and-2027-Holiday-and-Early-Closings-Calendar/default.aspx
 #   NYSE:     https://www.nyse.com/markets/hours-calendars (cubre 2026-2028)
-#   DATOS:    sin comunicado oficial encontrado para 2016 y 2017 (las URL análogas de ICE dan 404).
-#             La fecha sale de los datos: es una sesión de 42 barras de 5 min (última a las 12:55)
-#             en lab_velas, y está en la lista de la H0002 (inspección del 2026-11-30). PENDIENTE de
-#             confirmar con una fuente oficial.
+#   NYSE_2016: "NYSE Group 2016 Holiday Calendar and Early Closings"
+#             https://s2.q4cdn.com/154085107/files/doc_news/archive/442a7c75-b606-4b5d-9853-2efa7d6634c3.pdf
+#   ICE_2016: "NYSE Group Announces 2017 Holiday and Early Closings Calendar" (2016-02-02)
+#             https://s2.q4cdn.com/154085107/files/doc_news/archive/b273f2b1-f4f0-46ae-b6ec-a64e35cd6b7e.pdf
+#   ICE_2016b: "NYSE Group announces 2018 and 2019 holiday and early closings calendar"
+#             https://ir.theice.com/press/news-details/2016/NYSE-Group-announces-2018-and-2019-holiday-and-early-closings-calendar/default.aspx
+#   (NYSE_2016, ICE_2016 e ICE_2016b los consultó Claude, claude.ai, el 2026-12-01; F3-08. Las tres
+#    fechas de 2016-2017 coinciden además con las sesiones de 42 barras de lab_velas.)
 
 desde: "2016-01-01"
 hasta: "2027-12-31"
@@ -24,11 +28,11 @@ cierre_anticipado_min: 780    # 13:00
 
 cierres_anticipados:
   # 2016
-  "2016-11-25": {motivo: viernes después de Acción de Gracias, fuente: DATOS}
+  "2016-11-25": {motivo: viernes después de Acción de Gracias, fuente: NYSE_2016 e ICE_2016}
   # 2016-07-03 domingo y 2016-12-24 sábado: sin cierre anticipado.
   # 2017
-  "2017-07-03": {motivo: víspera del 4 de julio, fuente: DATOS}
-  "2017-11-24": {motivo: viernes después de Acción de Gracias, fuente: DATOS}
+  "2017-07-03": {motivo: víspera del 4 de julio, fuente: ICE_2016}
+  "2017-11-24": {motivo: viernes después de Acción de Gracias, fuente: ICE_2016 e ICE_2016b}
   # 2017-12-24 domingo: sin cierre anticipado.
   # 2018
   "2018-07-03": {motivo: víspera del 4 de julio, fuente: ICE_2017}

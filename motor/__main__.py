@@ -62,6 +62,7 @@ def cmd_comprar_y_mantener(a):
     con = registro.abrir()
     hid = registro.sellar(con, "referencia", f"Comprar y mantener {a.simbolo} {a.marco} en el tramo de trabajo "
                           "(control del motor: el total encadenado debe ser precio final / inicial - 1)", "motor")
+    registro.marcar_referencia(con, "referencia", "comprar y mantener: la vara con la que se compara toda estrategia")
     b = datos.cargar(a.simbolo, a.marco)
     r = corrida.ejecutar(hid, RAIZ / "motor" / "estrategias" / "comprar_y_mantener.py", b, [{}],
                          tramo="trabajo", con=con, walk_forward=False)

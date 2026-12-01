@@ -532,3 +532,28 @@ def test_calendario_cuadra_con_spy_5min():
     f = b.fecha
     ult = np.r_[f[1:] != f[:-1], True]
     assert int(np.sum(b.cierre_min[ult] == 780)) == 16
+
+
+# ------------------------------------------------------------------------ F3-08: la referencia
+
+def test_la_referencia_no_recibe_veredicto_pero_cuenta(con):
+    b = B(simulacion.mercado_sin_ventaja(1500, semilla=9))
+    h = registro.sellar(con, "referencia", "comprar y mantener", "motor")
+    assert not registro.es_referencia(con, h)
+    registro.marcar_referencia(con, "referencia", "la vara de comparación")
+    registro.marcar_referencia(con, "referencia", "otra vez: no cambia nada")
+    assert registro.es_referencia(con, h)
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("DELETE FROM familias_referencia")
+    with pytest.raises(sqlite3.IntegrityError):
+        con.execute("UPDATE familias_referencia SET motivo='x'")
+    r = corrida.ejecutar(h, ESTR / "comprar_y_mantener.py", b, [{}], tramo="simulado", con=con,
+                         ejecutor=corrida.ejecutor_local, walk_forward=False)
+    assert r["corridas"][0]["veredicto"] == {"estado": "no aplica", "motivo": "es la referencia"}
+    assert registro.intentos(con, "simulado:SIM/1Day") == 1                # sigue contando como intento
+    # Otra familia con la misma estrategia sí recibe veredicto: decide la marca, no el archivo.
+    h2 = registro.sellar(con, "otra", "comprar y mantener con otro nombre", "test")
+    r = corrida.ejecutar(h2, ESTR / "comprar_y_mantener.py", b, [{}], tramo="simulado", con=con,
+                         ejecutor=corrida.ejecutor_local, walk_forward=False)
+    assert "estado_que_daria" in r["corridas"][0]["veredicto"]
+    assert registro.intentos(con, "simulado:SIM/1Day") == 2
