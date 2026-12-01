@@ -24,7 +24,7 @@ no_pasa:                             # cualquiera de estos
 estados: >-
   "pasa": cumple TODOS los criterios de arriba; puede pedir una apertura del tramo reservado.
   "no pasa": mira el futuro o cae en cualquiera de las condiciones de no_pasa; se archiva.
-  "más datos": todo lo demás (prometedora pero no concluyente: por ejemplo DSR entre 0.5 y 0.95,
+  "más datos": todo lo demás (prometedora pero no concluyente: por ejemplo DSR entre 0.5 y 0.90,
   años por debajo de Y_min o IC que toca el cero). No entra a paper. Puede reevaluarse cuando haya
   más historia, y esa reevaluación cuenta como un intento más en el registro.
 
