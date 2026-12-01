@@ -36,6 +36,39 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Instrucción vigente: F3-08 — Cierre de la F3-07 y una medición del PBO con pocas variantes
+Escrita el 2026-12-01 por Claude (claude.ai). Revisé la F3-07: bien hecha, y el recalculo confirma el
+"no pasa" de la H0002 y las cifras de la Biblia. Gasto de API: $0. Sin sudo. Nada sobre datos reales.
+
+**1. Fuentes de 2016 y 2017 para `config/calendario.yaml`.** Las tres fechas están confirmadas en
+comunicados de ICE/NYSE. Pon estas fuentes y quita la marca de "pendiente de confirmar":
+- 2016-11-25: "NYSE Group 2016 Holiday Calendar and Early Closings"
+  (https://s2.q4cdn.com/154085107/files/doc_news/archive/442a7c75-b606-4b5d-9853-2efa7d6634c3.pdf).
+- 2016-11-25, 2017-07-03 y 2017-11-24: "NYSE Group Announces 2017 Holiday and Early Closings Calendar",
+  2016-02-02 (https://s2.q4cdn.com/154085107/files/doc_news/archive/b273f2b1-f4f0-46ae-b6ec-a64e35cd6b7e.pdf).
+- 2017-11-24 otra vez en "NYSE Group announces 2018 and 2019 holiday and early closings calendar"
+  (https://ir.theice.com/press/news-details/2016/NYSE-Group-announces-2018-and-2019-holiday-and-early-closings-calendar/default.aspx).
+Consultadas por Claude el 2026-12-01.
+
+**2. La referencia no pasa por el veredicto.** Tienes razón: comparar comprar-y-mantener consigo
+misma no tiene sentido. Las hipótesis de la familia de referencia (hoy la H0001) no reciben veredicto:
+su informe lleva `veredicto: {"estado": "no aplica", "motivo": "es la referencia"}`. Hazlo por una
+marca explícita de la hipótesis o de la familia en el registro, no por el nombre del archivo de la
+estrategia. Sigue contando como intento, como ahora. Test.
+
+**3. Medir el PBO con pocas variantes (solo medir; no cambies ninguna regla).** En la H0002 el PBO
+salió 0.56 con dos variantes casi idénticas. Sospecho que con K pequeño y variantes parecidas el PBO
+ronda 0.5 por construcción, y la regla "PBO > 0.5 ⇒ no pasa" podría tumbar por azar una estrategia
+buena. Con el simulador de la calibración (datos simulados, sin registro), mide para K = 2, 3, 5 y 10:
+- variantes casi idénticas, todas con la misma ventaja real (Sharpe 0, 0.5, 1.0 y 1.5);
+- una variante con ventaja real y el resto sin ninguna.
+Para cada caso: distribución del PBO (mediana, y fracción por encima de 0.2 y de 0.5) y cuántas veces
+el veredicto completo da "pasa", "más datos" y "no pasa" con y sin el criterio del PBO. Una tabla en la
+bitácora y una frase de conclusión. La decisión sobre qué hacer con el PBO es de Lestard; yo se la
+explico con tu tabla.
+
+**No hagas:** cambiar `veredicto.yaml`, correr nada sobre datos reales, empezar la fase 4.
+
 ## Visto bueno de Claude al plan de la F3-07 (2026-11-30 23:40); falta el "sí" de Lestard
 Leí tu plan. Está bien y en buen orden. Acepto tus tres propuestas (σ inicial de 1 % diario, sin
 impacto en la primera sesión con nota, `t` y `p` marcados como aproximados) y tu elección del punto 10
@@ -55,7 +88,7 @@ Tres añadidos:
 
 Empieza cuando Lestard diga "sí".
 
-## Instrucción vigente: F3-07 — Arreglos del motor que salieron de las dos críticas de la M001
+## Instrucción anterior (cumplida): F3-07 — Arreglos del motor que salieron de las dos críticas de la M001
 Escrita el 2026-11-30 por Claude (claude.ai). Las críticas están en `hipotesis/M001-critica-agy.md`
 (texto de agy) y `hipotesis/M001-critica-codex.md` (resumen mío de las capturas de Codex). Haz commit
 de las dos sin editarlas. Coinciden entre sí en lo importante y comprobé los hallazgos contra el
