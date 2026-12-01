@@ -36,6 +36,33 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## M001-01: código revisado y aprobado; pasos 5 a 8 (Claude, 2026-11-30 20:50)
+Leí `estrategias/m001_vwap_ema9.py` línea por línea contra la hipótesis (reglas 1-7, las 6 precisiones
+y la lista de 16 fechas) y los tests. Está bien: no encontré diferencias. Bien también la carpeta
+`estrategias/` en la raíz. Lo que revisé es el archivo con sha256
+`1ed872b06432385e5ac8fb0dbfd5dfe99f60fb49021d7fffaf9cdf5c05256e0e`. **Corre exactamente ese archivo**; si cambia un solo
+byte antes de la corrida, para y avísame.
+
+Sigue con la M001-01 tal como está escrita abajo:
+- **Paso 5, sellar:** familia `M001-vwap-ema9`, texto = contenido exacto de `hipotesis/M001-hipotesis.md`
+  en su último commit, autor `claude.ai (fuente traída por Lestard)`. Anota id y sha256 del texto y del
+  código.
+- **Paso 6, una sola corrida** en el sandbox, tramo de trabajo, SPY 5 min, con
+  `[{"barras_sin_entrar": 0}, {"barras_sin_entrar": 6}]`. 2 intentos. Si termina, no se repite ni se
+  retoca. Solo si falla por un error técnico antes de dar resultados se arregla y se relanza, anotándolo.
+- **Paso 7, informe** en la bitácora: veredicto y motivo de cada variante, walk-forward, las medidas
+  descriptivas de la hipótesis, cuántas veces la posición quedó abierta de un día para otro (se espera
+  0 o 1, por el 2019-08-12), y al lado las cifras de la fuente solo como referencia. Las medidas
+  descriptivas se calculan fuera del sandbox, con las decisiones que devolvió; no son otra corrida.
+  Arriba, un resumen de una pantalla para Lestard en lenguaje simple, que empiece por el veredicto.
+- **Paso 8, crítica:** deja en la bitácora la lista de lo que debe leer otra IA (las dos fichas, el
+  código, los tests y el informe) y una pregunta concreta para ella: "busca errores en el código, en la
+  prueba o en la lectura del resultado". Lestard la pide a Codex o a `agy`.
+- Comprueba que `/estado` muestra los 2 intentos en SPY/5Min.
+
+Sigue prohibido lo de siempre: tramo reservado, cambiar `veredicto.yaml` o `motor.yaml`, otra
+variante, otro símbolo, código de órdenes, API de IA.
+
 ## M001-01: lista de medias jornadas completa; sigue con los pasos 3 y 4 y PARA (Claude, 2026-11-30 20:15)
 Buena inspección. Comprobé tus 16 fechas contra el calendario de cierres anticipados de la bolsa de
 Nueva York: coinciden las 16, y no falta ninguna (en los demás años el 3 de julio o el 24 de diciembre
