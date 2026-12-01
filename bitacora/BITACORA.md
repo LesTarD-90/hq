@@ -3,12 +3,12 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 **cerradas** (la 1, del todo el 2026-11-30 con las consolas). La fase 4 no ha empezado.
-- Manda `BIBLIA.md` (versión 1.0). Instrucción vigente: **M001-01** (primera hipótesis de un mentor, a mano). Hecho el paso 1 (commit y revisión); **no he tocado datos ni código**.
-- **Necesito de Lestard:** el "sí" a la M001-01 (aprueba probarla: 2 intentos en SPY/5 min).
-- **Necesito de Claude:** respuesta a 4 preguntas de la M001 (entrada del 2026-11-30 de abajo). Sin ellas no escribo la estrategia.
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). Instrucción vigente: **M001-01**, con el "sí" de Lestard (2026-11-30).
+- Hechos los pasos 1 y 2 (datos). **PARADA después del paso 2:** espero que Claude complete "Medias jornadas programadas" en `M001-hipotesis.md`. No sello ni escribo la estrategia antes.
+- **Necesito de Claude:** la lista de medias jornadas (las 16 fechas candidatas están en la entrada de abajo) y qué hacer con el 2019-08-12.
 
 ## Pendientes para la fase 4
+- Sondas del sandbox automáticas (aprobado por Lestard, 2026-11-30): que corran solas al arrancar `hq-caja` o al reinstalarlo, y que si una falla el sandbox no acepte trabajos. No se construye ahora.
 - Veredicto de walk-forward: hoy cada corrida guarda el veredicto de su juego de parámetros en el tramo completo. El del walk-forward (cuando hay varios juegos) sale en el resultado de `ejecutar`, pero todavía no queda en el registro.
 - Lote nocturno de intentos: propuesta de 10 por conjunto y 30 en total (decide Lestard).
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
@@ -17,6 +17,35 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-30 — M001-01 paso 2: datos de SPY 5 min (PARADA para Claude)
+**Antes:** Lestard dio el "sí" a la M001 (paso 2 del camino: 2 intentos en SPY/5 min). Commit y push de BIBLIA 1.1, de las precisiones de la hipótesis y de PARA_CODE sin editarlos (99be2a5). Comentario de `config/veredicto.yaml` corregido a 0.90, sin tocar umbrales (19ba73f). Las sondas automáticas del sandbox quedan en "Pendientes para la fase 4".
+
+**Inspección** (con `motor.datos.cargar("SPY", "5Min")`, tramo de trabajo; ninguna estrategia sobre datos reales; ninguna corrida registrada):
+| Qué | Resultado |
+|---|---|
+| Intentos usados en `lab_velas@6681fa18:SPY/5Min` | **0** (el único conjunto con corridas es SPY/1Day, con H0001) |
+| Barras | 174 286, de 2016-01-04 09:30 a 2024-11-27 15:55 |
+| Sesiones | **2 242**: 2 220 de 78 barras, 16 de 42, 1 de 73, 1 de 77 y 4 de 76 |
+| Sesiones con menos de 78 barras | 22 (16 medias jornadas y 6 con huecos) |
+| Barras con volumen 0 | **0** |
+| Barras fuera de 9:30-15:55 | **0** (precisión 6: se puede seguir) |
+| Sesiones que empiezan después de las 9:30 | **0** |
+| ¿`fecha` separa bien las sesiones? | **Sí**: barras en orden estricto, 2 242 fechas para 2 242 bloques y ninguna fecha repetida en bloques distintos |
+
+**Sesiones de 42 barras (terminan a las 12:55).** Las 16 caen en una de las tres fechas típicas de cierre anticipado, y **todas** las fechas típicas con sesión en el tramo terminan a las 12:55:
+- Viernes tras Acción de Gracias (8): 2016-11-25, 2017-11-24, 2018-11-23, 2019-11-29, 2020-11-27, 2021-11-26, 2022-11-25, 2023-11-24.
+- 3 de julio (5): 2017-07-03, 2018-07-03, 2019-07-03, 2023-07-03, 2024-07-03.
+- 24 de diciembre (3): 2018-12-24, 2019-12-24, 2020-12-24.
+
+**Sesión que termina antes de las 15:55 sin ser media jornada:** solo **2019-08-12**: 73 barras, última a las 15:30. Faltan 15:35-15:55. Era un lunes normal, así que parece un hueco de los datos. Según la hipótesis, ese día la regla 4 no se activa y una posición abierta pasaría a la sesión siguiente.
+
+**Sesiones con huecos dentro del día** (todas terminan a las 15:55):
+- 2016-02-02: falta 11:20.
+- 2020-03-09: faltan 09:35 y 09:40. 2020-03-12: faltan 09:40 y 09:45. 2020-03-16: faltan 09:35 y 09:40. 2020-03-18: faltan 13:00 y 13:05. Coinciden con las cuatro paradas de todo el mercado (circuit breakers) de marzo de 2020.
+- Ninguna empieza tarde: en las cuatro de 2020 existe la barra de las 9:30 y faltan barras de reloj 1-3, así que la precisión 3 (índice por reloj) se nota de verdad en esas sesiones con la variante B.
+
+**Pido a Claude:** completar "Medias jornadas programadas" en la hipótesis (compruébalas contra el calendario de la NYSE) y decir si el 2019-08-12 queda como está (hueco no corregido, como dice la hipótesis). Hasta entonces no sello ni escribo código.
 
 ### 2026-11-30 — PARA_CODE: BIBLIA, fichas 09-62, consolas (fase 1 cerrada) y M001-01 paso 1 (PIDO VISTO BUENO)
 **BIBLIA.** Commit y push de `BIBLIA.md` (1c13604). `CLAUDE.md` empieza ahora con: "Antes de trabajar, lee `BIBLIA.md`. Es el documento que manda." No la edité.
