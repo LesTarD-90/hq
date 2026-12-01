@@ -3,9 +3,10 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). **M001-01 hecha hasta el paso 7**: H0002 sellada, una corrida (2 intentos), veredicto **"no pasa" en las dos variantes**. `/estado`: intentos SPY/5Min 2 / 397.
-- **Necesito de Lestard:** pedir la crítica (paso 8) a Codex o a `agy`, en solo lectura, con el texto de la entrada de abajo.
-- Nada más en marcha. No empiezo la fase 4 ni otra hipótesis sin instrucción.
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). **M001-01 cerrada**: H0002 sellada, una corrida (2 intentos), veredicto **"no pasa" en las dos variantes**; críticas de `agy` y de Codex recibidas. `/estado`: intentos SPY/5Min 2 / 397.
+- **F3-07 (arreglos del motor por las críticas): plan escrito abajo, sin tocar código.**
+- **Necesito de Lestard:** un "sí" al plan de la F3-07 (y, si quiere, cambiar alguna de las elecciones marcadas como *propuesta*).
+- No empiezo la fase 4 ni otra hipótesis sin instrucción.
 
 ## Pendientes para la fase 4
 - Sondas del sandbox automáticas (aprobado por Lestard, 2026-11-30): que corran solas al arrancar `hq-caja` o al reinstalarlo, y que si una falla el sandbox no acepte trabajos. No se construye ahora.
@@ -17,6 +18,43 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-30 — F3-07: plan de arreglos del motor (PIDO el "sí" de Lestard; no toqué código)
+Leí la F3-07 de `PARA_CODE.md` y el código que nombra. Hice commit de `hipotesis/M001-critica-agy.md` y `hipotesis/M001-critica-codex.md` sin editarlas, y de la nota de corrección de Claude en `hipotesis/M001-fuente.md`. **No toqué `motor/`, `config/` ni tests.** Gasto de API: $0. **No hace falta sudo** (ver B). La H0002, su registro y `estrategias/m001_vwap_ema9.py` no se tocan.
+
+**A. Motor** (cada punto con su test en datos simulados)
+1. `config/motor.yaml`: 5Min → `eleccion: 39312`, `operacion: 9828`. Test: para cada marco, ventana ÷ barras por sesión (1 o 78) = 504 y 126.
+2. `corrida.ejecutar` le pasa `sigma` y `valor_dia` a `backtest.walk_forward` (llegan a `correr` por `**kw`), y el costo del borde de bloque usa `sigma[b]` y `valor_dia[b]` de esa barra. Test: con una sola variante, el walk-forward da lo mismo que `correr` en las barras fuera de muestra, también con impacto.
+3. `_sigma_y_valor` reescrita **por sesiones**, igual para diario e intradía (en diario cada barra es una sesión):
+   - Volatilidad: EWMA 0.94 por día sobre retornos de cierre a cierre de sesiones ya terminadas. Arranca con una constante nueva de `motor.yaml` (*propuesta*: `costos.sigma_inicial_diaria: 0.01`, 1 % diario). Cada barra de la sesión d usa solo cierres hasta la sesión d−1. Se quita el escalado `√78` barra a barra.
+   - Valor negociado por día: suma de precio × volumen de cada sesión; cada barra usa la media de las 20 sesiones completas anteriores (o de las que haya, si son menos). *Propuesta* para las barras de la primera sesión, que no tienen pasado: sin impacto (`valor_dia = inf`), con una nota en el informe. Con $10 000 de capital el impacto en SPY es de centésimas de pb, así que esto no mueve nada.
+   - Efecto en diario: hoy la barra 0 usa su propio volumen (un dato del futuro pequeño); con esto desaparece.
+   - Tests: de truncamiento para los dos arrays (`_sigma_y_valor(barras.hasta(t))` = prefijo del completo); valores a mano en una serie de 3 sesiones.
+4. Veredicto: `costo_unidad` = costos totales ÷ rotación total de esa corrida (spread, impacto, comisión y cargos de venta). Test con costos conocidos.
+5. Lote: primero se calculan los informes de todas las variantes; después, el veredicto de cada una con N = intentos cerrados antes + K del lote, y la dispersión de Sharpe con las K incluidas; al final se cierran los registros. Test: invertir el orden de las variantes da los mismos veredictos y el mismo DSR.
+6. Walk-forward y PBO antes del veredicto, cuando hay más de una variante. **El PBO ya está programado** (`metricas.pbo`, CSCV de la ficha 58: 10 bloques → 252 particiones), pero `corrida.ejecutar` no lo llamaba. Lo conecto sobre la matriz (barras × variantes) de retornos netos, con `estadistica.pbo_bloques: 10` en `motor.yaml`. El mismo walk-forward y el mismo PBO van al veredicto de cada variante del lote. Así el walk-forward también queda en el registro (resuelve el pendiente de la fase 4 que lo decía).
+7. `backtest.correr`: si la última posición mantenida no es 0, se cobra el costo de cerrarla en la última barra (con su `sigma` y `valor_dia`), con nota. `scripts/m001_medidas.py`: una operación que sigue abierta al final no cuenta como cerrada; sale aparte como "abierta al final".
+8. Bootstrap de bloques: parámetro nuevo `grupos` (la sesión de cada periodo). En intradía el bloque son `round(sesiones^(1/3))` sesiones enteras consecutivas; en diario queda como está. Se aplica a `resumen`, `kelly`, `caida_y_exposicion` y `frente_a_referencia` (este sigue pareado: las mismas sesiones en las dos series).
+9. Alfa: su IC 95 % sale del mismo bootstrap pareado (beta y alfa por remuestra). **Quito `alfa_t`.** El `t` y el `p` del informe (sobre el retorno medio) tienen el mismo problema: *propuesta*, marcarlos como "aproximado, sin corregir autocorrelación" sin quitarlos.
+10. **Elijo:** cambiar `acierto` por `acierto_barras_invertidas` = proporción de barras con posición ≠ 0 cuyo retorno neto es positivo (usa `posicion`). Sin IC: es descriptivo.
+
+**B. Calendario de sesiones**
+- `config/calendario.yaml`: cierres anticipados programados de la NYSE de 2016 a 2027 (13:00), cada año con su fuente (URL y fecha de consulta, de la página de la NYSE o de sus avisos). Lo armo con fuentes, no de memoria, y lo marco para que lo revise Claude.
+- `Barras` y `BarrasCaja` llevan un campo nuevo `cierre_min` (int16, minutos desde medianoche de Nueva York del cierre programado de la sesión de cada barra: 960 o 780). `datos.cargar` lo llena desde el calendario; si una sesión cae fuera de 2016-2027, error. `hasta(n)` lo recorta y `a_npz` lo manda a la caja.
+- Comprobación al cargar: toda sesión cuya última barra empiece a las 12:55 debe estar en el calendario y al revés (avisa con la lista si no).
+- **Sin sudo:** la caja importa `motor/caja.py` desde `/home/hq/HQ/motor` (montado en solo lectura), y los helpers de `/usr/local/lib/hq-caja/` solo revisan nombres y tamaños de archivo, no las claves del `datos.npz`. Un array más no los toca. `BarrasCaja` acepta que falte (para trabajos viejos).
+
+**C. Tests de la M001** (el sha256 de la estrategia se comprueba igual antes y después): (l) prefijo entero; (d) posición abierta antes de la última barra en al menos un caso; (a) su precondición; los cuatro nuevos (reglas 2, 5 y 6, y precisión 4); `test_solo_numpy…` reescrito con `ast` para ver todos los módulos de `import a, b` y permitir la biblioteca estándar (`sys.stdlib_module_names`).
+
+**D. Recalculo informativo** con `scripts/m001_recalculo.py` en homelab2, sobre el `decisiones.npz` del trabajo `20261201032253-b24f4ae1`: informe de A y B, walk-forward, PBO y veredicto con N = 2. No registra nada. Si alguna variante dejara de ser "no pasa", paro y aviso antes de escribir nada más.
+
+**E.** Nota de corrección añadida a la entrada de la M001 (sin reescribir la original) con los seis puntos de la F3-07.
+
+**F.** Suite completa y `verificar`; en la bitácora, qué cambió, tabla original frente al recalculo, y si hay que repetir la calibración de la F3-06 y por qué.
+
+**Orden:** A1, A2, A3, A7 (costos) → A4, A5, A6 (veredicto) → A8, A9, A10 (estadística) → B → C → suite → D → E → F. Un commit por bloque.
+
+**Pido a Lestard:** "sí" al plan. Las tres *propuestas* (σ inicial 1 % diario, sin impacto en la primera sesión, `t`/`p` marcados en vez de quitados) se pueden cambiar.
 
 ### 2026-11-30 — M001-01 pasos 5 a 8: H0002 sellada, una corrida, veredicto "no pasa" (PIDO la crítica a Lestard)
 **Resumen para Lestard (una pantalla).**
