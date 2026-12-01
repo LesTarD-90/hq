@@ -84,8 +84,22 @@ La longitud 9 de la EMA no se varía. Cualquier otro cambio es una hipótesis nu
   ganancia y pérdida promedio, y costo de equilibrio.
 
 ## Medias jornadas programadas (lista fija)
-PENDIENTE: la completa Claude (claude.ai) con las fechas que reporte Claude Code en el paso 2 de la
-M001-01, comprobadas contra el calendario de la bolsa. **Sin esta lista el archivo no se sella.**
+Cierres anticipados de la bolsa de Nueva York (13:00) dentro del tramo de trabajo. Son 16. Todas las
+publica la bolsa con meses de antelación, así que usarlas no es mirar el futuro. Coinciden una por una
+con las 16 sesiones de 42 barras que hay en los datos (inspección del 30-nov, sin gastar intentos).
+
+| Motivo | Fechas |
+|---|---|
+| Viernes después de Acción de Gracias (8) | 2016-11-25, 2017-11-24, 2018-11-23, 2019-11-29, 2020-11-27, 2021-11-26, 2022-11-25, 2023-11-24 |
+| Víspera del 4 de julio (5) | 2017-07-03, 2018-07-03, 2019-07-03, 2023-07-03, 2024-07-03 |
+| Nochebuena (3) | 2018-12-24, 2019-12-24, 2020-12-24 |
+
+En esas fechas la última barra es la de inicio 12:55. En cualquier otra fecha, la de inicio 15:55.
+
+**Hueco conocido: 2019-08-12.** Los datos de ese día terminan en la barra de las 15:30 (faltan cinco
+barras). No es media jornada. Se deja como está: ese día la regla 4 no se activa y, si la posición es 1
+al cierre de las 15:30, sigue abierta hasta que la regla 3 o la regla 4 la cierren en la sesión
+siguiente. Se reporta si ocurrió.
 
 ## Expectativa anotada antes de mirar
 "No pasa" en las dos variantes: por costos y por no estar comprada de noche.

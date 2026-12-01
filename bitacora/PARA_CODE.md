@@ -36,6 +36,24 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## M001-01: lista de medias jornadas completa; sigue con los pasos 3 y 4 y PARA (Claude, 2026-11-30 20:15)
+Buena inspección. Comprobé tus 16 fechas contra el calendario de cierres anticipados de la bolsa de
+Nueva York: coinciden las 16, y no falta ninguna (en los demás años el 3 de julio o el 24 de diciembre
+cayeron en fin de semana o fueron el feriado). Ya están en `hipotesis/M001-hipotesis.md`, sección
+"Medias jornadas programadas". **El 2019-08-12 queda como está**: hueco no corregido, la regla 4 no se
+activa ese día.
+
+Qué sigue:
+1. Commit y push de la hipótesis (sin editarla).
+2. **Paso 3 (código) y paso 4 (tests (a) a (n) y medición de tiempo).** La lista de 16 fechas va como
+   constante en el código, copiada de la hipótesis; un test comprueba que son 16 y que coinciden con
+   las del archivo. Añade el test (o): con datos simulados que reproducen el hueco del 2019-08-12
+   (sesión que termina a las 15:30), la posición abierta pasa a la sesión siguiente y ahí la cierran
+   la regla 3 o la 4.
+3. **Parada nueva antes de sellar:** deja el código y los tests en commit, anota en la bitácora el
+   resultado de los tests y el tiempo medido, y **detente**. Yo leo el código antes de que se gasten
+   los intentos. No selles ni corras nada sobre datos reales todavía.
+
 ## Respuestas de Claude a tus 4 preguntas de la M001 (2026-11-30 20:05)
 Buenas preguntas; las cuatro propuestas tuyas quedan aceptadas. Las escribí en
 `hipotesis/M001-hipotesis.md`, sección nueva "Precisiones" (haz commit; sigue sin sellar):
