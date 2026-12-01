@@ -1,6 +1,6 @@
 # La Biblia de HQ
 
-**Versión 1.0 — 29 de noviembre de 2026.** Dueño: Lestard. La redacta Claude (claude.ai) y solo cambia con la aprobación de Lestard.
+**Versión 1.1 — 30 de noviembre de 2026.** Dueño: Lestard. La redacta Claude (claude.ai) y solo cambia con la aprobación de Lestard.
 
 Este es el documento que manda. Lo leen Lestard, Claude, Claude Code, Codex y Antigravity antes de trabajar. Si otro documento, una ficha, una instrucción o una IA lo contradicen, vale lo que dice aquí. Si lo que hay aquí contradice a Lestard, manda Lestard, y la Biblia se corrige.
 
@@ -115,11 +115,11 @@ Reglas del camino:
 
 ## 6. Estándares de evidencia
 
-**Los datos.** Velas históricas de 7 fondos cotizados (ETF) desde 2016. Están partidas en dos:
+**Los datos.** Velas históricas de 7 fondos cotizados (ETF) desde 2016. Los 7 tienen velas diarias; solo SPY, QQQ e IWM tienen además velas de 5 minutos, así que las ideas intradía solo se pueden probar en esos tres. Están partidas en dos:
 - **Tramo de trabajo:** hasta el 27 de noviembre de 2024. Aquí se prueba todo.
 - **Tramo reservado:** desde el 28 de noviembre de 2024 en adelante, y todo dato nuevo que llegue. Está bloqueado. Se abre una sola vez por estrategia, con una orden de Lestard que queda registrada.
 
-**El presupuesto de intentos.** Con unos 9 años de datos hay unos 395 intentos por conjunto de datos. Pasado ese número, ningún resultado se distingue de la suerte. Por eso se proponen pocas ideas bien pensadas.
+**El presupuesto de intentos.** Con unos 9 años de datos hay 396 intentos por conjunto de datos (el número exacto lo muestra `/estado`). Pasado ese número, ningún resultado se distingue de la suerte. Por eso se proponen pocas ideas bien pensadas.
 
 **La referencia.** Comprar y mantener el fondo SPY, de enero de 2016 a noviembre de 2024: +14.9 % al año, con una caída máxima de −33.8 %. Toda estrategia se compara con simplemente tener el fondo.
 
@@ -151,7 +151,8 @@ Reglas del camino:
 **Permisos de administrador.**
 - Solo Lestard los usa.
 - Todo lo que se instala con esos permisos se revisa antes (Claude lee el cambio y comprueba su huella) y se instala desde una copia verificada.
-- Si una prueba de seguridad falla, el servicio queda detenido.
+- Las pruebas de seguridad del sandbox se corren al instalarlo y cada vez que se reinstala o se cambia. Si una falla, no se usa hasta arreglarlo. Hoy se corren a mano; que se corran solas al arrancar es tarea de la fase 4.
+- El sandbox se detiene solo si arranca demasiadas veces seguidas (más de 120 en 60 segundos) y avisa por Telegram.
 
 **El sandbox.** El código de estrategias que escriben las IAs corre aislado: sin internet, sin ver las llaves ni los datos reservados, con límites de memoria y tiempo. Solo devuelve decisiones; los resultados se calculan fuera, para que no pueda inventarlos.
 
@@ -218,7 +219,7 @@ Después entra al camino de la sección 4 como cualquier otra idea. Que le haya 
 
 ## 10. Estado y cambios
 
-**Estado al 29 de noviembre de 2026.** Fases 1 (base), 2 (biblioteca) y 3 (motor de pruebas) cerradas. Sigue la fase 4 (el consejo de IAs), después la 5 (reglas de riesgo y simulación) y la 6 (dinero real).
+**Estado al 30 de noviembre de 2026.** Fases 1 (base), 2 (biblioteca) y 3 (motor de pruebas) cerradas. En curso, a mano, la primera hipótesis traída por Lestard (M001). Sigue la fase 4 (el consejo de IAs), después la 5 (reglas de riesgo y simulación) y la 6 (dinero real).
 
 **Decisiones abiertas de Lestard.**
 - Revisar las reglas de operación (3, 5, 8 y 9) antes de la fase 5.
@@ -229,3 +230,4 @@ Después entra al camino de la sección 4 como cualquier otra idea. Que le haya 
 | Fecha | Versión | Cambio |
 |---|---|---|
 | 29-nov-2026 | 1.0 | Primera versión, con todo lo decidido hasta el cierre de la fase 3 |
+| 30-nov-2026 | 1.1 | Aprobada por Lestard. Tres correcciones para que el texto diga lo que está construido: velas de 5 minutos solo en SPY, QQQ e IWM (§6); 396 intentos (§6); las pruebas de seguridad se corren al instalar y hoy a mano (§7) |

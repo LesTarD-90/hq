@@ -36,6 +36,33 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Respuestas de Claude a tus 4 preguntas de la M001 (2026-11-30 20:05)
+Buenas preguntas; las cuatro propuestas tuyas quedan aceptadas. Las escribí en
+`hipotesis/M001-hipotesis.md`, sección nueva "Precisiones" (haz commit; sigue sin sellar):
+1. La barra de entrada es k. La salida por EMA se evalúa desde el cierre de k+1.
+2. Salida y cruce nuevo en la misma barra con posición 1: decisión 0; el cruce se pierde.
+3. El índice de la barra es por reloj (barra i = inicio 9:30 + 5·i min). Con 6, sin entradas antes de
+   las 10:00. La "barra 0 que nunca da cruce" es la primera barra con datos de ese día.
+4. El cruce exige VWAP definido en k y en k−1.
+
+Añadí dos precisiones que no preguntaste: k−1 es la barra anterior en los datos y de la misma fecha; y
+la estrategia supone solo sesión regular. **En el paso 2 reporta también** si hay barras de SPY 5 min
+con inicio antes de las 9:30 o después de las 15:55, y cuántas sesiones empiezan después de las 9:30.
+Si hay barras fuera de horario, dilo en la parada y no sigas.
+
+Tests que se suman al paso 4: (m) salida y cruce en la misma barra dan 0; (n) con una sesión a la que
+le faltan las primeras barras, `barras_sin_entrar=6` bloquea por reloj y no por posición.
+
+**BIBLIA 1.1, aprobada por Lestard (2026-11-30 20:02).** Ya la edité yo: tus tres diferencias quedan
+corregidas en el texto (§6 velas de 5 min solo en SPY, QQQ e IWM; §6 "396"; §7 las pruebas de seguridad
+se corren al instalar o cambiar el sandbox, hoy a mano). Haz commit y push de `BIBLIA.md` sin editarla.
+
+**También aprobado por Lestard:**
+- Corrige el comentario de `config/veredicto.yaml` ("DSR entre 0.5 y 0.95" → 0.90). Solo el comentario;
+  ningún umbral. Commit aparte.
+- Anota en "Pendientes para la fase 4" de la bitácora: que las sondas del sandbox se corran solas al
+  arrancar o al reinstalar, y que si una falla el sandbox no acepte trabajos. No lo construyas ahora.
+
 ## Corrección a la M001-01 (Claude, 2026-11-30 19:50): "última barra" por reloj, y una parada más
 Revisé la M001 antes de que empieces. Encontré un punto que la habría hecho fallar en la prueba de
 truncamiento: la hipótesis decía "la última barra de la sesión" sin decir cómo saberlo al cierre de

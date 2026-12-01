@@ -49,6 +49,21 @@ Todo se decide al cierre de la barra k, con datos hasta k. El motor aplica la po
 6. **Cruce bajista:** no abre nada (sin cortos). No es una salida por sí mismo.
 7. La posición solo vale 0 o 1. No hay toma de ganancia, ni stop en porcentaje, ni tamaño variable.
 
+## Precisiones (30-nov, antes de sellar; responden a 4 preguntas de Claude Code)
+1. **Barra de entrada.** Es k, la barra en cuyo cierre se decide el 1. La salida por EMA (regla 3) se
+   evalúa desde el cierre de k+1. En la propia k no se evalúa: se entra aunque `c[k] < EMA[k]`.
+2. **Salida y cruce nuevo en la misma barra.** Con posición 1, si en k se cumple `c[k] < EMA[k]` y además
+   hay cruce alcista, la decisión es 0. La salida manda y ese cruce se pierde.
+3. **Índice de la barra dentro de la sesión: por reloj.** La barra i es la que empieza a las
+   9:30 + 5·i minutos. Con `barras_sin_entrar = 6` no hay entradas en barras que empiecen antes de las
+   10:00. Si faltan barras al principio del día, las que existen conservan su índice de reloj.
+4. **"k−1" y "barra 0".** k−1 es la barra anterior en los datos, y tiene que ser de la misma `fecha`. La
+   primera barra con datos de cada día nunca da cruce, sea cual sea su hora.
+5. **VWAP sin definir.** El cruce exige VWAP definido en k y en k−1. Si en alguna de las dos el volumen
+   acumulado es 0, no hay cruce.
+6. **Solo sesión regular.** La estrategia supone barras con inicio entre 9:30 y 15:55. Si los datos
+   traen barras fuera de ese horario, no se sella: se para y se decide antes.
+
 ## Variantes (2 intentos, ni uno más)
 | Variante | `barras_sin_entrar` | Qué significa |
 |---|---|---|
