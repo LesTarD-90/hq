@@ -26,9 +26,10 @@ LIMITE_MEMORIA = 1 << 30
 class BarrasCaja:
     """Las barras que ve la estrategia (mismo contrato que motor.datos.Barras)."""
 
-    def __init__(self, inicio, o, h, l, c, v, simbolo="", marco=""):
+    def __init__(self, inicio, o, h, l, c, v, simbolo="", marco="", cierre_min=None):
         self.inicio, self.o, self.h, self.l, self.c, self.v = inicio, o, h, l, c, v
         self.simbolo, self.marco = simbolo, marco
+        self.cierre_min = cierre_min      # minuto del cierre programado de la sesión (F3-07); None en trabajos viejos
 
     def __len__(self):
         return len(self.c)
@@ -39,7 +40,7 @@ class BarrasCaja:
 
     def hasta(self, n):
         return BarrasCaja(self.inicio[:n], self.o[:n], self.h[:n], self.l[:n], self.c[:n], self.v[:n],
-                          self.simbolo, self.marco)
+                          self.simbolo, self.marco, None if self.cierre_min is None else self.cierre_min[:n])
 
 
 def validar_trabajo(t: dict) -> dict:
@@ -95,7 +96,8 @@ def main(entrada: Path = ENTRADA, salida: Path = SALIDA) -> int:
 
     with np.load(entrada / "datos.npz", allow_pickle=False) as z:
         barras = BarrasCaja(z["inicio"], z["o"], z["h"], z["l"], z["c"], z["v"],
-                            trabajo.get("simbolo", ""), trabajo.get("marco", ""))
+                            trabajo.get("simbolo", ""), trabajo.get("marco", ""),
+                            z["cierre_min"] if "cierre_min" in z.files else None)
     modulo = runpy.run_path(str(entrada / "estrategia.py"), run_name="estrategia")
     posiciones = modulo.get("posiciones")
     if not callable(posiciones):

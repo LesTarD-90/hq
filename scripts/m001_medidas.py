@@ -15,7 +15,7 @@ z = np.load(hecho / "decisiones.npz", allow_pickle=False)
 b = datos.cargar("SPY", "5Min")
 cfg = corrida.leer_config()
 modelo = ModeloCostos.desde_config(cfg["costos"])
-sigma, vd = corrida._sigma_y_valor(b)
+sigma, vd = corrida._sigma_y_valor(b, float(cfg["costos"].get("sigma_inicial_diaria", 0.01)))
 f = b.fecha
 hhmm = np.array([s[11:16] for s in b.inicio])
 ult = np.r_[f[1:] != f[:-1], True]
@@ -26,6 +26,11 @@ for clave, nombre in (("p0", "A (barras_sin_entrar=0)"), ("p1", "B (barras_sin_e
     res = backtest.correr(b.c, w, modelo, minimo=0.0, maximo=1.0, sigma=sigma, valor_dia=vd)
     entradas = np.flatnonzero(np.diff(np.r_[0.0, w]) > 0)
     salidas = np.flatnonzero(np.diff(np.r_[w, 0.0]) < 0)      # última barra con decisión 1
+    # F3-07: si la última decisión de la serie es 1, esa operación sigue abierta al final de los datos:
+    # no se cuenta como cerrada (el backtest cobra su liquidación, pero no es una salida de la regla).
+    abierta_al_final = bool(len(w) and w[-1] == 1)
+    if abierta_al_final:
+        entradas, salidas = entradas[:-1], salidas[:-1]
     # Operación: decisiones 1 en k_e..k_s; índices de retorno k_e..k_s mantienen 1; el costo de salida cae
     # en la barra k_s+1 (índice de retorno k_s). neto[j] corresponde a la barra j+1.
     rets, dur = [], []
@@ -54,5 +59,6 @@ for clave, nombre in (("p0", "A (barras_sin_entrar=0)"), ("p1", "B (barras_sin_e
                                                         for ke, ks in zip(entradas, salidas)])),
         "costo_total_pct_del_capital": 100.0 * float(res.costos.sum()),
         "posicion_abierta_de_noche": noche,
+        "operacion_abierta_al_final": abierta_al_final,
     }
 print(json.dumps(out, indent=1, ensure_ascii=False))

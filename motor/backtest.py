@@ -41,8 +41,13 @@ def recortar(w, minimo: float, maximo: float) -> np.ndarray:
 
 
 def correr(precios, decisiones, modelo: ModeloCostos, *, minimo: float = 0.0, maximo: float = 1.0,
-           sigma=None, valor_dia=None, posicion_inicial: float = 0.0) -> Resultado:
-    """Backtest de una serie de cierres con las decisiones de la estrategia (ver contrato)."""
+           sigma=None, valor_dia=None, posicion_inicial: float = 0.0, liquidar_al_final: bool = True) -> Resultado:
+    """Backtest de una serie de cierres con las decisiones de la estrategia (ver contrato).
+
+    Con `liquidar_al_final` (F3-07), si la última posición mantenida no es 0 se cobra el costo de
+    cerrarla al cierre de la última barra (con su `sigma` y su `valor_dia`), y ese cierre cuenta en
+    la rotación. Los retornos brutos no cambian.
+    """
     p = np.asarray(precios, dtype=float)
     d = np.asarray(decisiones, dtype=float)
     if len(d) != len(p):
@@ -59,8 +64,18 @@ def correr(precios, decisiones, modelo: ModeloCostos, *, minimo: float = 0.0, ma
     s = 0.0 if sigma is None else np.asarray(sigma, dtype=float)[:-1]
     vd = np.inf if valor_dia is None else np.asarray(valor_dia, dtype=float)[:-1]
     costo = modelo.por_unidad(cambio, s, vd)
+    cambios = np.abs(cambio)
+    if liquidar_al_final and len(mantenida) and mantenida[-1] != 0:
+        s_fin = 0.0 if sigma is None else float(np.asarray(sigma, dtype=float)[-1])
+        vd_fin = np.inf if valor_dia is None else float(np.asarray(valor_dia, dtype=float)[-1])
+        extra = float(modelo.por_unidad(-mantenida[-1], s_fin, vd_fin))
+        costo = costo.copy()
+        costo[-1] += extra
+        cambios[-1] += abs(mantenida[-1])
+        notas.append(f"liquidación final: posición {mantenida[-1]:g} cerrada al cierre de la última barra "
+                     f"(costo {extra:.6g})")
     bruto = mantenida * r
-    return Resultado(bruto, costo, bruto - costo, mantenida, np.abs(cambio), notas)
+    return Resultado(bruto, costo, bruto - costo, mantenida, cambios, notas)
 
 
 def prueba_truncamiento(estrategia, barras, params: dict, cortes=None, n_cortes: int = 25,
@@ -104,6 +119,11 @@ def walk_forward(precios, decisiones_por_param: dict, modelo: ModeloCostos, elec
     p = np.asarray(precios, dtype=float)
     res = {k: correr(p, d, modelo, **kw) for k, d in decisiones_por_param.items()}
     n = len(p) - 1                                      # retornos 1..n
+    # El costo de la barra b usa la sigma y el valor por día de la barra b (como en `correr`).
+    s = kw.get("sigma")
+    vd = kw.get("valor_dia")
+    s = np.zeros(n) if s is None else np.asarray(s, dtype=float)[:-1]
+    vd = np.full(n, np.inf) if vd is None else np.asarray(vd, dtype=float)[:-1]
     neto = np.full(n, np.nan)
     elecciones = []
     pos_previa = 0.0
@@ -113,9 +133,13 @@ def walk_forward(precios, decisiones_por_param: dict, modelo: ModeloCostos, elec
         neto[b:c] = r.neto[b:c]
         # Cambiar de parámetro al empezar el bloque también es un cambio de posición: el costo de
         # la primera barra se recalcula con el cambio real desde la posición anterior.
+        # Se cambia el costo del cambio original por el del cambio real (con impacto, F3-07); lo
+        # demás del costo de esa barra (la liquidación final, si cae ahí) se conserva.
         if b > 0:
+            original = r.posicion[b] - r.posicion[b - 1]
             real = r.posicion[b] - pos_previa
-            neto[b] = r.bruto[b] - float(modelo.por_unidad(real))
+            neto[b] = r.neto[b] + float(modelo.por_unidad(original, s[b], vd[b])) \
+                - float(modelo.por_unidad(real, s[b], vd[b]))
         pos_previa = r.posicion[c - 1]
         elecciones.append({"desde": int(b), "hasta": int(c), "param": mejor})
     validos = ~np.isnan(neto)

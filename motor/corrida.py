@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import math
 import platform
 import runpy
 import subprocess
@@ -106,85 +107,126 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
     modelo = ModeloCostos.desde_config(cfg["costos"])
     lim = cfg["posiciones"]
     ppa = DIAS_ANIO if barras.marco == "1Day" else barras_por_anio(barras.fecha)
-    sigma, valor_dia = _sigma_y_valor(barras)
-    informes = []
-    for i, (cid, p) in enumerate(zip(ids, parametros)):
+    sigma, valor_dia = _sigma_y_valor(barras, float(cfg["costos"].get("sigma_inicial_diaria", 0.01)))
+    ses = datos.sesiones(barras)
+    grupos = None if barras.marco == "1Day" else ses[1:]     # sesión de cada retorno (barras 1..n-1)
+    ref = barras.c[1:] / barras.c[:-1] - 1                    # comprar y mantener el mismo símbolo
+    # F3-07: todas las variantes del lote se evalúan con la misma N (cerradas antes + K del lote) y
+    # la misma dispersión de Sharpe (con las K). Se leen ANTES de cerrar ninguna: no depende del orden.
+    k_lote = len(parametros)
+    n_lote = registro.intentos(con, conjunto) + k_lote
+    srs_antes = registro.sharpes_por_periodo(con, conjunto)
+    informes, netos, costos_unidad = [], [], []
+    for i, p in enumerate(parametros):
         d = dec[f"p{i}"]
         fallos = [t for t in cortes if t < n and not np.array_equal(dec.get(f"corte_{i}_{t}"), d[:t], equal_nan=True)]
         res = backtest.correr(barras.c, d, modelo, minimo=lim["minimo"], maximo=lim["maximo"],
                               sigma=sigma, valor_dia=valor_dia)
-        ref = barras.c[1:] / barras.c[:-1] - 1          # comprar y mantener el mismo símbolo
-        inf = informe(res, ppa, est, n_intentos=registro.intentos(con, conjunto) + 1, ref=ref)
+        inf = informe(res, ppa, est, n_intentos=n_lote, ref=ref, grupos=grupos)
         inf["parametros"] = p
         inf["truncamiento"] = {"cortes": len(cortes), "fallos": fallos[:20], "pasa": not fallos}
-        estado = "ok" if not fallos else "rechazada"
+        inf["estado"] = "ok" if not fallos else "rechazada"
         if fallos:
             inf["motivo"] = "mira el futuro: la prueba de truncamiento cambia decisiones"
-        # Veredicto (activo desde el 2026-11-29, juego C): con la N y la dispersión de Sharpe del
-        # registro para este conjunto, contando esta corrida.
-        srs = registro.sharpes_por_periodo(con, conjunto) + [inf["resumen"]["sharpe"]["valor"] / ppa ** 0.5]
-        inf["veredicto"] = veredicto.evaluar(
-            inf, n_intentos=inf["intentos_en_conjunto"], sd_sharpes=float(np.std(srs, ddof=1)) if len(srs) > 1 else None,
-            costo_unidad=modelo.medio_spread + modelo.comision)
-        registro.cerrar(con, cid, estado, inf, time.monotonic() - t0)
-        inf["corrida_id"], inf["estado"] = cid, estado
+        # Costo por unidad operada OBSERVADO en esta corrida (spread, impacto, comisión, cargos de
+        # venta y liquidación final): contra él se compara el costo de equilibrio (F3-07).
+        rot = float(np.sum(res.cambios))
+        costos_unidad.append(float(np.sum(res.costos)) / rot if rot > 0 else modelo.medio_spread + modelo.comision)
+        inf["costos"]["costo_por_unidad_observado"] = costos_unidad[-1]
         informes.append(inf)
+        netos.append(res.neto)
 
     out = {"estado": "ok", "corridas": informes, "caja": salida.get("caja")}
-    wf = walk_forward if walk_forward is not None else len(parametros) > 1
-    if wf and all(x["estado"] == "ok" for x in informes):
+    # Walk-forward y PBO del lote ANTES del veredicto (F3-07), con las variantes que pasan la prueba
+    # de truncamiento, cuando son al menos dos.
+    wf = walk_forward if walk_forward is not None else k_lote > 1
+    ok = [i for i, x in enumerate(informes) if x["estado"] == "ok"]
+    lote = {"variantes": k_lote, "n_intentos": n_lote, "walk_forward": None, "pbo": None}
+    if wf and len(ok) > 1:
         v = cfg["walk_forward"][barras.marco]
-        dec_ok = {json.dumps(p, sort_keys=True): dec[f"p{i}"] for i, p in enumerate(parametros)}
+        dec_ok = {json.dumps(parametros[i], sort_keys=True): dec[f"p{i}"] for i in ok}
         w = backtest.walk_forward(barras.c, dec_ok, modelo, int(v["eleccion"]), int(v["operacion"]),
                                   criterio=lambda r: metricas.sharpe(r) if len(r) > 2 else -np.inf,
-                                  minimo=lim["minimo"], maximo=lim["maximo"])
-        out["walk_forward"] = {"sharpe": metricas.sharpe(w["neto"], ppa),
-                               "anual_compuesto": metricas.anual_compuesto(w["neto"], ppa),
-                               "periodos": len(w["neto"]), "bloques": len(w["elecciones"])}
+                                  minimo=lim["minimo"], maximo=lim["maximo"], sigma=sigma, valor_dia=valor_dia)
+        if len(w["neto"]) > 2:
+            lote["walk_forward"] = out["walk_forward"] = {
+                "sharpe": metricas.sharpe(w["neto"], ppa), "anual_compuesto": metricas.anual_compuesto(w["neto"], ppa),
+                "periodos": len(w["neto"]), "bloques": len(w["elecciones"]),
+                "elecciones": [e["param"] for e in w["elecciones"]]}
+        pb = metricas.pbo(np.column_stack([netos[i] for i in ok]), int(est.get("pbo_bloques", 10)))
+        lote["pbo"] = out["pbo"] = pb
+    srs = srs_antes + [x["resumen"]["sharpe"]["valor"] / ppa ** 0.5 for x in informes]
+    sd = float(np.std(srs, ddof=1)) if len(srs) > 1 else None
+    for cid, inf, cu in zip(ids, informes, costos_unidad):
+        inf["lote"] = lote
+        inf["veredicto"] = veredicto.evaluar(
+            inf, n_intentos=n_lote, sd_sharpes=sd, costo_unidad=cu, walk_forward=lote["walk_forward"],
+            pbo=lote["pbo"]["pbo"] if lote["pbo"] else None)
+        estado = inf.pop("estado")
+        registro.cerrar(con, cid, estado, inf, time.monotonic() - t0)
+        inf["corrida_id"], inf["estado"] = cid, estado
     return out
 
 
-def _sigma_y_valor(barras):
-    """Volatilidad diaria (EWMA, solo pasado) y valor negociado por día, por barra."""
-    c, v = barras.c, barras.v
-    r = np.r_[0.0, np.diff(np.log(c))]
-    s = np.empty_like(r)
-    var = np.var(r[1:21]) if len(r) > 21 else 1e-4
-    for i, x in enumerate(r):
-        s[i] = np.sqrt(var)
-        var = 0.94 * var + 0.06 * x * x
-    if barras.marco != "1Day":
-        s = s * np.sqrt(78)
-        valor = c * v * 78
-    else:
-        valor = c * v
-    vd = np.convolve(valor, np.ones(20) / 20, mode="full")[: len(valor)]
-    vd[:20] = np.cumsum(valor[:20]) / np.arange(1, 21)[: len(valor[:20])]
-    return s, np.r_[vd[0], vd[:-1]]
+def _sigma_y_valor(barras, sigma_inicial: float = 0.01):
+    """Volatilidad diaria y valor negociado por día que usa el costo de impacto de cada barra (F3-07).
+
+    Por sesiones (en diario cada barra es una sesión). Las barras de la sesión d usan solo sesiones
+    TERMINADAS antes de d:
+    - sigma: EWMA 0.94 por día de los retornos log de cierre a cierre de esas sesiones; arranca en
+      `sigma_inicial` (de motor.yaml) mientras no hay retornos pasados.
+    - valor_dia: media de precio × volumen por sesión de las 20 sesiones anteriores (o las que haya).
+      La primera sesión no tiene pasado: valor_dia = inf (sin impacto).
+    """
+    c, v = np.asarray(barras.c, dtype=float), np.asarray(barras.v, dtype=float)
+    ses = datos.sesiones(barras)
+    if not len(c):
+        return np.zeros(0), np.zeros(0)
+    s_n = int(ses[-1]) + 1
+    ultima = np.r_[ses[1:] != ses[:-1], True]
+    cierre = c[ultima]                                    # cierre de cada sesión
+    valor = np.bincount(ses, weights=c * v, minlength=s_n)
+    sig = np.empty(s_n)
+    var = sigma_inicial ** 2
+    for d in range(s_n):
+        if d >= 2:                                        # retorno de la sesión d−1 (ya terminada)
+            x = math.log(cierre[d - 1] / cierre[d - 2])
+            var = 0.94 * var + 0.06 * x * x
+        sig[d] = math.sqrt(var)
+    acum = np.r_[0.0, np.cumsum(valor)]
+    d = np.arange(s_n)
+    desde = np.maximum(0, d - 20)
+    cuantas = d - desde
+    with np.errstate(divide="ignore", invalid="ignore"):
+        vd = np.where(cuantas > 0, (acum[d] - acum[desde]) / np.maximum(cuantas, 1), np.inf)
+    return sig[ses], vd[ses]
 
 
-def informe(res, ppa: float, est: dict, n_intentos: int, ref=None) -> dict:
+def informe(res, ppa: float, est: dict, n_intentos: int, ref=None, grupos=None) -> dict:
+    """`grupos`: sesión de cada periodo (intradía), para el bootstrap de bloques de sesiones enteras."""
     B, semilla = int(est["bootstrap"]), int(est["semilla"])
     neto = res.neto
     asim, curt = metricas.momentos(neto) if np.std(neto) > 0 else (0.0, 3.0)
     sr_p = metricas.sharpe(neto)
     out = {
-        "resumen": metricas.resumen(neto, ppa, B=B, semilla=semilla),
+        "resumen": metricas.resumen(neto, ppa, posicion=res.posicion, B=B, semilla=semilla, grupos=grupos),
         "total": encadenar(neto),
         "total_bruto": encadenar(res.bruto),
         "sharpe_bruto": metricas.sharpe(res.bruto, ppa),
         "t": metricas.t_stat(neto) if np.std(neto) > 0 else 0.0,
         "colas": metricas.colas(neto) if np.std(neto) > 0 else None,
         "var_es_99": metricas.var_es(neto, 0.99),
-        "kelly": metricas.kelly(neto, ppa, B=B, semilla=semilla) if np.std(neto) > 0 else None,
+        "kelly": metricas.kelly(neto, ppa, B=B, semilla=semilla, grupos=grupos) if np.std(neto) > 0 else None,
         "costos": metricas.rotacion_y_equilibrio(res.bruto, res.cambios, ppa),
         "intentos_en_conjunto": n_intentos,
         "psr_0": metricas.psr(sr_p, 0.0, len(neto), asim, curt) if np.std(neto) > 0 else None,
         "notas": res.notas,
     }
     out["p"] = metricas.p_dos_lados(out["t"])
+    out["nota_t_p"] = "aproximados: t y p analíticos, sin corregir autocorrelación"
     if np.std(neto) > 0:
-        out["caida"] = metricas.caida_y_exposicion(neto, B=B, semilla=semilla)
+        out["caida"] = metricas.caida_y_exposicion(neto, B=B, semilla=semilla, grupos=grupos)
         if ref is not None and np.std(ref) > 0:
-            out["frente_a_comprar_y_mantener"] = metricas.frente_a_referencia(neto, ref, ppa, B=B, semilla=semilla)
+            out["frente_a_comprar_y_mantener"] = metricas.frente_a_referencia(neto, ref, ppa, B=B, semilla=semilla,
+                                                                             grupos=grupos)
     return out

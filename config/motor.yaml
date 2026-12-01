@@ -12,15 +12,19 @@ costos:                # fracciones del valor operado
   comision: 0.0
   cargos_venta: 0.0000278   # tasa de la SEC sobre lo vendido (aprox.; revisar la vigente)
   capital: 10000       # dólares, para el impacto y la curva de capacidad
+  sigma_inicial_diaria: 0.01   # F3-07: volatilidad diaria con la que arranca la EWMA del impacto,
+                               # hasta tener sesiones pasadas (no sale de datos futuros)
 
 walk_forward:          # en barras del marco usado
   1Day: {eleccion: 504, operacion: 126}     # 2 años para elegir, 6 meses para operar (ficha 24)
-  5Min: {eleccion: 19656, operacion: 4914}  # lo mismo en barras de 5 min (78 por día)
+  5Min: {eleccion: 39312, operacion: 9828}  # lo mismo en barras de 5 min (78 por sesión completa;
+                                            # F3-07: antes 19656/4914, que eran 1 año y 3 meses)
 
 estadistica:
   bootstrap: 2000      # remuestras
   semilla: 20261129    # fija: las corridas se repiten igual
   cortes_truncamiento: 25
+  pbo_bloques: 10      # CSCV de la ficha 58: 10 bloques -> 252 particiones
 
 sandbox:
   limite_segundos: 1800

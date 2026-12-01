@@ -56,16 +56,39 @@ def momentos(r) -> tuple[float, float]:
 
 # ---------------------------------------------------------------------------- bootstrap
 
-def bootstrap_bloques(r, estadistico, B: int = 2000, bloque: int | None = None, semilla: int = 0) -> np.ndarray:
-    """Valores del estadístico en B remuestras por bloques (ficha 19). Bloque por defecto n^(1/3)."""
-    r = np.asarray(r, dtype=float)
-    n = len(r)
-    b = bloque or max(1, round(n ** (1 / 3)))
+def indices_bloques(n: int, B: int = 2000, semilla: int = 0, bloque: int | None = None, grupos=None):
+    """Índices de B remuestras por bloques, una por vez (ficha 19).
+
+    Sin `grupos`: bloques de `bloque` periodos seguidos (por defecto round(n^(1/3))).
+    Con `grupos` (la sesión de cada periodo, F3-07): bloques de sesiones ENTERAS seguidas, de
+    round(sesiones^(1/3)) sesiones, hasta juntar n periodos. Así un bloque nunca corta una sesión.
+    """
     rng = np.random.default_rng(semilla)
-    k = math.ceil(n / b)
-    inicios = rng.integers(0, n - b + 1, size=(B, k))
-    idx = (inicios[:, :, None] + np.arange(b)).reshape(B, -1)[:, :n]
-    return np.array([estadistico(r[i]) for i in idx])
+    if grupos is None:
+        b = bloque or max(1, round(n ** (1 / 3)))
+        k = math.ceil(n / b)
+        for fila in rng.integers(0, n - b + 1, size=(B, k)):
+            yield (fila[:, None] + np.arange(b)).reshape(-1)[:n]
+        return
+    g = np.asarray(grupos)
+    if len(g) != n:
+        raise ValueError("grupos debe tener un valor por periodo")
+    ini = np.flatnonzero(np.r_[True, g[1:] != g[:-1]])
+    fin = np.r_[ini[1:], n]
+    s = len(ini)
+    b = bloque or max(1, round(s ** (1 / 3)))
+    b = min(b, s)
+    largo = fin[b - 1:] - ini[: s - b + 1]          # periodos de cada bloque posible
+    k = math.ceil(n / int(largo.min()))              # bloques que aseguran llegar a n
+    for fila in rng.integers(0, s - b + 1, size=(B, k)):
+        yield np.concatenate([np.arange(ini[j], fin[j + b - 1]) for j in fila])[:n]
+
+
+def bootstrap_bloques(r, estadistico, B: int = 2000, bloque: int | None = None, semilla: int = 0,
+                      grupos=None) -> np.ndarray:
+    """Valores del estadístico en B remuestras por bloques (ver `indices_bloques`)."""
+    r = np.asarray(r, dtype=float)
+    return np.array([estadistico(r[i]) for i in indices_bloques(len(r), B, semilla, bloque, grupos)])
 
 
 def intervalo(valores, nivel: float = 0.95) -> tuple[float, float]:
@@ -73,21 +96,24 @@ def intervalo(valores, nivel: float = 0.95) -> tuple[float, float]:
     return float(np.quantile(valores, a)), float(np.quantile(valores, 1 - a))
 
 
-def resumen(r, periodos_por_anio: float = DIAS_ANIO, posicion=None, B: int = 2000, semilla: int = 0) -> dict:
-    """Retorno anual compuesto, Sharpe, volatilidad, caída máxima y acierto, con intervalo del 95 %
-    por bootstrap de bloques con semilla fija."""
+def resumen(r, periodos_por_anio: float = DIAS_ANIO, posicion=None, B: int = 2000, semilla: int = 0,
+            grupos=None) -> dict:
+    """Retorno anual compuesto, Sharpe, volatilidad y caída máxima, con intervalo del 95 % por
+    bootstrap de bloques con semilla fija (`grupos`: sesión de cada periodo, para bloques de
+    sesiones enteras en intradía). Además, `acierto_barras_invertidas` (F3-07): proporción de los
+    periodos con posición distinta de 0 cuyo retorno es positivo. Es descriptivo, sin intervalo."""
     r = np.asarray(r, dtype=float)
     f = {
         "anual_compuesto": lambda x: anual_compuesto(x, periodos_por_anio),
         "sharpe": lambda x: sharpe(x, periodos_por_anio),
         "volatilidad": lambda x: float(np.std(np.log1p(x), ddof=1) * math.sqrt(periodos_por_anio)),
         "caida_maxima": caida_maxima,
-        "acierto": lambda x: float(np.mean(x[x != 0] > 0)) if np.any(x != 0) else float("nan"),
     }
     out = {}
     for nombre, fn in f.items():
-        boot = bootstrap_bloques(r, fn, B=B, semilla=semilla)
+        boot = bootstrap_bloques(r, fn, B=B, semilla=semilla, grupos=grupos)
         out[nombre] = {"valor": fn(r), "ic95": intervalo(boot[~np.isnan(boot)]) if np.any(~np.isnan(boot)) else None}
+    out["acierto_barras_invertidas"] = tasa_acierto(r, posicion) if posicion is not None else None
     out["autocorrelacion_1"] = autocorrelacion(r, 1)
     out["periodos"] = len(r)
     out["anios"] = len(r) / periodos_por_anio
@@ -256,11 +282,11 @@ def var_fuera_de_muestra(r, ventana: int = 500, nivel: float = 0.99) -> dict:
 
 # ---------------------------------------------------------------------------- Kelly (ficha 15)
 
-def kelly(r, periodos_por_anio: float = DIAS_ANIO, B: int = 2000, semilla: int = 0) -> dict:
+def kelly(r, periodos_por_anio: float = DIAS_ANIO, B: int = 2000, semilla: int = 0, grupos=None) -> dict:
     """Fracción de Kelly continua μ/σ² con intervalo por bootstrap. Solo como métrica."""
     r = np.asarray(r, dtype=float)
     f = lambda x: float(np.mean(x) / np.var(x, ddof=1)) if np.var(x) > 0 else 0.0
-    boot = bootstrap_bloques(r, f, B=B, semilla=semilla)
+    boot = bootstrap_bloques(r, f, B=B, semilla=semilla, grupos=grupos)
     return {"f": f(r), "ic95": intervalo(boot)}
 
 
@@ -291,35 +317,38 @@ def curva_capacidad(bruto, cambios, sigma, valor_dia, modelo, capitales=(1e3, 1e
 
 # ---------------------------------------------------------------------------- referencia y caída (F3-06)
 
-def frente_a_referencia(r, ref, periodos_por_anio: float = DIAS_ANIO, B: int = 2000, semilla: int = 0) -> dict:
+def _alfa_beta(r, ref) -> tuple[float, float]:
+    v = np.var(ref, ddof=1)
+    beta = float(np.cov(r, ref, ddof=1)[0, 1] / v) if v > 0 else 0.0
+    return float(np.mean(r) - beta * np.mean(ref)), beta
+
+
+def frente_a_referencia(r, ref, periodos_por_anio: float = DIAS_ANIO, B: int = 2000, semilla: int = 0,
+                        grupos=None) -> dict:
     """Comparación PAREADA con comprar-y-mantener: el bootstrap de bloques toma las mismas fechas en
     las dos series. Devuelve la diferencia de Sharpe con su IC 95 % y P(la estrategia es mejor).
-    Además alfa y beta frente al símbolo (regresión), solo como métrica."""
+    Además alfa y beta frente al símbolo (regresión), solo como métrica; el IC del alfa sale del
+    mismo bootstrap pareado (F3-07: ya no hay t analítico, que no corregía la autocorrelación)."""
     r, ref = np.asarray(r, float), np.asarray(ref, float)
-    n = len(r)
-    b = max(1, round(n ** (1 / 3)))
-    rng = np.random.default_rng(semilla)
-    k = math.ceil(n / b)
-    idx = (rng.integers(0, n - b + 1, size=(B, k))[:, :, None] + np.arange(b)).reshape(B, -1)[:, :n]
-    def sh(x):
-        return x.mean(axis=-1) / x.std(axis=-1, ddof=1) * math.sqrt(periodos_por_anio)
-    dif = sh(r[idx]) - sh(ref[idx])
-    beta = float(np.cov(r, ref, ddof=1)[0, 1] / np.var(ref, ddof=1))
-    resid = r - beta * ref
-    alfa = float(np.mean(resid))
-    se_alfa = float(np.std(resid - alfa, ddof=2) / math.sqrt(n))
+    dif, alfas = [], []
+    for i in indices_bloques(len(r), B, semilla, grupos=grupos):
+        x, y = r[i], ref[i]
+        dif.append(sharpe(x, periodos_por_anio) - sharpe(y, periodos_por_anio))
+        alfas.append(_alfa_beta(x, y)[0] * periodos_por_anio)
+    dif = np.array(dif)
+    alfa, beta = _alfa_beta(r, ref)
     return {"sharpe": sharpe(r, periodos_por_anio), "sharpe_referencia": sharpe(ref, periodos_por_anio),
             "diferencia": sharpe(r, periodos_por_anio) - sharpe(ref, periodos_por_anio),
             "diferencia_ic95": intervalo(dif), "p_mejor": float(np.mean(dif > 0)),
-            "alfa_anual": alfa * periodos_por_anio, "alfa_t": alfa / se_alfa if se_alfa > 0 else 0.0, "beta": beta}
+            "alfa_anual": alfa * periodos_por_anio, "alfa_ic95": intervalo(alfas), "beta": beta}
 
 
-def caida_y_exposicion(r, B: int = 2000, semilla: int = 0, limites=(0.10, 0.20, 0.30)) -> dict:
+def caida_y_exposicion(r, B: int = 2000, semilla: int = 0, limites=(0.10, 0.20, 0.30), grupos=None) -> dict:
     """Caída máxima histórica, percentil 95 de la caída por remuestreo de bloques y la exposición
     máxima compatible con cada límite de caída (límite ÷ caída p95). Los límites son EJEMPLOS: el
     límite real lo pone Lestard; el motor no lo fija ni lo aplica."""
     from .retornos import caida_maxima
-    caidas = -bootstrap_bloques(r, caida_maxima, B=B, semilla=semilla)
+    caidas = -bootstrap_bloques(r, caida_maxima, B=B, semilla=semilla, grupos=grupos)
     p95 = float(np.quantile(caidas, 0.95))
     return {"historica": -caida_maxima(r), "p95_simulada": p95, "mediana_simulada": float(np.median(caidas)),
             "exposicion_max_ejemplos": {f"{x:.0%}": (min(1.0, x / p95) if p95 > 0 else 1.0) for x in limites}}

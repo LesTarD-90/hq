@@ -46,6 +46,7 @@ class Barras:
     ajustado: bool = False
     reservado_incluido: bool = False
     notas: tuple = field(default=())
+    cierre_min: np.ndarray | None = None   # minuto del cierre programado de la sesión de cada barra (F3-07)
 
     def __len__(self) -> int:
         return len(self.c)
@@ -57,11 +58,62 @@ class Barras:
     def hasta(self, n: int) -> "Barras":
         """Las primeras n barras (para la prueba de truncamiento)."""
         return replace(self, inicio=self.inicio[:n], o=self.o[:n], h=self.h[:n], l=self.l[:n],
-                       c=self.c[:n], v=self.v[:n])
+                       c=self.c[:n], v=self.v[:n],
+                       cierre_min=None if self.cierre_min is None else self.cierre_min[:n])
 
     def a_npz(self) -> dict:
-        return {"inicio": self.inicio.astype("U25"), "o": self.o, "h": self.h, "l": self.l,
-                "c": self.c, "v": self.v}
+        out = {"inicio": self.inicio.astype("U25"), "o": self.o, "h": self.h, "l": self.l,
+               "c": self.c, "v": self.v}
+        if self.cierre_min is not None:
+            out["cierre_min"] = np.asarray(self.cierre_min, dtype=np.int16)
+        return out
+
+
+def sesiones(barras) -> np.ndarray:
+    """Número de sesión (0, 1, …) de cada barra. En diario cada barra es una sesión; en intradía, las
+    barras del mismo día. Solo mira la fecha de cada barra y de las anteriores."""
+    n = len(barras)
+    if barras.marco == "1Day":
+        return np.arange(n)
+    f = np.array([s[:10] for s in barras.inicio])
+    return np.r_[0, np.cumsum(f[1:] != f[:-1])].astype(int) if n else np.zeros(0, int)
+
+
+# ------------------------------------------------------------------ calendario de sesiones (F3-07)
+
+def leer_calendario(ruta: Path = CONFIG / "calendario.yaml") -> dict:
+    c = yaml.safe_load(ruta.read_text(encoding="utf-8"))
+    c["desde"], c["hasta"] = str(c["desde"]), str(c["hasta"])
+    c["cierres_anticipados"] = {str(k): v for k, v in (c.get("cierres_anticipados") or {}).items()}
+    return c
+
+
+def cierre_programado(fechas, cal: dict | None = None) -> np.ndarray:
+    """Minuto del cierre programado (desde medianoche, Nueva York) de cada fecha AAAA-MM-DD."""
+    cal = cal or leer_calendario()
+    fechas = [str(f) for f in fechas]
+    if fechas and (min(fechas) < cal["desde"] or max(fechas) > cal["hasta"]):
+        raise ValueError(f"calendario: fechas fuera de [{cal['desde']}, {cal['hasta']}]; amplíe "
+                         "config/calendario.yaml antes de cargar")
+    anticipados = set(cal["cierres_anticipados"])
+    return np.array([cal["cierre_anticipado_min"] if f in anticipados else cal["cierre_normal_min"]
+                     for f in fechas], dtype=np.int16)
+
+
+def comprobar_calendario(b: "Barras", cal: dict | None = None) -> dict:
+    """Barras de 5 min: sesiones cuya última barra empieza 5 minutos antes del cierre anticipado y
+    no están en el calendario, y fechas del calendario (dentro de lo cargado) que no terminan así.
+    Solo mira lo que se cargó: nunca abre el tramo reservado."""
+    cal = cal or leer_calendario()
+    if b.marco != "5Min" or not len(b):
+        return {"sin_calendario": [], "sin_media_jornada": []}
+    f = b.fecha
+    ultima = np.r_[f[1:] != f[:-1], True]
+    m = cal["cierre_anticipado_min"] - 5
+    hhmm = f"{m // 60:02d}:{m % 60:02d}"
+    cortas = {str(d) for d, s in zip(f[ultima], b.inicio[ultima]) if s[11:16] == hhmm}
+    dentro = {d for d in cal["cierres_anticipados"] if f[0] <= d <= f[-1]} & set(f[ultima].tolist())
+    return {"sin_calendario": sorted(cortas - dentro), "sin_media_jornada": sorted(dentro - cortas)}
 
 
 def _conectar(base: Path) -> sqlite3.Connection:
@@ -139,6 +191,11 @@ def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None
             dias = _filas(con, simbolo, "1Day", fechas[0], str(np.datetime64(fechas[-1]) + np.timedelta64(1, "D")))
             aj = ajuste_dividendos(b, _a_barras(simbolo, "1Day", dias), cfg["ajuste_5min"])
             b = aplicar_ajuste(b, aj)
+        cal = leer_calendario()
+        b = replace(b, cierre_min=cierre_programado(b.fecha, cal))
+        dif = comprobar_calendario(b, cal)
+        if dif["sin_calendario"] or dif["sin_media_jornada"]:
+            b = replace(b, notas=b.notas + (f"calendario: no coincide con los datos: {dif}",))
         return b
     finally:
         con.close()

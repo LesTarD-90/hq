@@ -1,5 +1,6 @@
 """Tests del motor (F3-01 pasos 2 a 5 y 7): núcleo, registro, datos y mercados simulados."""
 
+import json
 import math
 import sqlite3
 from pathlib import Path
@@ -339,6 +340,8 @@ def test_frente_a_referencia_pareado():
     assert igual["diferencia"] == pytest.approx(0) and igual["p_mejor"] == 0.0 and igual["beta"] == pytest.approx(1)
     mejor = metricas.frente_a_referencia(m + 0.002, m, B=300)
     assert mejor["p_mejor"] > 0.99 and mejor["alfa_anual"] == pytest.approx(0.002 * 252, rel=1e-6)
+    lo, hi = mejor["alfa_ic95"]
+    assert lo < 0.002 * 252 < hi and lo > 0 and "alfa_t" not in mejor
     c = metricas.caida_y_exposicion(m, B=200)
     assert c["p95_simulada"] >= c["mediana_simulada"] > 0 and 0 < c["exposicion_max_ejemplos"]["20%"] <= 1
 
@@ -350,3 +353,182 @@ def test_calibracion_corre():
     r = calibracion.celda(0.0, 5, 3, 1, {"A": u}, B=50)
     j = r["juegos"]["A"]
     assert r["sims"] == 3 and sum(j[k] for k in ("pasa_real", "pasa_falso", "mas_datos", "no_pasa")) == pytest.approx(1)
+
+
+# ------------------------------------------------------------------------ F3-07: arreglos del motor
+
+def _b5(largos, semilla=0, fechas=None):
+    """Barras de 5 min simuladas: una sesión por elemento de `largos` (barras desde las 9:30)."""
+    rng = np.random.default_rng(semilla)
+    dias = fechas or np.busday_offset(np.datetime64("2019-11-04"), np.arange(len(largos)), roll="forward")
+    inicio = [f"{d}T{(570 + 5 * i) // 60:02d}:{(570 + 5 * i) % 60:02d}:00-05:00"
+              for d, m in zip(dias, largos) for i in range(m)]
+    n = len(inicio)
+    c = 100 * np.exp(np.cumsum(rng.normal(0, 0.001, n)))
+    return datos.Barras("SIM", "5Min", np.array(inicio), c, c, c, c, rng.uniform(1e5, 2e5, n))
+
+
+def test_ventanas_de_walk_forward_son_504_y_126_sesiones():
+    v = corrida.leer_config()["walk_forward"]
+    por_sesion = {"1Day": 1, "5Min": 78}
+    for marco, x in v.items():
+        assert x["eleccion"] / por_sesion[marco] == 504 and x["operacion"] / por_sesion[marco] == 126
+
+
+def test_liquidacion_final_cobra_el_cierre():
+    p = np.array([100, 101, 102.0])
+    r = backtest.correr(p, [1, 1, 1], ModeloCostos(medio_spread=0.001, cargos_venta=0.0001))
+    assert np.allclose(r.posicion, [1, 1])
+    assert r.costos[0] == pytest.approx(0.001)                       # entrada
+    assert r.costos[-1] == pytest.approx(0.0011)                      # cierre al final, con cargo de venta
+    assert r.cambios.sum() == pytest.approx(2.0) and any("liquidación" in x for x in r.notas)
+    plano = backtest.correr(p, [1, 0, 1], ModeloCostos(medio_spread=0.001))    # la última decisión no se mantiene
+    assert not any("liquidación" in x for x in plano.notas)
+    sin = backtest.correr(p, [1, 1, 1], ModeloCostos(medio_spread=0.001), liquidar_al_final=False)
+    assert sin.costos[-1] == 0.0
+
+
+def test_walk_forward_con_impacto_igual_que_la_corrida():
+    rng = np.random.default_rng(4)
+    p = simulacion.mercado_sin_ventaja(1300, semilla=11)
+    n = len(p)
+    d = (rng.random(n) > 0.5).astype(float)
+    sigma, vd = rng.uniform(0.005, 0.02, n), rng.uniform(1e6, 1e7, n)
+    m = ModeloCostos(medio_spread=0.0001, y_impacto=1.0, capital=1e5, cargos_venta=0.00003)
+    kw = dict(sigma=sigma, valor_dia=vd)
+    w = backtest.walk_forward(p, {"x": d}, m, 504, 126, criterio=lambda r: metricas.sharpe(r), **kw)
+    r = backtest.correr(p, d, m, **kw)
+    b0 = 504
+    # Desde el segundo bloque, con un solo parámetro, es la corrida misma (incluida la liquidación).
+    assert np.allclose(w["neto"][1:], r.neto[b0 + 1:])
+    # La primera barra: cambio real desde 0, con el impacto de esa barra.
+    real = r.posicion[b0]
+    esperado = r.bruto[b0] - float(m.por_unidad(real, sigma[b0], vd[b0]))
+    assert w["neto"][0] == pytest.approx(esperado)
+    assert np.any(r.costos > m.medio_spread * r.cambios + 1e-12)     # el impacto sí entra
+
+
+def test_sigma_y_valor_por_sesiones_sin_futuro():
+    b = _b5([78, 78, 42, 78, 78], semilla=2)
+    s, vd = corrida._sigma_y_valor(b, 0.01)
+    ses = datos.sesiones(b)
+    cierre = [b.c[ses == k][-1] for k in range(5)]
+    valor = [np.sum(b.c[ses == k] * b.v[ses == k]) for k in range(5)]
+    assert np.all(s[ses <= 1] == 0.01) and np.all(np.isinf(vd[ses == 0]))
+    assert np.allclose(vd[ses == 1], valor[0]) and np.allclose(vd[ses == 3], np.mean(valor[:3]))
+    x = math.log(cierre[1] / cierre[0])
+    assert np.allclose(s[ses == 2], math.sqrt(0.94 * 1e-4 + 0.06 * x * x))
+    for t in range(1, len(b)):                                       # prueba de truncamiento
+        st, vt = corrida._sigma_y_valor(b.hasta(t), 0.01)
+        assert np.array_equal(st, s[:t]) and np.array_equal(vt, vd[:t])
+    # Diario: cada barra es una sesión; la barra 0 no usa su propio volumen.
+    bd = B(simulacion.mercado_sin_ventaja(300, semilla=5))
+    sd_, vdd = corrida._sigma_y_valor(bd, 0.01)
+    assert np.isinf(vdd[0]) and vdd[1] == pytest.approx(bd.c[0] * bd.v[0]) and sd_[1] == 0.01
+    for t in (2, 50, 299):
+        st, vt = corrida._sigma_y_valor(bd.hasta(t), 0.01)
+        assert np.array_equal(st, sd_[:t]) and np.array_equal(vt, vdd[:t])
+
+
+def test_lote_misma_n_y_no_depende_del_orden(tmp_path):
+    b = B(simulacion.mercado_sin_ventaja(1500, semilla=9))
+    juegos = [{"dias": 20}, {"dias": 50}, {"dias": 120}]
+    salida = []
+    for nombre, orden in (("a", juegos), ("b", juegos[::-1])):
+        con = registro.abrir(tmp_path / f"{nombre}.db")
+        h = registro.sellar(con, "prueba", "regla de días", "test")
+        r = corrida.ejecutar(h, ESTR / "plantilla.py", b, orden, tramo="simulado", con=con,
+                             ejecutor=corrida.ejecutor_local)
+        salida.append({json.dumps(c["parametros"], sort_keys=True): c for c in r["corridas"]})
+    for k, c in salida[0].items():
+        o = salida[1][k]
+        assert c["veredicto"]["criterios"] == o["veredicto"]["criterios"]
+        assert c["veredicto"]["estado_que_daria"] == o["veredicto"]["estado_que_daria"]
+        assert c["lote"]["n_intentos"] == 3 and c["intentos_en_conjunto"] == 3
+    c = next(iter(salida[0].values()))
+    nombres = [x["criterio"] for x in c["veredicto"]["criterios"]]
+    assert "pbo" in nombres and c["lote"]["pbo"]["particiones"] == 252
+    sh = next(x for x in c["veredicto"]["criterios"] if x["criterio"] == "sharpe_neto")
+    assert "walk-forward" in sh["umbral"] and sh["valor"] == round(c["lote"]["walk_forward"]["sharpe"], 3)
+
+
+def test_costo_de_equilibrio_contra_el_costo_observado(con):
+    b = B(simulacion.mercado_sin_ventaja(1500, semilla=9))
+    h = registro.sellar(con, "prueba", "t", "test")
+    r = corrida.ejecutar(h, ESTR / "plantilla.py", b, [{"dias": 20}], tramo="simulado", con=con,
+                         ejecutor=corrida.ejecutor_local)
+    cfg = corrida.leer_config()
+    m = ModeloCostos.desde_config(cfg["costos"])
+    ns = {}
+    exec((ESTR / "plantilla.py").read_text(), ns)
+    s, vd = corrida._sigma_y_valor(b, cfg["costos"]["sigma_inicial_diaria"])
+    res = backtest.correr(b.c, ns["posiciones"](b, {"dias": 20}), m, sigma=s, valor_dia=vd)
+    cu = res.costos.sum() / res.cambios.sum()
+    c = r["corridas"][0]
+    assert c["costos"]["costo_por_unidad_observado"] == pytest.approx(cu)
+    assert cu > m.medio_spread                                         # impacto y cargos incluidos
+    ceq = next(x for x in c["veredicto"]["criterios"] if x["criterio"] == "costo_equilibrio")
+    assert f"{cu:.6f}" in ceq["umbral"]
+
+
+def test_bootstrap_por_sesiones_enteras():
+    largos = [78, 78, 42, 78, 13, 78, 78, 78, 30, 78] * 5
+    g = np.repeat(np.arange(len(largos)), largos)
+    n = len(g)
+    inicios = set(np.flatnonzero(np.r_[True, g[1:] != g[:-1]]).tolist())
+    for idx in metricas.indices_bloques(n, B=50, semilla=1, grupos=g):
+        assert len(idx) == n and idx[0] in inicios
+        saltos = np.flatnonzero(np.diff(idx) != 1) + 1
+        assert all(idx[j] in inicios for j in saltos)                  # cada bloque empieza en una sesión
+    # Sin grupos: lo mismo que antes de la F3-07 (diario no cambia).
+    r = np.random.default_rng(0).normal(0, 1, 500)
+    rng = np.random.default_rng(7)
+    b = round(500 ** (1 / 3))
+    viejo = (rng.integers(0, 500 - b + 1, size=(30, math.ceil(500 / b)))[:, :, None] + np.arange(b)).reshape(30, -1)[:, :500]
+    assert np.allclose(metricas.bootstrap_bloques(r, np.mean, B=30, semilla=7), r[viejo].mean(axis=1))
+
+
+def test_acierto_de_barras_invertidas():
+    r = np.array([0.01, -0.01, 0.0, 0.02, -0.03])
+    pos = np.array([1, 1, 0, 1, 0])
+    s = metricas.resumen(r, 252, posicion=pos, B=20)
+    assert s["acierto_barras_invertidas"] == pytest.approx(2 / 3) and "acierto" not in s
+
+
+def test_calendario_y_cierre_por_barra():
+    cal = datos.leer_calendario()
+    assert cal["desde"] == "2016-01-01" and cal["hasta"] == "2027-12-31"
+    cp = datos.cierre_programado(["2019-11-29", "2019-12-02", "2018-12-24", "2027-11-26"], cal)
+    assert cp.tolist() == [780, 960, 780, 780]
+    with pytest.raises(ValueError):
+        datos.cierre_programado(["2028-07-03"], cal)
+    # Las 16 medias jornadas de la H0002 están en el calendario.
+    m001 = {}
+    exec((RAIZ / "estrategias" / "m001_vwap_ema9.py").read_text(), m001)
+    assert m001["MEDIAS_JORNADAS"] <= set(cal["cierres_anticipados"])
+    # Comprobación contra lo cargado: 2019-11-29 es media jornada, 2019-11-26 es corta sin estar.
+    b = _b5([78, 42, 78, 42, 42], fechas=["2019-11-25", "2019-11-26", "2019-11-27", "2019-11-29", "2019-12-02"])
+    dif = datos.comprobar_calendario(b, cal)
+    assert dif["sin_calendario"] == ["2019-11-26", "2019-12-02"] and dif["sin_media_jornada"] == []
+
+
+def test_cierre_min_viaja_a_la_caja():
+    from dataclasses import replace
+    bb = datos.Barras("SIM", "5Min", np.array(["2019-11-29T09:30", "2019-11-29T09:35", "2019-12-02T09:30"]),
+                      *(np.ones(3) for _ in range(5)))
+    bb = replace(bb, cierre_min=datos.cierre_programado(bb.fecha))
+    assert bb.hasta(2).cierre_min.tolist() == [780, 780]
+    z = bb.a_npz()
+    assert z["cierre_min"].tolist() == [780, 780, 960]
+    bc = caja.BarrasCaja(z["inicio"], z["o"], z["h"], z["l"], z["c"], z["v"], "SIM", "5Min", z["cierre_min"])
+    assert bc.hasta(1).cierre_min.tolist() == [780]
+    assert caja.BarrasCaja(z["inicio"], z["o"], z["h"], z["l"], z["c"], z["v"]).hasta(1).cierre_min is None
+
+
+@hay_base
+def test_calendario_cuadra_con_spy_5min():
+    b = datos.cargar("SPY", "5Min")
+    assert not any(n.startswith("calendario") for n in b.notas)
+    f = b.fecha
+    ult = np.r_[f[1:] != f[:-1], True]
+    assert int(np.sum(b.cierre_min[ult] == 780)) == 16
