@@ -3,8 +3,10 @@
 Cada escenario comprueba primero que sus barras producen la condición que quiere probar (cruce, cierre
 bajo la EMA, etc.) con `indicadores`, y después mira la decisión de `posiciones`.
 """
+import ast
 import re
 import runpy
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -51,6 +53,12 @@ def cruce(b, k):
     return ema[k] > vwap[k] and ema[k - 1] <= vwap[k - 1]
 
 
+def cruces_en_sesion(b):
+    """Barras k con cruce alcista y k−1 de la misma fecha (la definición de la regla 1)."""
+    f = b.fecha
+    return [k for k in range(1, len(b)) if f[k] == f[k - 1] and cruce(b, k)]
+
+
 def subida(fecha, desde=10, n=78):
     """Plano en 100 hasta `desde`, y luego sube 0.1 por barra (el cierre queda siempre sobre la EMA)."""
     return (fecha, [(i, 100.0 if i < desde else 100.0 + 0.1 * (i - desde + 1), 1.0) for i in range(n)])
@@ -79,6 +87,7 @@ def simulado(dias=12, semilla=0, fechas=None):
 
 def test_a_sin_cruce_no_hay_entrada():
     b = armar([plano(D1), plano(D2, 100.0), plano(D3, 99.0)])
+    assert cruces_en_sesion(b) == []                     # precondición: no hay ningún cruce
     assert not posiciones(b, A).any()
 
 
@@ -115,6 +124,7 @@ def test_c_sigue_mientras_el_cierre_no_baja_de_la_ema():
 # --- (d), (e), (j), (k), (o): sesiones -----------------------------------------------------------
 
 def test_d_la_ultima_barra_de_cada_sesion_es_cero():
+    abiertas = 0                             # sesiones con posición 1 en la penúltima barra
     for semilla in range(5):
         b = simulado(semilla=semilla)
         w = posiciones(b, A)
@@ -124,6 +134,12 @@ def test_d_la_ultima_barra_de_cada_sesion_es_cero():
             if d.endswith("-28"):            # cortada a las 15:30 sin estar en la lista: regla 4 no
                 continue
             assert b.inicio[ult][11:16] in ("15:55", "12:55") and w[ult] == 0
+            abiertas += int(w[ult - 1] == 1)
+    # Caso hecho a mano: comprada hasta la barra de las 15:50; la de las 15:55 la cierra la regla 4.
+    b = armar([plano(D1), subida(D2)])
+    w = posiciones(b, A)
+    assert w[-2] == 1 and w[-1] == 0
+    assert abiertas > 0                      # la regla 4 se ejerció también en los simulados
 
 
 def test_e_la_barra_0_de_una_sesion_nunca_da_cruce():
@@ -263,11 +279,13 @@ def test_i_pasa_la_prueba_de_truncamiento(params):
 
 @pytest.mark.parametrize("params", [A, B])
 def test_l_cada_decision_solo_usa_barras_hasta_k(params):
-    # Exhaustiva: la decisión k con las barras 0..k (sin k+1 y sin conocer el largo total) es la misma.
+    # Exhaustiva: con las barras 0..t−1 (sin t y sin conocer el largo total) TODAS las decisiones
+    # 0..t−1 son las mismas que con la serie completa (el prefijo entero, no solo la última).
     b = simulado(dias=6, semilla=11)
     completa = posiciones(b, params)
+    assert completa.any()
     for t in range(1, len(b) + 1):
-        assert posiciones(b.hasta(t), params)[-1] == completa[t - 1]
+        assert np.array_equal(posiciones(b.hasta(t), params), completa[:t])
 
 
 # --- lista fija de medias jornadas ---------------------------------------------------------------
@@ -280,7 +298,61 @@ def test_medias_jornadas_coinciden_con_la_hipotesis():
     assert len(MEDIAS) == 16 and fechas == set(MEDIAS)
 
 
+def _modulos(src: str) -> set[str]:
+    """Módulos de primer nivel que importa el código, incluidos todos los de `import a, b`."""
+    mods = set()
+    for nodo in ast.walk(ast.parse(src)):
+        if isinstance(nodo, ast.Import):
+            mods |= {a.name.split(".")[0] for a in nodo.names}
+        elif isinstance(nodo, ast.ImportFrom):
+            mods.add("." if nodo.level else nodo.module.split(".")[0])
+    return mods
+
+
 def test_solo_numpy_y_biblioteca_estandar():
+    permitidos = {"numpy"} | set(sys.stdlib_module_names)
+    assert _modulos("import os, pandas\nfrom math import sqrt") == {"os", "pandas", "math"}
+    assert not _modulos("import os, pandas") <= permitidos      # el test sí ve el segundo módulo
     src = (RAIZ / "estrategias" / "m001_vwap_ema9.py").read_text(encoding="utf-8")
-    mods = set(re.findall(r"^\s*(?:import|from)\s+(\w+)", src, re.M))
-    assert mods <= {"numpy"}
+    assert _modulos(src) <= permitidos
+
+
+# --- reglas 2, 5 y 6, y precisión 4 (F3-07) -------------------------------------------------------
+
+def test_regla_2_cruce_en_la_ultima_barra_estando_fuera_no_entra():
+    b = armar([plano(D1), (D2, [(i, 100.0, 1.0) for i in range(77)] + [(77, 101.0, 1.0)])])
+    k = len(b) - 1
+    assert b.inicio[k][11:16] == "15:55" and cruces_en_sesion(b) == [k]
+    assert not posiciones(b, A).any()
+
+
+def test_regla_5_reentrada_solo_con_un_cruce_nuevo_tras_salir_por_la_regla_3():
+    filas = ([(i, 100.0, 1.0) for i in range(10)] + [(10, 101.0, 1.0), (11, 99.0, 1.0)] +
+             [(i, 99.0, 1.0) for i in range(12, 40)] + [(40, 102.0, 1.0)] + [(i, 102.0, 1.0) for i in range(41, 78)])
+    b = armar([plano(D1), (D2, filas)])
+    e1, s, e2 = idx(b, D2, 10), idx(b, D2, 11), idx(b, D2, 40)
+    ema, _ = indicadores(b)
+    assert cruces_en_sesion(b) == [e1, e2] and b.c[s] < ema[s]
+    w = posiciones(b, A)
+    assert w[e1] == 1 and w[s] == 0                       # entra y sale por la regla 3
+    assert not w[s:e2].any() and w[e2] == 1               # fuera hasta el cruce nuevo, y vuelve a entrar
+
+
+def test_regla_6_cruce_bajista_estando_fuera_no_abre_nada():
+    b = armar([plano(D1), (D2, [(i, 100.0, 1.0) for i in range(10)] + [(i, 99.0, 1.0) for i in range(10, 78)])])
+    ema, vwap = indicadores(b)
+    k = idx(b, D2, 10)
+    assert ema[k] < vwap[k] and ema[k - 1] >= vwap[k - 1]   # precondición: cruce bajista en k
+    w = posiciones(b, A)
+    assert not w.any() and (w >= 0).all()                   # ni cortos ni nada
+
+
+def test_precision_4_sin_la_barra_de_las_930_la_primera_disponible_no_da_cruce():
+    # D1 cierra con la EMA bajo el VWAP; D2 empieza a las 9:40 con la EMA sobre el VWAP.
+    b = armar([(D1, [(0, 110.0, 1000)] + [(i, 100.0, 1) for i in range(1, 78)]),
+               (D2, [(i, 99.0, 1) for i in range(2, 78)])])
+    k = idx(b, D2, 2)
+    ema, vwap = indicadores(b)
+    assert k == 78 and ema[k - 1] <= vwap[k - 1] and ema[k] > vwap[k]
+    assert cruces_en_sesion(b) == []
+    assert not posiciones(b, A).any()
