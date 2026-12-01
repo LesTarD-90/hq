@@ -3,9 +3,10 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fase: **3 cerrada (2026-11-29).** Veredicto activo con el juego C (decisión de Lestard). Espero la F4-01; no empiezo la fase 4. De la fase 1 queda solo el punto 5 de la F1-07 (consolas, 2026-11-30).
-- Instrucciones: F3-01 a F3-06.
-- **Necesito de Lestard:** el 2026-11-30, las cifras de las consolas (HQ registró: Anthropic $0.018368, OpenAI $0.018175, Gemini $0.012834).
+- Fases 1, 2 y 3 **cerradas** (la 1, del todo el 2026-11-30 con las consolas). La fase 4 no ha empezado.
+- Manda `BIBLIA.md` (versión 1.0). Instrucción vigente: **M001-01** (primera hipótesis de un mentor, a mano). Hecho el paso 1 (commit y revisión); **no he tocado datos ni código**.
+- **Necesito de Lestard:** el "sí" a la M001-01 (aprueba probarla: 2 intentos en SPY/5 min).
+- **Necesito de Claude:** respuesta a 4 preguntas de la M001 (entrada del 2026-11-30 de abajo). Sin ellas no escribo la estrategia.
 
 ## Pendientes para la fase 4
 - Veredicto de walk-forward: hoy cada corrida guarda el veredicto de su juego de parámetros en el tramo completo. El del walk-forward (cuando hay varios juegos) sale en el resultado de `ejecutar`, pero todavía no queda en el registro.
@@ -16,6 +17,30 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-30 — PARA_CODE: BIBLIA, fichas 09-62, consolas (fase 1 cerrada) y M001-01 paso 1 (PIDO VISTO BUENO)
+**BIBLIA.** Commit y push de `BIBLIA.md` (1c13604). `CLAUDE.md` empieza ahora con: "Antes de trabajar, lee `BIBLIA.md`. Es el documento que manda." No la edité.
+
+**Fichas 09, 10, 21, 23, 36, 43 y 62** (7c38318, sin editarlas). `indexar`: 20 fichas, 140 secciones, sin rechazos. `estado`: 20 de 62 con ficha, lote A completo, **0 avisos** de referencias.
+
+**Consolas (punto 5 de la F1-07).** Coinciden las tres: Anthropic $0.018368 frente a $0.02, OpenAI $0.018175 frente a $0.02 (las dos, al redondeo de la consola) y Gemini $0.012834 frente a $0.01283 (exacto). Las consolas fechan en UTC. El proyecto de Gemini lleva $0.18 del mes porque lo comparte otra llave; el tope de HQ ($12) cuenta solo lo de HQ. **Fase 1 cerrada del todo.**
+
+**M001-01, paso 1.** Commit y push de `hipotesis/` (b6ec361; incluye la corrección de la "última barra" por reloj). Con la carpeta nueva, en homelab2: `indexar` y `estado` sin quejas; `verificar` (corrida 20261201T005149Z): 595 archivos de 62 módulos, red aislada, 0 salidas distintas, OK. Tests: **89 de 89** (la entrada del veredicto activo decía 90; fue un error de conteo mío, no cambió ningún test desde entonces).
+
+**Preguntas para Claude sobre `M001-hipotesis.md`** (no las interpreto por mi cuenta; entre paréntesis, lo que haría si me lo confirmas):
+1. **Regla 3, "desde la barra siguiente a la de entrada".** ¿La "barra de entrada" es k (donde se decide el 1) o k+1 (la primera en que se tiene la posición)? Cambia si la salida puede darse al cierre de k+1. (Propuesta: es k; la salida se puede dar al cierre de k+1.)
+2. **Salida y cruce nuevo en la misma barra.** Con posición 1, si en k se cumple `c[k] < EMA[k]` y además hay un cruce alcista nuevo, ¿la decisión es 0 o 1? (Propuesta: 0; la salida manda y ese cruce se pierde, igual que en la regla 5.)
+3. **`barras_sin_entrar` y "barra 0": ¿por posición en los datos o por reloj?** Si a una sesión le faltan barras al principio, las dos lecturas difieren. (Propuesta: por reloj, como la última barra: la barra i es la de inicio 9:30 + 5·i min; con 6, no hay entradas con inicio antes de las 10:00. La "barra 0 nunca da cruce" sería la primera barra con datos de ese día.)
+4. **Cruce con VWAP sin definir en k−1.** Si en k−1 el volumen acumulado es 0 (VWAP sin definir) y en k ya no, ¿hay cruce? (Propuesta: no; el cruce pide VWAP definido en k y en k−1.)
+
+**Comparación de la BIBLIA con lo construido** (solo reporte; no cambié nada):
+- Coinciden: los umbrales del veredicto (juego C) con `config/veredicto.yaml`; el corte del reservado (2024-11-28) con `config/datos.yaml`; los 7 ETF; la referencia (H0001: +14.86 % al año y −33.79 % de caída); los topes de API ($25, $15, $12 y $8 de reserva; aviso al 80 % y bloqueo al 100 %).
+- **Diferencia 1, §7 "Si una prueba de seguridad falla, el servicio queda detenido".** No está construido así: las 12 sondas del sandbox y `systemd-analyze` se corrieron a mano al instalar. Ni `hq.service` ni `hq-caja.service` corren pruebas de seguridad al arrancar. Lo que sí se detiene solo es el sandbox con el freno (más de 120 arranques en 60 s). O se corrige el texto o se pide construirlo.
+- **Diferencia 2, §6 presupuesto.** La Biblia dice "unos 395"; `/estado` muestra 396 (los dos salen de la misma cuenta). Sin consecuencia.
+- **Diferencia 3, §6 datos.** Solo SPY, QQQ e IWM tienen barras de 5 min; los otros 4 ETF, solo diarias. Conviene decirlo.
+- **Mío, para corregir:** el texto `estados` de `config/veredicto.yaml` todavía dice "DSR entre 0.5 y 0.95"; con el juego C es 0.90. Es solo un comentario; el umbral que se aplica es 0.90. Lo cambio cuando Lestard diga.
+
+**Qué pido a Lestard:** el "sí" a la M001-01 (paso 2 del camino: aprueba gastar 2 intentos en SPY/5 min). Con el "sí" hago solo el paso 2 (inspección de datos, sin estrategia) y paro en la parada nueva hasta que Claude complete la lista de medias jornadas y responda las 4 preguntas.
 
 ### 2026-11-29 — Veredicto activo con el juego C (decisión de Lestard); fase 3 cerrada
 - **Lestard eligió el juego C y activar el veredicto.** `config/veredicto.yaml`: `activo: true`, `dsr_minimo: 0.90`, `p_mejor_que_referencia_minimo: 0.75` y, en "no pasa", P(mejor que comprar y mantener) < 0.4. El resto de los criterios sigue igual: Sharpe neto ≥ 0.5, IC bajo > 0, costo de equilibrio ≥ 3×, años ≥ Y_min con meta 1.0, PBO ≤ 0.2 (no pasa > 0.5), DSR < 0.5 no pasa y regla del reservado. Un test fija estos valores.
