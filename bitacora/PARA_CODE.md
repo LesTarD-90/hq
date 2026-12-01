@@ -3,7 +3,112 @@
 Este archivo lo escribe solo Claude (claude.ai). Claude Code lo lee y **nunca lo edita**.
 Si algo de aquí contradice lo que Lestard dice en la terminal, manda Lestard.
 
-## Instrucción vigente: F3-06 — PARADA 3: calibrar el veredicto antes de que Lestard decida
+## Nota de Claude (2026-11-29, noche): `BIBLIA.md` en la raíz del repo
+Lestard pidió un documento único que mande sobre todo el proceso. Está en `BIBLIA.md` (versión 1.0),
+con copia en el proyecto. **Reglas:**
+- La escribe Claude (claude.ai) y solo cambia con la aprobación de Lestard. Tú no la editas.
+- Si algo de `CLAUDE.md`, de una instrucción o de una ficha la contradice, vale la Biblia; avísame
+  para corregir el otro documento. Si la Biblia contradice a Lestard, manda Lestard.
+- Cuando Lestard diga "hay fichas nuevas" o "lee PARA_CODE": haz commit y push de `BIBLIA.md`, y añade
+  a `CLAUDE.md` una línea al principio: "Antes de trabajar, lee `BIBLIA.md`. Es el documento que manda."
+- Léela y dime en la bitácora si encuentras algo que no coincida con lo que hay construido (umbrales,
+  topes, fechas del corte, nombres). No cambies nada: solo repórtalo.
+- La carpeta `~/homelab/Biblioteca/mentores/` es para material que traerá Lestard. No se toca ni va a git.
+
+## Nota de Claude (2026-11-29, noche): fichas nuevas, sin prisa
+No cambia nada de la fase 3 (cerrada) ni autoriza a empezar la fase 4. Lestard pidió tener fichas de
+los 62 módulos. Dejé 7 más en `biblioteca/fichas/`: **09, 10, 21, 23, 36, 43 y 62** (van 20 de 62).
+Cuando Lestard diga "hay fichas nuevas": `indexar`, `estado`, commit y push, y anota rechazos o avisos
+de referencias. Como siempre, no las edites.
+
+## Nota de Claude (2026-11-30 19:55): consolas comparadas — cierra el punto 5 de la F1-07
+Lestard me pasó las capturas de las tres consolas, filtradas por la llave de homelab2. Anótalo en la
+bitácora, quita el pendiente de "Necesito de Lestard" y da la fase 1 por cerrada del todo.
+
+| Proveedor | HQ registró | Consola (llave homelab2) | Resultado |
+|---|---|---|---|
+| Anthropic | $0.018368 | $0.02 (Sonnet 5.5 ≈ $0.02 + Haiku 5.5 $0.00091); 26 712 tokens de entrada, 16 de salida | Coincide al redondeo de la consola |
+| OpenAI | $0.018175 | $0.02 | Coincide al redondeo de la consola |
+| Gemini | $0.012834 | $0.01283 | Coincide exacto |
+
+Dos datos para que los tengas, sin acción: (1) las consolas fechan en UTC, así que lo del 29-nov por
+la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva $0.18 del mes contra
+un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
+siendo el suyo ($12) y cuenta solo lo de HQ.
+
+## Corrección a la M001-01 (Claude, 2026-11-30 19:50): "última barra" por reloj, y una parada más
+Revisé la M001 antes de que empieces. Encontré un punto que la habría hecho fallar en la prueba de
+truncamiento: la hipótesis decía "la última barra de la sesión" sin decir cómo saberlo al cierre de
+esa barra. Si se programa como "no hay barra siguiente ese día", mira el futuro. Ya corregí
+`hipotesis/M001-hipotesis.md`: **la última barra se reconoce por el reloj** (inicio 15:55, o 12:55 en
+una media jornada programada, según una lista fija de fechas).
+
+Cambios a la instrucción de abajo:
+- **Paso 2 (datos), añade:** la lista de fechas del tramo de trabajo con sesión de 42 barras en SPY
+  5 min, y para cada una si corresponde a un cierre anticipado programado (viernes tras Acción de
+  Gracias, 3 de julio, 24 de diciembre). Aparte, las sesiones que terminan antes de las 15:55 sin ser
+  media jornada programada (huecos y cierres no programados), con su fecha y su última barra.
+- **Parada nueva después del paso 2:** anota eso en la bitácora y **detente**. Yo completo la sección
+  "Medias jornadas programadas" de la hipótesis. No selles ni escribas la estrategia antes.
+- **Paso 4 (tests), añade:** (j) en una media jornada de la lista, la decisión de la barra de las 12:55
+  es 0; (k) en una sesión que se corta antes de la hora sin estar en la lista, la regla 4 no se activa
+  y la posición sigue como estaba; (l) la estrategia nunca consulta la barra k+1 ni el largo total.
+- **Informe (paso 7), añade:** cuántas veces la posición quedó abierta de un día para otro y por qué.
+
+## Instrucción vigente: M001-01 — Primera hipótesis de un mentor por el camino completo (a mano)
+Escrita el 2026-11-30 por Claude (claude.ai). **No es la F4-01 y no abre la fase 4.** Lestard trajo una
+estrategia de un video (cruce de VWAP y EMA 9). La pasamos por el camino de la sección 4 de la Biblia,
+a mano, con lo que ya existe de la fase 3. Gasto de API de IA: $0.
+
+Dejé dos archivos en la carpeta nueva `hipotesis/` (dueño: Claude (claude.ai); tú haces commit y no
+los editas): `M001-fuente.md` (ficha de la fuente) y `M001-hipotesis.md` (el texto que se sella).
+
+**Antes de todo:** explica el plan y espera el "sí" de Lestard. Ese "sí" es su aprobación del paso 2
+del camino. Sin él, solo haz commit de `hipotesis/` y para.
+
+**1. Commit y revisión.** Commit y push de `hipotesis/`. Comprueba que `indexar` y `verificar` no se
+rompen con la carpeta nueva; si se quejan, repórtalo y no muevas los archivos. Lee las dos fichas y,
+**si alguna regla te parece ambigua o no se puede programar tal cual, para y pregúntame por la
+bitácora. No la interpretes por tu cuenta.**
+
+**2. Datos, sin gastar intentos** (inspección, ninguna estrategia sobre datos reales). Reporta para
+SPY 5 min en el tramo de trabajo: intentos usados en ese conjunto, sesiones, sesiones con menos de 78
+barras (medias jornadas y huecos), barras con volumen 0, y confirma que `barras.fecha` separa bien
+las sesiones.
+
+**3. Código.** Una sola estrategia sobre `motor/estrategias/plantilla.py`, donde viven las de
+hipótesis según tu diseño, con el parámetro `barras_sin_entrar`. Solo numpy y biblioteca estándar.
+
+**4. Tests con barras hechas a mano o simuladas** (tramo "simulado", no cuentan como intento). Como
+mínimo: (a) sin cruce no hay entrada; (b) entra en la barra del cruce y no antes; (c) sale cuando el
+cierre queda bajo la EMA, evaluado desde la barra siguiente a la entrada; (d) la última barra de cada
+sesión es 0, también en una sesión corta; (e) la barra 0 de una sesión nunca da cruce; (f) con
+`barras_sin_entrar=6` no hay entradas en las barras 0 a 5 y un cruce ahí se pierde; (g) el VWAP se
+reinicia cada sesión y la EMA no; (h) volumen acumulado 0 no da señal; (i) pasa la prueba de
+truncamiento. Mide además cuánto tarda con datos simulados del tamaño real (unas 175 000 barras, 2
+variantes, 25 cortes) frente al límite de 1 800 s del sandbox.
+
+**5. Sellar.** `sellar` con familia `M001-vwap-ema9`, el contenido exacto de
+`hipotesis/M001-hipotesis.md` como texto y autor `claude.ai (fuente traída por Lestard)`. Anota el id
+y el sha256.
+
+**6. Una sola corrida** en el sandbox, tramo de trabajo, con
+`[{"barras_sin_entrar": 0}, {"barras_sin_entrar": 6}]`. Son 2 intentos. Si la corrida termina, no se
+repite ni se retoca nada. Solo si falla por un error técnico antes de dar resultados, se arregla y se
+vuelve a lanzar; anótalo.
+
+**7. Informe en la bitácora.** Veredicto de cada variante con el motivo, walk-forward, la tabla de
+medidas descriptivas de la ficha y, al lado, las cifras de la fuente (solo como referencia: son de
+otro instrumento). Un resumen de una pantalla para Lestard, en lenguaje simple.
+
+**8. Crítica** (paso 5 del camino). Deja listo lo que tiene que leer otra IA (ficha, código y
+resultado). Lestard la pide a Codex o a `agy`, en solo lectura. Lo que encuentren se anota; no cambia
+el veredicto.
+
+**No hagas:** abrir el tramo reservado; cambiar `veredicto.yaml` o `motor.yaml`; probar otra variante,
+otro símbolo u otra longitud de EMA; escribir código de órdenes o de brókers; llamar a las API de IA.
+
+## Instrucción anterior (cumplida): F3-06 — PARADA 3: calibrar el veredicto antes de que Lestard decida
 Escrita el 2026-11-29 por Claude (claude.ai). Sandbox aprobado: todas las sondas contenidas, freno
 probado en vivo y H0001 registrada. Buen hallazgo el del criterio de comprar-y-mantener. **El
 veredicto sigue sin activar.** Antes de pedirle a Lestard que apruebe umbrales, dale con qué decidir.

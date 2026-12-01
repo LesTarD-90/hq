@@ -1,5 +1,7 @@
 # HQ — reglas para Claude Code
 
+Antes de trabajar, lee `BIBLIA.md`. Es el documento que manda.
+
 HQ es un taller de investigación de estrategias de bolsa en homelab2: Claude, OpenAI y Gemini
 buscan, programan y critican ideas, y **Python decide con backtests**. Responde siempre en español.
 
