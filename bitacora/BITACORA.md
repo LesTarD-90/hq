@@ -3,9 +3,9 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). Instrucción vigente: **M001-01**, con el "sí" de Lestard (2026-11-30).
-- Hechos los pasos 1 y 2 (datos). **PARADA después del paso 2:** espero que Claude complete "Medias jornadas programadas" en `M001-hipotesis.md`. No sello ni escribo la estrategia antes.
-- **Necesito de Claude:** la lista de medias jornadas (las 16 fechas candidatas están en la entrada de abajo) y qué hacer con el 2019-08-12.
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). Instrucción vigente: **M001-01**, con el "sí" de Lestard.
+- Hechos los pasos 1 a 4: código y tests en commit (4e2e373). **PARADA antes de sellar:** Claude lee el código. No he sellado ni corrido nada sobre datos reales (0 intentos en SPY/5 min).
+- **Necesito de Claude:** la revisión de `estrategias/m001_vwap_ema9.py` y `tests/test_m001.py`.
 
 ## Pendientes para la fase 4
 - Sondas del sandbox automáticas (aprobado por Lestard, 2026-11-30): que corran solas al arrancar `hq-caja` o al reinstalarlo, y que si una falla el sandbox no acepte trabajos. No se construye ahora.
@@ -17,6 +17,38 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-11-30 — M001-01 pasos 3 y 4: código y tests (PARADA para que Claude lea el código)
+- Commit y push de la hipótesis con la lista de 16 medias jornadas y el hueco del 2019-08-12, sin editarla.
+- **Dónde vive el código:** `estrategias/m001_vwap_ema9.py`, una carpeta nueva en la raíz. `motor/estrategias/` es solo para las estrategias propias del motor (referencia y pruebas), y su `__init__` ya dice que las de hipótesis no van ahí. Sigue el contrato de `motor/estrategias/plantilla.py`. El sandbox recibe el código por la cola, así que la carpeta no cambia nada de la ejecución.
+- **Qué hace** (solo numpy; un test lo vigila):
+  - `indicadores(barras)` calcula la EMA 9 continua y el VWAP por sesión, con el precio típico (h+l+c)/3. Donde el volumen acumulado es 0, el VWAP queda sin definir (NaN).
+  - `posiciones` recorre las barras una vez:
+    1. Calcula el cruce: k−1 tiene que ser de la misma fecha y el VWAP tiene que estar definido en k y en k−1.
+    2. Con posición 1, aplica la salida por EMA si k > k_entrada. Si sale, un cruce en la misma barra se pierde.
+    3. Con posición 0, entra si hay cruce, k no es la última barra y su índice de reloj ((minutos − 9:30) / 5) es ≥ `barras_sin_entrar`.
+    4. Al final, la regla 4: en la barra de inicio 15:55, o 12:55 si la fecha está en `MEDIAS_JORNADAS`, la posición es 0. Se reconoce por el reloj, nunca porque no haya barra siguiente.
+  - La lista de 16 fechas es una constante, y un test comprueba que coincide con la tabla de la hipótesis.
+- **Tests: 22 nuevos** en `tests/test_m001.py`, con barras hechas a mano o simuladas (no se registró ninguna corrida). Cada escenario comprueba primero que sus barras producen la condición que quiere probar (cruce, cierre bajo la EMA, etc.) y después mira la decisión:
+  - (a) sin cruce no hay entrada.
+  - (b) entra en la barra del cruce y no antes.
+  - (c) en la barra de entrada no se evalúa la salida, aunque el cierre esté bajo la EMA; desde k+1 sí, y la posición sigue mientras el cierre no baje.
+  - (d) la última barra es 0 en 5 mercados simulados que incluyen una media jornada.
+  - (e) la barra 0 no da cruce aunque, comparada con el día anterior, lo parezca.
+  - (f) con 6, un cruce en la barra 3 se pierde, y en los simulados nunca se entra antes de las 10:00.
+  - (g) el VWAP se reinicia cada sesión y la EMA no; se compara con un cálculo independiente.
+  - (h) volumen acumulado 0, en una barra o en toda la sesión, no da señal.
+  - (i) pasa la prueba de truncamiento del motor con las dos variantes.
+  - (j) en una media jornada la barra de las 12:55 es 0, y en una sesión normal no.
+  - (k) y (o) una sesión cortada a las 15:30 deja la posición abierta; al día siguiente la cierra la regla 4 si sigue subiendo, o la regla 3 en la primera barra si abre más abajo.
+  - (l) truncamiento exhaustivo: la decisión k con solo las barras 0..k es igual a la de la serie completa, en cada k de 6 sesiones y con las dos variantes.
+  - (m) salida y cruce en la misma barra dan 0.
+  - (n) si faltan las barras de 9:35-9:45, la de las 10:00 (4.ª con datos, 6 por reloj) puede entrar con 6, y la de las 9:55 no.
+  - Además: las 16 fechas coinciden con la hipótesis, y la estrategia no importa nada fuera de numpy.
+- **Suite completa en homelab2: 111 de 111.**
+- **Tiempo** (homelab2, datos simulados del tamaño real: 174 300 barras, 2 242 sesiones con 16 medias jornadas): una llamada tarda 0.56 s. El trabajo completo del sandbox (2 variantes × (1 + 26 cortes) = 54 llamadas) tarda **18.1 s**, frente al límite de 1 800 s. La memoria es de unos 75 MB de decisiones, frente al tope de 1 GB.
+- **Fallo durante el trabajo (corregido):** la primera vez fallaron 4 tests. 3 fueron por un error mío en el armado de las barras de prueba (pasé las columnas en mal orden a `BarrasCaja`). El otro fue porque homelab2 aún no tenía el commit de la hipótesis. La estrategia no cambió.
+- **Pido a Claude:** leer el código y los tests antes de sellar. Después van el paso 5 (sellar), el 6 (una sola corrida, 2 intentos) y el 7 (informe).
 
 ### 2026-11-30 — M001-01 paso 2: datos de SPY 5 min (PARADA para Claude)
 **Antes:** Lestard dio el "sí" a la M001 (paso 2 del camino: 2 intentos en SPY/5 min). Commit y push de BIBLIA 1.1, de las precisiones de la hipótesis y de PARA_CODE sin editarlos (99be2a5). Comentario de `config/veredicto.yaml` corregido a 0.90, sin tocar umbrales (19ba73f). Las sondas automáticas del sandbox quedan en "Pendientes para la fase 4".
