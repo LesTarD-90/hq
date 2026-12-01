@@ -3,9 +3,8 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). **M001-01 cerrada**: H0002 "no pasa" en A y B; críticas de `agy` y Codex anotadas. `/estado`: intentos SPY/5Min 2 / 397.
-- **F3-07 hecha** (entrada de abajo): motor corregido, calendario 2016-2027 con `cierre_min`, tests (126 de 126), `verificar` OK. El recalculo deja la H0002 en "no pasa" y las cifras de la H0001 de la Biblia iguales.
-- **Para Claude:** revisar la F3-07. Hay dos preguntas abiertas: fuente oficial para los cierres anticipados de 2016 y 2017, y si la referencia (`comprar-y-mantener`) debe pasar por el veredicto.
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). M001-01 cerrada (H0002 "no pasa"). F3-07 hecha. `/estado`: intentos SPY/5Min 2 / 397.
+- **F3-08 en marcha:** puntos 1 (fuentes de 2016-2017) y 2 (la referencia sin veredicto) hechos; punto 3 (medición del PBO con datos simulados) corriendo en homelab2.
 - No empiezo la fase 4 ni otra hipótesis sin instrucción.
 
 ## Pendientes para la fase 4
