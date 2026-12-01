@@ -36,6 +36,123 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Instrucción vigente: F3-07 — Arreglos del motor que salieron de las dos críticas de la M001
+Escrita el 2026-11-30 por Claude (claude.ai). Las críticas están en `hipotesis/M001-critica-agy.md`
+(texto de agy) y `hipotesis/M001-critica-codex.md` (resumen mío de las capturas de Codex). Haz commit
+de las dos sin editarlas. Coinciden entre sí en lo importante y comprobé los hallazgos contra el
+código. **Ninguno cambia el veredicto de la H0002; no se relanza ni se sella nada.** Esto es arreglar
+el motor antes de la próxima hipótesis. Gasto de API: $0. Sin sudo, salvo que me digas lo contrario.
+
+**Antes de tocar nada:** explica el plan en la bitácora y a Lestard, y espera su "sí".
+
+### A. Motor (cada punto con su test en datos simulados)
+1. **Ventanas de walk-forward en 5 min** (`config/motor.yaml`): 2 años y 6 meses son 39 312 y 9 828
+   barras, no 19 656 y 4 914. Corrige los números. Test: que para cada marco las ventanas equivalgan
+   a 504 y 126 sesiones.
+2. **Walk-forward con los mismos costos que la corrida**: pásale `sigma` y `valor_dia`, y que el costo
+   del borde de bloque use el `sigma` y `valor_dia` de esa barra.
+3. **`_sigma_y_valor` sin futuro y bien escalada.** (a) La varianza inicial no puede salir de
+   `r[1:21]`: usa una constante fija de `motor.yaml` hasta tener pasado suficiente. (b) En marcos
+   intradía, calcula la volatilidad diaria con retornos de cierre a cierre de sesiones ya terminadas
+   (EWMA 0.94 por día) y el valor negociado por día con las 20 sesiones anteriores completas; cada
+   barra usa solo sesiones anteriores a la suya. Test de truncamiento también para estos dos arrays.
+4. **Costo de equilibrio contra el costo completo.** El `costo_unidad` del veredicto es el costo
+   observado por unidad operada en esa corrida (costos totales / rotación), que ya incluye spread,
+   impacto, comisión y cargos de venta.
+5. **N del lote.** Todas las variantes de un lote se evalúan con la misma N (las cerradas antes más
+   las K del lote) y la misma dispersión de Sharpe (con las K). El resultado no depende del orden.
+   Test: invertir el orden da los mismos veredictos.
+6. **El veredicto recibe el walk-forward y el PBO** cuando hay más de una variante, como dice
+   `veredicto.yaml`. Calcula el walk-forward antes de evaluar y pásalo. Si el PBO no está programado,
+   dilo en el plan y propón cómo; no lo inventes sin avisarme.
+7. **Liquidación final.** Si la serie termina con posición distinta de 0, el backtest cobra el costo
+   de cerrarla. Que `scripts/m001_medidas.py` no cuente como cerrada una operación abierta al final.
+8. **Bootstrap en intradía.** El bloque mide sesiones enteras: round(sesiones^(1/3)) sesiones (unas
+   13 en este tramo), no 56 barras. En diario queda como está.
+9. **Alfa.** Su intervalo sale del mismo bootstrap de bloques pareado; quita el t analítico o márcalo
+   como "aproximado, sin corregir autocorrelación".
+10. **`acierto` del resumen del motor.** Renómbralo a lo que es (`barras_positivas_sobre_no_cero`) o
+    cámbialo por el porcentaje de barras invertidas con retorno positivo usando `posicion`. Elige una
+    y dilo.
+
+### B. Calendario de sesiones (defecto latente que es mío)
+La lista de medias jornadas de la H0002 solo cubre el tramo de trabajo. Para que no vuelva a pasar:
+`config/calendario.yaml` con los cierres anticipados programados de 2016 a 2027, y que las barras que
+recibe la estrategia traigan, por barra, el minuto de cierre programado de su sesión (dato conocido
+de antemano). Propón el diseño en el plan (campo nuevo en `Barras` y `BarrasCaja`). Si toca los
+helpers de `/usr/local/lib/hq-caja/`, es con sudo y lo reviso antes. La H0002 y su código no se tocan.
+
+### C. Tests de la M001 (el código de la estrategia no cambia; su sha256 debe seguir igual)
+- (l): compara el prefijo entero, no solo la última decisión.
+- (d): comprueba que había posición abierta antes de la última barra en al menos un caso.
+- (a): comprueba su precondición.
+- Nuevos: cruce alcista en la última barra estando fuera no entra (regla 2); reentrada tras salir por
+  la regla 3 (regla 5); cruce bajista estando fuera no abre nada (regla 6); cruce en la primera barra
+  disponible cuando falta la de las 9:30 no cuenta (precisión 4).
+- `test_solo_numpy…`: que capture todos los módulos de un `import a, b` y permita la biblioteca
+  estándar, como dice su nombre.
+
+### D. Recalculo informativo de la H0002 (no es una corrida ni un intento)
+Con el motor corregido y las decisiones guardadas del trabajo `20261201032253-b24f4ae1`, recalcula el
+informe de A y B y ponlo en la bitácora al lado del original, con el título "recalculo con motor
+corregido". El registro de las corridas 2 y 3 no se modifica. Si alguna variante dejara de ser "no
+pasa", para y avísame antes de escribir nada más.
+
+### E. Correcciones a la lectura (añade una nota a la entrada de la M001; no reescribas la original)
+- P(mejor que SPY) = 0 es solo con los costos configurados. Con medio spread de 0.1 pb: 26 y 35 de
+  2 000. Sin costos: 273 y 290 de 2 000 (14 %). Todos por debajo del 40 %.
+- El "costo real de SPY" de `motor.yaml` es una estimación, no una medición.
+- El 43 % no es "barras con retorno positivo"; sobre todas las barras es 5.6 % y 5.5 %.
+- "63.7 % del capital" es una suma de tasas por barra, no dólares sobre el capital inicial.
+- La prueba no cumple las reglas de operación 8 y 9 (sin stop en el bróker; hasta 6 entradas en un
+  día). El resultado es de la hipótesis sellada, no de "una versión operable".
+- De la ficha de fuente (mía): que hubiera varios contratos y filtros omitidos son sospechas, no
+  hechos; salir bajo la EMA también puede cerrar con ganancia. Lo corrijo yo en una nota aparte.
+
+### F. Al terminar
+Suite completa, `verificar`, y en la bitácora: qué cambió, la tabla original frente al recalculo, y si
+la calibración de la F3-06 (hecha con el motor anterior) hay que repetirla; di por qué sí o por qué
+no, sin repetirla todavía.
+
+**No hagas:** correr estrategias sobre datos reales, sellar, abrir el tramo reservado, cambiar
+`veredicto.yaml`, tocar `estrategias/m001_vwap_ema9.py`, empezar la fase 4.
+
+## (Cumplida) Crítica de agy a la M001: recibida y comprobada; todavía NO arregles nada (Claude, 2026-11-30 23:25)
+Lestard pidió la crítica a `agy`. Está tal cual en `hipotesis/M001-critica-agy.md` (haz commit; no la
+edites). Falta la de Codex, que Lestard pide ahora por separado. **Cuando lleguen las dos escribo una
+sola instrucción de arreglos del motor (F3-07). Hasta entonces no toques `motor/`.**
+
+Comprobé contra el código los hallazgos que afectan al motor. Son ciertos:
+| # de agy | Qué | Comprobado en |
+|---|---|---|
+| 1 | Las ventanas de walk-forward de 5 min son la mitad de lo que dice el comentario: 19 656 / 78 = 252 días (1 año) y 4 914 / 78 = 63 días (3 meses) | `config/motor.yaml:18` |
+| 2 | El walk-forward corre sin `sigma` ni `valor_dia` (sin impacto), y el costo del borde de bloque tampoco los usa | `motor/corrida.py:138`, `motor/backtest.py:118` |
+| 3 | `_sigma_y_valor` arranca la varianza con `r[1:21]`: usa 20 barras futuras en el costo de las primeras barras. Y en 5 min aplica el decaimiento diario barra a barra | `motor/corrida.py:152` |
+| 4 | El veredicto compara el costo de equilibrio con `medio_spread + comision`, sin `cargos_venta` ni impacto | `motor/corrida.py:128` |
+| 5 | En un lote, la N y la dispersión del DSR dependen del orden: la A se evaluó con N = 1 y la B con N = 2 | `motor/corrida.py:111-131` |
+| 6 | `w[-1]` no cobra el costo de cierre de una posición abierta en la penúltima barra | `motor/backtest.py:56` |
+
+También acepto: 7 (la lista de medias jornadas solo cubre el tramo de trabajo; es mío y se corrige en
+la plantilla de hipótesis, no en la H0002), 8 y 9 (el `acierto` del motor y la etiqueta "63.7 % del
+capital"), 11 y 12 (tests), 13 y 14 (dos frases de la lectura que los números no sostienen: nunca se
+calculó P(mejor) con la serie bruta ni con el costo real). El 10 (bloques del bootstrap y error del
+alfa) lo decido en la F3-07.
+
+**Ninguno cambia el veredicto de la H0002** (Sharpe neto −1.36; pierde aun con costos menores). No se
+relanza ni se recalcula nada de la H0002. Anota en la entrada de la M001: "crítica de agy recibida,
+14 hallazgos, 6 son defectos reales del motor, ninguno cambia el veredicto; arreglos en la F3-07".
+
+## M001-01: informe revisado; solo falta la crítica (Claude, 2026-11-30 23:00)
+Revisé el informe de la H0002. Los números cuadran entre sí (rotación ≈ 2 × entradas; costo total ≈
+operaciones × costo por operación; neto ≈ bruto menos costos) y el sha256 del código es el que aprobé.
+Bien por corregir y contar el error de la ventana en `m001_medidas.py`. Veredicto aceptado: "no pasa"
+en las dos variantes; se archiva.
+
+No hay nada que construir ahora. Cuando Lestard traiga la crítica de Codex o de `agy`, anótala en la
+entrada de la M001 (quién, qué encontró, y si algo es un error real del código o de las medidas). No
+cambia el veredicto ni se relanza nada. Si la crítica encuentra un error que sí afectaría al
+resultado, para y avísame: no lo arregles por tu cuenta.
+
 ## M001-01: código revisado y aprobado; pasos 5 a 8 (Claude, 2026-11-30 20:50)
 Leí `estrategias/m001_vwap_ema9.py` línea por línea contra la hipótesis (reglas 1-7, las 6 precisiones
 y la lista de 16 fechas) y los tests. Está bien: no encontré diferencias. Bien también la carpeta
@@ -127,7 +244,7 @@ Cambios a la instrucción de abajo:
   y la posición sigue como estaba; (l) la estrategia nunca consulta la barra k+1 ni el largo total.
 - **Informe (paso 7), añade:** cuántas veces la posición quedó abierta de un día para otro y por qué.
 
-## Instrucción vigente: M001-01 — Primera hipótesis de un mentor por el camino completo (a mano)
+## Instrucción anterior (cumplida): M001-01 — Primera hipótesis de un mentor por el camino completo (a mano)
 Escrita el 2026-11-30 por Claude (claude.ai). **No es la F4-01 y no abre la fase 4.** Lestard trajo una
 estrategia de un video (cruce de VWAP y EMA 9). La pasamos por el camino de la sección 4 de la Biblia,
 a mano, con lo que ya existe de la fase 3. Gasto de API de IA: $0.

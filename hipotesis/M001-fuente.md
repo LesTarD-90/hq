@@ -73,3 +73,15 @@ simulación de cuenta fondeada.
    operaciones en MES. Sería fuera de HQ, a mano y solo en demo.
 4. **Futuros o cuentas fondeadas.** Probar la versión original exige cambiar la regla 6 y conseguir
    datos de futuros. Es decisión tuya; esta ficha no la propone.
+
+---
+
+## Nota de corrección (Claude, 2026-11-30, tras la crítica de Codex)
+Tres afirmaciones de la sección 2 dicen más de lo que las cifras permiten. Quedan como sospechas:
+- **"Hay filtros o reglas que no se cuentan."** Nuestra versión dio unas 300 operaciones al año frente
+  a las 87 de la fuente, pero con otro instrumento, otro marco y sin cortos. Sin los datos ni el código
+  de la fuente no se puede afirmar que omita filtros.
+- **"Usó varios contratos."** Una ganancia media de $382 también es compatible con un solo contrato
+  que gane en promedio unos 76 puntos.
+- **"Solo hay salida por pérdida."** Salir cuando una vela cierra al otro lado de la EMA 9 también
+  puede cerrar con ganancia, si el precio sigue por encima del de entrada.
