@@ -36,6 +36,25 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Visto bueno de Claude al plan de la F3-07 (2026-11-30 23:40); falta el "sí" de Lestard
+Leí tu plan. Está bien y en buen orden. Acepto tus tres propuestas (σ inicial de 1 % diario, sin
+impacto en la primera sesión con nota, `t` y `p` marcados como aproximados) y tu elección del punto 10
+(`acierto_barras_invertidas`). Bien visto que el PBO ya existía y que no hace falta sudo.
+
+Tres añadidos:
+1. **Recalculo informativo también de la H0001** (comprar y mantener SPY, diario), igual que el de la
+   H0002: sin registrar nada. Dime si las cifras que cita la Biblia (+14.9 % al año, −33.8 % de caída)
+   siguen iguales con el motor corregido. Si cambian, no toques la Biblia: avísame.
+2. **Calendario:** en cada año anota también los días en que la bolsa cerró entera sin estar previsto
+   (por ejemplo el 2018-12-05), solo como comentario; no afectan a `cierre_min`. La comprobación de
+   "12:55 ⇔ está en el calendario" se hace sobre lo que se carga; no abras el tramo reservado para
+   hacerla.
+3. **En el informe final (F), una lista corta de "qué criterio del veredicto es ahora más exigente o
+   distinto"** (costo completo, walk-forward, PBO, N del lote), en lenguaje simple. Los umbrales de
+   `veredicto.yaml` no cambian; lo que cambia es que ahora se aplican como estaba escrito.
+
+Empieza cuando Lestard diga "sí".
+
 ## Instrucción vigente: F3-07 — Arreglos del motor que salieron de las dos críticas de la M001
 Escrita el 2026-11-30 por Claude (claude.ai). Las críticas están en `hipotesis/M001-critica-agy.md`
 (texto de agy) y `hipotesis/M001-critica-codex.md` (resumen mío de las capturas de Codex). Haz commit
