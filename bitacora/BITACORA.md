@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
-- **F4-01: ensayo general retomado con el razonamiento controlado por papel (opción A de Claude).** Tope del ensayo: **$5** (decisión de Lestard); los topes del mes siguen intactos. El Coordinador sigue apagado.
+- **F4-01: ensayo general TERMINADO** (I0001 → H0001 en el registro del ensayo). Gasto real: $1.01 de un tope de $5. El código de la IA da posiciones idénticas a las de la M001 hecha a mano. Informe en la entrada del 2026-12-03. **Espera** que Claude lea el informe y corrija los prompts, y la decisión de Lestard para encender el Coordinador. El Coordinador sigue **apagado**.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,138 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — Informe del ensayo general de la F4-01 (I0001, idea de la M001, datos simulados)
+**Resultado:** el camino completo funcionó, de la idea al mensaje de Telegram.
+- El ensayo selló H0001 en `datos/ensayo/registro.db` y corrió 1 variante sobre barras simuladas. El registro real no se tocó.
+- Veredicto: "no pasa", como se esperaba sobre datos sin ventaja.
+- Salió "en revisión" por un hallazgo de OpenAI que, a mi juicio, es ruido (abajo).
+- **Gasto real: $1.0137, con un tope de $5.** De eso, **$0.61 se perdió en las cuatro respuestas de casos que no sirvieron**: tres cortadas por el razonamiento y una por mi formato. El camino bueno costó **unos $0.40**.
+
+**1. Lo que escribió cada papel, frente a lo hecho a mano**
+- **Hipótesis (Gemini):** ya comparada en la entrada del 2026-12-02.
+  - Mismas fórmulas y precisiones que `M001-hipotesis.md` y 5 cambios declarados.
+  - **1 variante, no 2**: es fiel al texto recibido, que no traía la espera hasta las 10:00.
+  - Le faltó declarar `plana_al_cierre`. Hizo bien: con huecos de datos puede quedar comprada de noche.
+- **Paso 2 (ambigüedades):** lista vacía. La "última barra" y las 4 preguntas de la M001 ya estaban resueltas en las Precisiones de Gemini.
+- **Casos:** 8 casos, de 10 a 15 barras (3 090 caracteres de respuesta).
+  - **Ninguno falló contra el código**, así que el código no necesitó arreglos.
+  - **Fallos de formato:** las respuestas 4.0, 4.1 y 5.0 se cortaron por el razonamiento (antes de la opción A).
+  - La 6.0 traía un caso de 5 barras. El mínimo es 10, pero **mi texto de formato solo decía el máximo**. Ya lo corregí en este paso. La vuelta 6.1 lo hizo bien.
+  - **Cobertura:**
+    - Cubren entrada 1, salidas 1 y 2 y precisiones 2 a 6, más un hueco al final de la sesión con `faltan`.
+    - **No cubren la precisión 1** (arranque de la EMA). No era obligatorio: son 9 reglas para 8 casos como máximo.
+    - **Ningún caso es de media jornada**, aunque el prompt lo pide.
+- **Código:** sin arreglos.
+  - Un bucle único y legible, con un comentario por regla. Usa `cierre_min`, no mira el futuro y pasó todas las comprobaciones de HQ.
+  - **`comparar-ensayo`:** sobre **176 094 barras simuladas** de 5 minutos (2 265 sesiones), las posiciones de la IA y las de `m001_vwap_ema9.py` (variante A) **difieren en 0 barras**; las dos tienen 22 038 barras compradas.
+
+**2. Las dos críticas**
+- **OpenAI (gpt-6.2-sol), 7 hallazgos:**
+  1. **"Afecta"**: un empate exacto entre EMA y VWAP se vuelve entrada por el redondeo de coma flotante (línea 38).
+     - El ejemplo es correcto: con h = l = c = 101 en dos barras iguales, la EMA da 101.00000000000001 y el VWAP 101.
+     - Es **ruido para el resultado**: con barras reales o simuladas un empate exacto no ocurre, y la M001 escrita a mano hace lo mismo (0 barras distintas).
+     - **Fue lo que puso el informe "en revisión".**
+  2. **Real, no afecta:** el caso de volumen cero pasaría aunque se quitara la comprobación de "VWAP definido".
+  3. **Real, no afecta:** no hay caso de media jornada, de empate en la salida ni de reentrada.
+  4. **Real, menor:** la spec dice "volumen = 0" y la hipótesis "<= 0". El código sigue a la hipótesis.
+  5. **Ruido:** dice que los motivos citan 0.5 y 0.4, y la tabla 0.90 y 0.75. Son los umbrales de "no pasa" y de "pasa", y los dos son correctos. Pero muestra que **el informe reducido no dice qué umbral es de qué estado**: eso es mío (`reducir`).
+  6. **Ruido:** compara el Sharpe de referencia de las barras simuladas con el +14.9 % anual del SPY real que trae la Biblia.
+  7. **Real, no afecta:** el informe reducido no trae los descriptivos de operaciones que promete la hipótesis (entradas por año, días con más de 3 entradas, duración media, etc.). También es mío.
+- **Gemini (gemini-4-hydrogen):** **0 hallazgos**. Dice que "los ocho casos ejercitan las reglas". No vio los huecos de cobertura 2 y 3, que son reales. Es el mismo modelo que escribió la hipótesis; el mensaje ya lo advierte.
+
+**3. El mensaje de Telegram, tal como le llegaría a Lestard** (marcado ENSAYO). Está en `datos/ideas/I0001/mensaje.txt`; reproduzco la parte que redacta la IA:
+> no pasa
+>
+> Se probó una regla de cruce de medias móviles sobre SPY, desde 2016-01-04 hasta 2024-09-06: la posición se mantiene mientras el precio está por encima de su media exponencial de {"ema_n": 9}: no pasa días, y se sale a efectivo cuando cae por debajo.
+>
+> Resultado después de costos: rindió -11.6% al año, con una caída máxima de -67.3%. Tener simplemente el fondo, en el mismo periodo, rindió mejor. La estrategia perdió -66.9% en total.
+>
+> Por qué no pasa: DSR 0.000 < 0.5; Sharpe neto <= 0; pierde con los costos estimados; P(mejor que comprar y mantener) 0.00 < 0.4. […] Su Sharpe neto […] es -2.14 […]
+>
+> Este resultado está en revisión. […] el redondeo de la media móvil puede convertir un empate exacto de precios en una señal de entrada. […]
+>
+> Qué no dice: […] Se probaron 1 intentos en total.
+
+Luego HQ agrega las reglas del negocio que no cumple (5, 8 y 9: hasta 5 entradas en una sesión), el hallazgo de OpenAI tal cual y la nota de que hipótesis y crítica son del mismo modelo.
+
+**Problemas del resumen:**
+- (a) **Describe mal la regla.** Dice "cruce de medias móviles; comprado mientras el precio está sobre su media", cuando es la EMA cruzando el VWAP. Haiku no recibe la hipótesis, solo el informe reducido, y por eso la inventó. **Es mío:** `paso_resumen` no le pasa qué se probó.
+- (b) Usó `{{variantes}}` como "número de días", y mi relleno pone JSON (`{"ema_n": 9}: no pasa`). **Es mío:** el marcador debería ser legible.
+- (c) "perdió -66.9 %": doble negativo.
+- (d) "Se probaron 1 intentos".
+- (e) "Tener el fondo rindió mejor" va sin cifra, porque no hay marcador para eso. Ya lo había anotado.
+- (f) `{{motivos}}` sale en jerga ("DSR 0.000 < 0.5"). **Es mío:** el marcador debería venir ya traducido.
+
+**El "así la entendí"** (en el ensayo el paso se salta; lo armé sin enviarlo, con la spec real):
+> HQ: así entendí la idea I0001 — Cruce alcista de EMA 9 sobre VWAP de sesión en SPY 5Min (solo largos)
+> Instrumento: SPY · marco 5Min · solo largos (0 a 1)
+> Entra: En la barra k, con posicion previa en k-1 igual a 0, k y k-1 en la misma fecha, y k distinta de la ultima barra de la sesion (minuto_de_inicio + 5 != cierre_min[k]): si VWAP definido en k y k-1, EMA[k
+> Sale: Si posicion previa en k-1 es 1 y c[k] < EMA[k], entonces posicion[k] = 0.
+> Cambios frente a tu texto: (los 5 de arriba)
+> Gasta 1 intento(s) del conjunto SPY/5Min (hoy van 0 de 5 …). Sale a las HH:MM … /si 1 · /no 1
+
+- **"Entra" y "Sale" son ilegibles para Lestard**: es la spec en pseudocódigo, cortada a 200 caracteres. Además solo muestra la primera salida, no la del fin de sesión.
+- Propongo que la spec traiga reglas en palabras llanas (un campo `en_palabras`), o que el mensaje use el "Patrón" de la hipótesis. Lo decide Claude.
+
+**4. Consumo por llamada**
+
+| Llamada | Papel | Modelo | Esfuerzo | Entrada | Caché leída | Caché escrita | Razonamiento | Respuesta | Fin | Seg. | Cota | Real |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 13 | fichas | gemini-4-hydrogen | (sin fijar) | 10 829 | 0 | 0 | ? | ? (7 838 en total) | ? | ? | $0.088 | $0.075 |
+| 14 | ambigüedades | claude-sonnet-5-5 | (sin fijar, high) | 5 690 | 0 | 5 439 | ? | ? (2 147 en total) | ? | ? | $0.062 | $0.046 |
+| 15 y 16 | casos | sonnet | (sin fijar) | 6 181 / 6 239 | 5 439 | 0 | ? | 14 000 en total, cortadas | ? | ? | $0.173 c/u | $0.153 c/u |
+| 17 | casos | sonnet | (sin fijar) | 6 987 | 0 | 5 767 | ? | 10 000 en total, respuesta vacía | ? | ? | $0.137 | $0.128 |
+| 18 | casos | sonnet | medio | 6 987 | 0 | 5 767 | 13 038 | 1 542 | end_turn | 115.6 | $0.357 | $0.174 |
+| 19 | casos (vuelta) | sonnet | medio | 7 059 | 5 767 | 0 | 10 233 | 1 665 | end_turn | 92.7 | $0.357 | $0.134 |
+| 20 | código | sonnet | medio | 7 680 | 5 767 | 0 | 662 | 1 272 | end_turn | 12.7 | $0.358 | $0.035 |
+| 21 | crítica | gpt-6.2-sol | medio | 3 486 | 0 | 6 482 | 1 676 | 1 166 | completed | 50.5 | $0.283 | $0.052 |
+| 22 | crítica | gemini-4-hydrogen | medio | 10 698 | 0 | 0 | 6 042 | 84 | STOP | 31.0 | $0.206 | $0.062 |
+| 23 | resumen | claude-haiku-5-5 | sin | 2 172 | 0 | 5 766 | 0 | 519 | end_turn | 2.5 | $0.003 | $0.001 |
+
+(Las llamadas 13 a 17 son de antes de la opción A, sin el registro separado; "Respuesta" es el total de salida menos el razonamiento.)
+- **Total de la idea: $1.0137.** Camino bueno (13, 14, 19, 20, 21, 22, 23): **unos $0.41.**
+- **Razonamiento:** en las llamadas con el dato (18 a 23) fue el **83.5 % de los tokens de salida** (31 651 de 37 899). En casos, casi el 90 %. En código, solo el 34 %.
+- **Caché:**
+  - **Anthropic funciona:** el prefijo (unos 5 770 tokens) se escribe una vez y lo leen casos y código. La caché es por modelo: Haiku escribió la suya.
+  - **OpenAI** escribió 6 482 tokens de caché en su única llamada; no hubo segunda llamada que los leyera.
+  - **Gemini no mostró caché.** Hubo dos llamadas con el mismo prefijo, a unos 55 minutos de distancia, y la segunda leyó 0. La caché implícita no se ve con este ritmo de llamadas.
+- **Contra lo estimado:** el plan decía unos $0.60 para el ensayo, con 1.20 como máximo. El camino bueno ($0.41) quedó por debajo; lo perdido en casos lo llevó a $1.01.
+
+**5. Propuesta para el uso normal** (es una estimación tosca: es una sola idea, sobre la M001, que ya estaba muy bien definida).
+- **`max_salida`** (razonamiento más respuesta; unas 2 veces lo observado y redondeado; donde no hay medición, queda igual):
+  - fichas 24 000 (sin medición con esfuerzo medio);
+  - ambigüedades 12 000 (sin medición);
+  - casos **32 000** (se vieron 14 600; el razonamiento de casos varía mucho);
+  - código **16 000** (se vieron 1 934; un arreglo trae más contexto);
+  - crítica OpenAI **12 000** (se vieron 2 842);
+  - crítica Gemini **16 000** (se vieron 6 126);
+  - resumen **2 000** (se vieron 519).
+- **Esfuerzo:** medio en todos, sin razonamiento en el resumen. No veo motivo para cambiarlo con un solo dato.
+- **Tope por idea:** **$1.00, como está**. Es unas 2.5 veces el camino bueno ($0.41), y deja espacio para una vuelta de casos (unos $0.17) y 2 o 3 arreglos de código (unos $0.04 cada uno).
+  - Lo que puede bloquear es la cota previa, no el gasto real. La de casos es $0.35 y la de código, con 16 000, unos $0.20. Con el peor orden posible no se pasa de $1 antes de las críticas.
+- **Tope por día:** $3, como está, alcanza para unas 5 a 7 ideas.
+
+**6. Mi opinión sobre los prompts (los corrige Claude; yo no los toqué)**
+- **`casos.md`:** funcionó. Los casos son cortos, correctos y con barras fáciles. Le faltó **exigir un caso de media jornada** cuando la hipótesis la menciona, y priorizar la cobertura que pide la crítica: reentrada y empate en la salida.
+- **`critica.md`:**
+  - La de OpenAI fue útil, pero marcó "afecta" con un empate de coma flotante imposible en datos reales, y eso puso el informe "en revisión". Sugiero que "afecta" exija poder mostrar que pasa con barras plausibles, o que esos casos vayan como "no afecta" explicando la duda.
+  - La de Gemini no encontró nada. Quizás le falte pedir que liste qué revisó en cada regla.
+- **`resumen.md`:** el fallo principal es de datos y es mío, no del prompt: Haiku no recibe qué se probó.
+  - Del prompt: debería prohibir usar marcadores para otra cosa que su dato (usó `{{variantes}}` como "días"), y pedir cuidado con los signos ("perdió -66.9 %").
+- **`fichas.md`** y **`ambiguedades.md`:** bien.
+- **`codigo.md`:** muy bien. Código limpio, cero arreglos e idéntico a la M001.
+
+**Lo que es mío y propongo arreglar sin gastar, si Claude está de acuerdo:**
+- (1) Pasarle al resumen qué se probó: el título y las reglas en palabras.
+- (2) Marcadores legibles: `{{variantes}}`, `{{motivos}}` ya traducidos, y uno para lo que rindió tener el fondo.
+- (3) Que el informe reducido diga qué umbral es de "pasa" y cuál de "no pasa", y que traiga los descriptivos.
+- (4) El "así la entendí" en palabras llanas, según lo que elija Claude.
+- (5) Los `max_salida` de arriba.
+
+**Ya hecho en este paso:** el formato de casos dice el mínimo de casos y de barras por caso (commit "Formato de casos: dice también el mínimo…"). La suite completa da **197 de 197** pasada la medianoche de Nueva York, con el test de cupo incluido.
+
+**El Coordinador sigue apagado** (`activo: false`).
 
 ### 2026-12-02 — Opción A: esfuerzo por papel, registro del razonamiento; ensayo retomado con tope de $5
 - Lestard: "sí, tope de $5 para el ensayo". PARA_CODE (Claude, 23:55): opción A.
