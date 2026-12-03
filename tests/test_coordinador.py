@@ -297,6 +297,11 @@ def test_tope_del_mes(entorno):
 
 
 def test_sin_cupo_espera_al_dia_siguiente(entorno):
+    # El registro anota las corridas con el reloj real y el test avanza 16 minutos: cerca de la medianoche
+    # de Nueva York el cupo ya sería el del día siguiente. En esa ventana el test no puede decir nada.
+    ny = datetime.now(NY)
+    if (ny + timedelta(minutes=20)).date() != ny.date():
+        pytest.skip("a menos de 20 minutos de la medianoche de Nueva York")
     c = entorno.hacer(IAFalsa())
     h = registro.sellar(c.reg, "otra", "t", "test")
     conj = "lab_velas@" + __import__("motor").datos.leer_config()["sha256"][:8] + ":SPY/1Day"
@@ -533,7 +538,7 @@ def test_respuesta_cortada_no_se_repite_y_queda_guardada(entorno):
             r = super().__call__(papel, prompt, prefijo, tarea, topes)
             if papel == "casos":
                 r.texto = '{"casos": [{"nombre": "a'
-                r.uso = SimpleNamespace(salida=14000)
+                r.uso = SimpleNamespace(salida=int(leer_config()["papeles"]["casos"]["max_salida"]))
             return r
     ia = Cortada()
     c = entorno.hacer(ia)
