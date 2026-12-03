@@ -18,6 +18,40 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 
 ## Entradas (la más nueva arriba)
 
+### 2026-12-02 — Prompts de Claude con commit; los tres puntos antes del ensayo
+- Hice commit de los prompts de `coordinador/prompts/` sin editarlos. Los nombres de bloque coinciden con los de `contexto.py`.
+- **Un choque menor:** `resumen.md` pide decir "cuánto habría rendido tener el fondo", y no hay marcador para eso. El informe no trae el rendimiento anual del fondo, solo `p_mejor`, alfa y beta. Según el propio prompt, se redacta sin la cifra. Si Claude lo quiere, puedo agregar un marcador `{{anual_fondo}}` calculado por el motor.
+
+**1. Tamaño de cada mensaje** (`scripts/medir_prompts_f401.py`, sin llamar a ninguna IA).
+- Usa la idea de la M001, una spec de muestra, 8 casos de 40 barras y el informe real de la H0002, que solo se leyó.
+- Tokens estimados como caracteres / 4. La "cota" es la que reserva el router, con caracteres / 2.
+- **El prefijo fijo pesa 12 504 caracteres (unos 3 126 tokens) y es idéntico byte a byte en todos los papeles.** El test de punta a punta ya lo comprobaba.
+- **La primera medición pasaba del plan.** `codigo` daba 14 641 tokens (plan 13 000) y 15 758 en un arreglo; `critica` daba 16 781 (plan 16 000).
+  - La causa era mía: `contexto.datos` escribía el JSON con sangría, así que 8 casos de 40 barras quedaban con un número por línea.
+  - Lo pasé a JSON compacto. Con eso todos caben:
+
+| Papel | Parte variable (caracteres) | Total (tokens / 4) | Plan | Cota del router (tokens) | max_salida |
+|---|---|---|---|---|---|
+| fichas | 24 546 | 9 262 | 12 000 | ≈ 18 500 | 8 000 |
+| ambigüedades | 10 830 | 5 833 | 11 000 | ≈ 11 700 | 3 000 |
+| casos | 11 935 | 6 109 | 11 000 | ≈ 12 300 | **14 000** |
+| código | 32 916 | 11 355 | 13 000 | ≈ 22 800 | 8 000 |
+| código (arreglo) | 37 263 | 12 441 | 13 000 | ≈ 25 000 | 8 000 |
+| crítica | 40 247 | 13 187 | 16 000 | ≈ 26 400 | 6 000 |
+| resumen | 6 116 | 4 655 | 5 000 | ≈ 9 400 | 1 500 |
+
+  - Las fichas del curso que encontró el buscador para la M001 ocupan 3 775 caracteres (el tope es 12 000).
+
+**2. `max_salida` de casos.**
+- Un caso de 40 barras en el formato ocupa 2 925 caracteres, unos 975 tokens a 3 caracteres por token (los números en JSON se parten en más tokens). Ocho casos suman unos 7 800 tokens, más que los 6 000 de antes.
+- Lo subí a **14 000**. La cota de esa llamada queda en unos $0.14.
+
+**3. `veredicto.yaml`.** `presupuesto` dice ahora 5 por conjunto y 15 en total, con la cita de la decisión de Lestard. Suite 166 de 166.
+
+**Prueba en seco de la caja, sin IA:** un caso y las comprobaciones simuladas de 5 minutos con la estrategia de la plantilla, todo por `hq-caja`. Salieron sin fallos, sobre 9 360 barras, en 1.1 s.
+
+**Ensayo general:** Lestard dio el "sí" en el momento (2026-12-02). Lo lanzo ahora.
+
 ### 2026-12-02 — F4-01: el Coordinador construido hasta el ensayo general (me detengo y aviso)
 Gasto de API: **$0**: ninguna llamada a una IA, todo probado con IAs falsas. Sin sudo. Nada sobre datos reales. Commits del `f54ed2e` al `HEAD`. Suite **166 de 166** en homelab2. Reinicié `hq` (sigue activo). El Coordinador queda **apagado**: `/idea` y los demás comandos responden "todavía no está activo".
 
