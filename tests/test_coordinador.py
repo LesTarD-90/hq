@@ -645,7 +645,7 @@ def test_formato_de_casos_lleva_los_topes_de_la_config():
 
 def test_retomar_ensayo_sigue_desde_casos_sin_repetir_lo_pagado(entorno):
     from coordinador.__main__ import retomar
-    ia = IAFalsa(casos=['{"casos": [{"nombre": "a', json.dumps(_casos())])
+    ia = IAFalsa(casos=['{"casos": [{"nombre": "a', '{"casos": [{"nombre": "a', json.dumps(_casos())])
     c = entorno.hacer(ia)
     iid = estado.nueva_idea(c.con, "idea de la M001", ensayo=True)
     i = c.correr_idea(iid)
