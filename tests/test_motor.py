@@ -342,8 +342,8 @@ def test_presupuesto_de_intentos():
 
 def test_uso_por_conjunto(con):
     h = registro.sellar(con, "p", "t", "test")
-    for estado in ("ok", "rechazada", "error"):
-        cid = registro.empezar(con, h, **dict(_comunes(), conjunto="lab:SPY/1Day", tramo="trabajo"))
+    for k, estado in enumerate(("ok", "rechazada", "error")):    # variantes distintas (F4-01: una corrida por variante)
+        cid = registro.empezar(con, h, **dict(_comunes(), parametros={"k": k}, conjunto="lab:SPY/1Day", tramo="trabajo"))
         registro.cerrar(con, cid, estado, {"resumen": {"anios": 8.89}}, 0.1)
     u = registro.uso_por_conjunto(con)
     assert u[0]["usados"] == 2 and u[0]["presupuesto"] == registro.presupuesto(8.89)
