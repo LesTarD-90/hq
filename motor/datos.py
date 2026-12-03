@@ -47,6 +47,7 @@ class Barras:
     reservado_incluido: bool = False
     notas: tuple = field(default=())
     cierre_min: np.ndarray | None = None   # minuto del cierre programado de la sesión de cada barra (F3-07)
+    fuente: str = "alpaca"                 # F3-10: base de origen (config/datos.yaml)
 
     def __len__(self) -> int:
         return len(self.c)
@@ -141,17 +142,39 @@ def _filas(con, simbolo, marco, desde, hasta_excl):
     return con.execute(q + " ORDER BY inicio", args).fetchall()
 
 
+def base_de(fuente: str, cfg: dict) -> tuple[Path, str]:
+    """Ruta y sha256 esperado de la base de una fuente (F3-10). `alpaca` es la de siempre."""
+    if fuente == "alpaca":
+        return RAIZ / cfg["base"], cfg["sha256"]
+    f = (cfg.get("fuentes") or {}).get(fuente)
+    if not f:
+        raise ValueError(f"fuente {fuente!r} no está en config/datos.yaml")
+    return RAIZ / f["base"], str(f["sha256"])
+
+
 def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None = None, *,
            ajustar: bool = True, apertura: int | None = None, config: dict | None = None,
-           base: Path | None = None, verificar_apertura=None) -> Barras:
+           base: Path | None = None, verificar_apertura=None, fuente: str = "alpaca") -> Barras:
     """Barras de [desde, hasta] (fechas AAAA-MM-DD, ambas incluidas).
 
     Sin `apertura`, todo lo que empieza en `corte_reservado` o después queda fuera. Con
-    `apertura`, `verificar_apertura(apertura)` (de `motor.registro`) debe confirmarla.
+    `apertura`, `verificar_apertura(apertura)` (de `motor.registro`) debe confirmarla. El corte vale
+    igual para todas las fuentes (F3-10). Una fuente que no es `alpaca` solo se abre si su sha256
+    coincide con el de config/datos.yaml; las exclusiones y límites conocidos son de Alpaca.
     """
     if marco not in MARCOS:
         raise ValueError(f"marco {marco!r}: use {MARCOS}")
     cfg = config or leer_config()
+    if fuente != "alpaca":
+        fcfg = cfg["fuentes"][fuente] if fuente in (cfg.get("fuentes") or {}) else None
+        if fcfg is None:
+            raise ValueError(f"fuente {fuente!r} no está en config/datos.yaml")
+        if marco not in fcfg.get("marcos", ("1Day",)):
+            raise ValueError(f"{fuente}: sin marco {marco}")
+        if base is None:
+            base, esperado = base_de(fuente, cfg)
+            if sha256(base) != esperado:
+                raise ValueError(f"{fuente}: el sha256 de {base.name} no coincide con config/datos.yaml")
     base = base or (RAIZ / cfg["base"])
     corte = cfg["corte_reservado"]
     if apertura is not None:
@@ -170,13 +193,13 @@ def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None
 
     notas = []
     for e in cfg.get("exclusiones") or []:
-        if e["simbolo"] == simbolo and e.get("marco", marco) == marco:
+        if e.get("fuente", "alpaca") == fuente and e["simbolo"] == simbolo and e.get("marco", marco) == marco:
             if desde is None or desde < e["antes_de"]:
                 desde = e["antes_de"]
                 notas.append(f"excluido antes de {e['antes_de']}: {' '.join(str(e['motivo']).split())}")
 
     for lc in cfg.get("limites_conocidos") or []:
-        if lc["simbolo"] == simbolo:
+        if lc.get("fuente", "alpaca") == fuente and lc["simbolo"] == simbolo:
             notas.append("límite conocido: " + " ".join(str(lc["nota"]).split()))
 
     con = _conectar(base)
@@ -185,13 +208,16 @@ def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None
         if not filas:
             raise ValueError(f"sin datos para {simbolo} {marco} en ese rango")
         b = _a_barras(simbolo, marco, filas)
-        b = replace(b, reservado_incluido=apertura is not None, notas=tuple(notas))
+        b = replace(b, reservado_incluido=apertura is not None, notas=tuple(notas), fuente=fuente)
         if marco == "5Min" and ajustar and cfg.get("ajuste_5min", {}).get("activo", True):
             fechas = sorted({s[:10] for s in b.inicio})
             dias = _filas(con, simbolo, "1Day", fechas[0], str(np.datetime64(fechas[-1]) + np.timedelta64(1, "D")))
             aj = ajuste_dividendos(b, _a_barras(simbolo, "1Day", dias), cfg["ajuste_5min"])
             b = aplicar_ajuste(b, aj)
         cal = leer_calendario()
+        if fuente != "alpaca" and (b.fecha[0] < cal["desde"] or b.fecha[-1] > cal["hasta"]):
+            # Historia larga de otra fuente: el calendario empieza en 2016 (F3-10).
+            return replace(b, notas=b.notas + (f"sin calendario de sesiones fuera de [{cal['desde']}, {cal['hasta']}]",))
         b = replace(b, cierre_min=cierre_programado(b.fecha, cal))
         dif = comprobar_calendario(b, cal)
         if dif["sin_calendario"] or dif["sin_media_jornada"]:

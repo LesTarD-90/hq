@@ -2,6 +2,15 @@
 base: datos/mercado/lab_velas.db        # copia de solo lectura (sha256 en la bitácora)
 sha256: 6681fa183b27722699ae54ba8d45322458a02c7e8d794e52f9ee8d6758cc0032
 
+# Otras fuentes (F3-10). Cada una es otro conjunto para el presupuesto de intentos (nombre y sha256
+# propios) y no hereda los de lab_velas. El corte del tramo reservado vale igual para todas. Las
+# exclusiones y límites conocidos de abajo son de Alpaca salvo que digan `fuente`.
+fuentes:
+  schwab:
+    base: datos/mercado/lab_velas_schwab.db
+    sha256: pendiente                    # se anota al terminar la descarga
+    marcos: [1Day]
+
 # Tramo reservado: todo lo que empieza en esta fecha (hora de Nueva York) o después, incluido lo
 # que llegue en el futuro. La capa de carga no lo devuelve sin una apertura registrada por Lestard.
 corte_reservado: 2024-11-28

@@ -108,7 +108,19 @@ class Servicio:
                 f"healthchecks: {ping}\n"
                 f"Llaves de IA cargadas — {llaves}\n"
                 f"registro.db: {tam:.2f} MB\n" + self._texto_caja() + self._texto_intentos()
-                + self._texto_bloqueados())
+                + self._texto_schwab() + self._texto_bloqueados())
+
+    def _texto_schwab(self) -> str:
+        """F3-10: solo los días que le quedan al token de Schwab (lee la fecha, nunca los tokens)."""
+        try:
+            from fuentes import schwab
+            d = schwab.dias_restantes()
+        except Exception:  # noqa: BLE001
+            log.exception("no se pudo leer el estado de Schwab")
+            return "\nSchwab: no disponible"
+        if d is None:
+            return "\nSchwab: sin login"
+        return f"\nSchwab: al token le quedan {d:.1f} días" if d > 0 else "\nSchwab: token vencido (hace falta login)"
 
     def _texto_intentos(self) -> str:
         """Intentos usados / presupuesto por conjunto de datos (F3-06)."""
