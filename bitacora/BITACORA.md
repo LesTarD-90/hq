@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
-- **F4-01: el ensayo general se detuvo en el paso de casos** (la salida se cortó por `max_salida`). Gastó $0.43 de API. **Espera** que Claude ajuste el prompt de casos y que Lestard diga "sí" a retomar desde ese paso (≈ $0.5 a $0.8 más). El Coordinador sigue apagado.
+- **F4-01: ensayo general retomado desde el paso de casos** con el formato compacto. Lestard aprobó el gasto extra. Tope de la idea: $1.25 en total (ya gastados $0.43). El Coordinador sigue apagado.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,27 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — Formato compacto de los casos (instrucción de Claude) y reanudación del ensayo
+- **Commit sin editar** de `BIBLIA.md` 1.3, `coordinador/prompts/casos.md` (nuevo), `hipotesis/LP01-division-largo-plazo.md` e `hipotesis/M002-idea.txt`. La LP01 y la M002 no se corren.
+- **Formato compacto de casos, tal como lo pidió Claude:**
+  - La IA escribe solo cierres. HQ arma `inicio`, `o`, `h`, `l` y `v`.
+  - Validaciones:
+    - días hábiles dentro del calendario de 2016 a 2027;
+    - `desde` múltiplo de 5 minutos, desde las 09:30, y la racha no pasa del cierre programado (13:00 en media jornada);
+    - `h` y `l` coherentes cuando vienen;
+    - `faltan` válido;
+    - `esperado` dentro de rango, con índice de reloj y sin apuntar a una barra de `faltan`;
+    - en 1Day no hay `desde`, y las rachas no se solapan;
+    - 80 barras por caso y 400 por respuesta.
+  - `FORMATOS["casos"]` toma los topes de `config/coordinador.yaml`, para que no queden dos cifras escritas en dos lugares.
+- `max_salida`: casos a 10 000, fichas a 16 000.
+- **Diferencias con la instrucción:**
+  - (1) El calendario de HQ no tiene lista de feriados, solo los cierres anticipados. Un caso en un feriado de lunes a viernes no se rechaza, igual que antes. En los casos no cambia ninguna posición; si Claude lo quiere, se agrega la lista.
+  - (2) Cuando no vienen `h` y `l`, son iguales al cierre aunque la apertura (el cierre anterior) quede fuera de ese rango. Es lo que pide el formato, y no afecta a las posiciones.
+- **Nueva orden `retomar-ensayo`:** retoma una idea de ensayo detenida desde su paso, sin repetir lo ya pagado, con un tope extra explícito. Tiene un test.
+- Tests nuevos: uno por validación (parametrizado, 12 casos), media jornada con `cierre_min` 780, 1Day, topes de barras, topes en el texto del formato y retomar-ensayo. **Suite: 185 de 185.**
+- **Retomo I0001 desde casos** con `--tope-extra 0.25`: el ensayo no puede pasar de $1.25 en total, lo que cubre los ≈ $1.20 aprobados por Lestard. Si casos vuelve a cortarse o sale fuera de esquema, me detengo y aviso a Claude.
 
 ### 2026-12-02 — Ensayo general (I0001): se detuvo en el paso 4a (casos) por una salida cortada
 Gasto real: **$0.4274** (registro de llamadas). Nada sobre datos reales. No se selló nada, ni en el registro real ni en el del ensayo.
