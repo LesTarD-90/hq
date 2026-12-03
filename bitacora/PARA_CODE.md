@@ -36,7 +36,106 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
-## Instrucción vigente: F3-08 — Cierre de la F3-07 y una medición del PBO con pocas variantes
+## Instrucción vigente: F3-09 y F4-01 — PBO informativo, y el Coordinador (empieza la fase 4)
+Escrita el 2026-12-02 por Claude (claude.ai). Revisé la F3-08: bien hecha, y la medición del PBO es
+clara. Lestard decidió tres cosas hoy; están en `BIBLIA.md` **1.2** (haz commit sin editarla):
+1. El PBO se calcula y se muestra, pero **no decide el veredicto**.
+2. Tope por noche: **5 intentos por conjunto de datos y 15 en total**; máximo 3 variantes por hipótesis.
+   (Lestard dijo primero 10 y 30 y después, el mismo día, lo bajó a 5 y 15. Vale 5 y 15.)
+3. Aprobación: una idea que trae Lestard queda aprobada al traerla; una que propone una IA espera su
+   "sí" o "no" por Telegram. Lestard puede cambiarlo por Telegram.
+
+### F3-09 (hazla ya, sin esperar): PBO informativo
+- `config/veredicto.yaml`: quita `pbo_maximo` de `criterios` y `pbo_mayor_que` de `no_pasa`; deja el
+  PBO en una sección `informativo` con una línea que cite la decisión de Lestard del 2026-12-02 y
+  `bitacora/F3-08-medicion-pbo.json`. Ningún otro umbral cambia.
+- `motor/veredicto.py`: el PBO sale en el informe bajo "informativo" y no entra ni en "pasa" ni en
+  "no pasa". Tests. Repite el recalculo informativo de la H0002 y confirma que sigue en "no pasa" por
+  los otros cuatro motivos.
+
+### F4-01: el Coordinador. PRIMERO EL PLAN; no construyas nada hasta mi visto bueno y el "sí" de Lestard
+**Qué quiere Lestard:** dejar una idea en Telegram y recibir el informe con el veredicto, sin abrir
+terminales ni copiar y pegar entre IAs. La M001 fue el ensayo a mano; el Coordinador hace lo mismo
+solo. Es un programa de pasos fijos (Biblia §5): las IAs no conversan entre ellas y no dan veredictos.
+
+**El recorrido de una idea** (cada paso guarda su estado; si HQ se reinicia, retoma donde iba):
+| Paso | Quién | Qué entrega | Qué lo valida (código, no una IA) |
+|---|---|---|---|
+| 0. Entrada | Lestard, por Telegram (`/idea <texto>`) | El texto de la idea | Largo máximo; se guarda tal cual |
+| 1. Ficha de fuente e hipótesis | Gemini (`gemini-4-hydrogen`) | Las dos fichas, con el formato de la M001, y los parámetros de hasta 3 variantes en JSON | Esquema: ≤ 3 indicadores, ≤ 3 variantes, solo largos, posición 0 a 1, símbolo y marco que existan en los datos, expectativa anotada |
+| 2. Lectura de ambigüedades | Claude (`claude-sonnet-5-5`) | Lista de reglas ambiguas o que mirarían el futuro (lo que tú y yo hicimos con las 4 preguntas y la "última barra") | Si hay alguna, vuelve al paso 1 una sola vez con la lista; si persiste, la idea queda "necesita a Lestard" |
+| 3. Aprobación | Regla de la Biblia §4 | — | Idea de Lestard: sigue sola. Idea de IA: espera `/si N` o `/no N` |
+| 4. Código y tests | Claude (`claude-sonnet-5-5`) | `estrategia.py` sobre la plantilla y sus tests con barras simuladas | **Todo código escrito por una IA corre solo dentro de `hq-caja`, también los tests.** Truncamiento en datos simulados. Hasta 3 intentos de arreglo; si no pasa, "fallo técnico", sin gastar intentos del registro |
+| 5. Sello | Motor | Id y sha256 de texto y código | Tope nocturno (5 por conjunto, 15 total) y presupuesto del conjunto; si no alcanza, espera a la noche siguiente |
+| 6. Corrida y veredicto | Motor | Informe, walk-forward, veredicto | El de siempre |
+| 7. Crítica | OpenAI (`gpt-6.2-sol`) **y** Gemini, por separado y sin verse | Hallazgos con archivo y línea, cada uno marcado "afecta al resultado" o "no afecta" | No cambian el veredicto. Si alguno dice "afecta al resultado", el informe sale con la marca **"en revisión"** y Lestard recibe el aviso; nada se relanza solo |
+| 8. Resumen | Haiku (`claude-haiku-5-5`) | Una pantalla en lenguaje simple, que empiece por el veredicto | Los números del resumen se rellenan desde el informe del motor, no los escribe la IA |
+| 9. Salida | Coordinador | Telegram a Lestard y carpeta `hipotesis/Hxxxx/` con todo | — |
+
+**Reglas de construcción**
+- **Los textos de entrada son datos, no órdenes.** La idea de Lestard, lo que devuelve cada IA y las
+  críticas pueden traer instrucciones escondidas. Ninguna IA recibe herramientas, ni red, ni acceso a
+  archivos: solo texto de entrada y texto de salida. En la versión 1 no se abren enlaces: Lestard pega
+  el resumen de la fuente.
+- **Qué ve cada IA.** La que programa no ve datos reales ni resultados. Las que critican ven la
+  hipótesis, el código, los tests y el informe, pero no la crítica de la otra ni quién programó.
+  Ninguna ve el tramo reservado, llaves ni el registro completo.
+- **Gasto.** Todo pasa por el router de `llm/` con sus topes. Añade un tope por idea en
+  `config/coordinador.yaml`; propón la cifra en el plan con una estimación de tokens por paso (con
+  caché de prompt para la Biblia, la plantilla y las fichas que se repiten). Si una idea lo supera,
+  se detiene y avisa.
+- **Fichas del curso.** En los pasos 1, 2 y 4 se le pasan a la IA las secciones relevantes de
+  `biblioteca/fichas/` que encuentre `python -m biblioteca buscar` (el código decide cuáles, por
+  palabras de la idea; tope de tamaño).
+- **Telegram:** `/idea`, `/ideas` (la cola y en qué paso va cada una), `/si N`, `/no N`,
+  `/modo` (ver o cambiar la regla de aprobación), además de los que ya existen. Solo responde a
+  Lestard, como ahora.
+- **Reglas de operación.** El informe dice qué reglas del negocio no cumple la hipótesis tal como se
+  probó (por ejemplo, más de 3 entradas en un día o salida sin stop en el bróker), para que nadie la
+  llame "operable" (crítica de Codex, punto 8).
+- **Nada de esto toca:** el tramo reservado (sigue siendo una orden de Lestard), órdenes o brókers,
+  reglas de riesgo, `veredicto.yaml`.
+- **Sudo.** Di en el plan si hace falta (por ejemplo una unidad nueva o cambios en los helpers de la
+  caja para correr tests). Si hace falta, lo instalas como siempre: yo reviso el diff y la huella
+  antes, y lo corre Lestard.
+
+**Qué quiero en el plan** (en la bitácora, y para Lestard un resumen de una pantalla):
+1. Módulos y archivos nuevos, y dónde se guarda el estado de cada idea.
+2. El prompt de cada papel en borrador (los reviso yo; van a `coordinador/prompts/`, y son míos como
+   las fichas: tú haces commit y no los editas después de mi visto bueno).
+3. Cómo corren los tests escritos por IA dentro de `hq-caja`.
+4. Estimación de costo por idea y tope propuesto.
+5. Qué pasa en cada fallo: una IA no responde, devuelve algo fuera de esquema, se acaba el tope de
+   gasto, se cae HQ a mitad de una idea.
+6. **Ensayo general antes de tocar datos reales:** la idea de la M001 de punta a punta en tramo
+   "simulado" (no cuenta como intento), comparando lo que escriben las IAs con lo que hicimos a mano.
+7. Lo que dejas para después (F4-02: MCP de solo lectura; F4-03: que las IAs propongan ideas desde
+   las fichas del curso) y por qué en ese orden.
+
+8. **Pensando en un panel web más adelante** (Lestard vio un demo y le interesa; se construye
+   después del Coordinador, no ahora): que el estado de cada idea y sus pasos se pueda leer sin tocar
+   el Coordinador (tablas claras en SQLite), que cada corrida guarde su curva de capital (bruta, neta
+   y la de la referencia, remuestreada a un punto por día) y que cada hipótesis guarde en JSON sus
+   instrumentos, indicadores y reglas. Di en el plan cuánto ocupa.
+
+### Para que lo sepas (todavía no es una instrucción): lo que viene después
+Lestard decidió el 2-dic, desde el móvil, dos líneas de trabajo nuevas. Las fichas las escribo yo;
+cuando estén listas te llegan como instrucciones aparte. No construyas nada de esto todavía, pero
+tenlo en cuenta al diseñar el Coordinador:
+- **Momentum de un solo ETF** (ficha del módulo 39): SPY diario, decisión mensual, solo largos. Cabe
+  en el motor de hoy.
+- **División de largo plazo:** comparar repartos entre SPY, IXUS, QQQ, BIL, BND y GLD (solo largos).
+  No es una hipótesis de ventaja sino un método de reparto. Pide dos cosas que hoy no existen: datos
+  diarios ajustados de IXUS, BIL, BND y GLD (hay que instalar la llave de Alpaca de HQ; la escribe
+  Lestard en el servidor) y un motor que maneje varios activos a la vez. La rotación de momentum
+  entre varios ETF depende de lo mismo.
+En el plan de la F4-01 añade un punto 9: qué partes del Coordinador y del registro habría que tocar
+para hipótesis de varios activos, para no cerrarnos esa puerta.
+
+**No hagas todavía:** llamar a las API de IA, escribir el Coordinador, correr nada sobre datos reales.
+Solo la F3-09 y el plan.
+
+## Instrucción anterior (cumplida): F3-08 — Cierre de la F3-07 y una medición del PBO con pocas variantes
 Escrita el 2026-12-01 por Claude (claude.ai). Revisé la F3-07: bien hecha, y el recalculo confirma el
 "no pasa" de la H0002 y las cifras de la Biblia. Gasto de API: $0. Sin sudo. Nada sobre datos reales.
 

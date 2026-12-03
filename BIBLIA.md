@@ -1,6 +1,6 @@
 # La Biblia de HQ
 
-**Versión 1.1 — 30 de noviembre de 2026.** Dueño: Lestard. La redacta Claude (claude.ai) y solo cambia con la aprobación de Lestard.
+**Versión 1.2 — 2 de diciembre de 2026.** Dueño: Lestard. La redacta Claude (claude.ai) y solo cambia con la aprobación de Lestard.
 
 Este es el documento que manda. Lo leen Lestard, Claude, Claude Code, Codex y Antigravity antes de trabajar. Si otro documento, una ficha, una instrucción o una IA lo contradicen, vale lo que dice aquí. Si lo que hay aquí contradice a Lestard, manda Lestard, y la Biblia se corrige.
 
@@ -84,7 +84,7 @@ Toda idea, venga de donde venga, recorre estos pasos en orden. No se salta ningu
 | 2. Hipótesis sellada | Se escribe: qué patrón, por qué existiría, máximo 3 indicadores, reglas exactas, horizonte y cuánto operaría. Se sella con fecha | Lestard aprueba que se pruebe |
 | 3. Código | Una IA la programa sobre la plantilla del motor | El código pasa o no pasa los tests |
 | 4. Prueba | Corre dentro del sandbox, sobre el tramo de trabajo de los datos, con costos. Queda registrada como un intento | El motor |
-| 5. Crítica | Una IA distinta de la que la programó busca errores | Se anotan; no cambian el resultado |
+| 5. Crítica | Dos IAs distintas de la que la programó buscan errores, cada una por su cuenta | Se anotan; no cambian el resultado. Si alguna encuentra un error que lo afectaría, el informe sale marcado "en revisión" |
 | 6. Veredicto | "Pasa", "más datos" o "no pasa" (sección 6) | El motor, con reglas fijas |
 | 7. Tramo reservado | Solo si pasó: se abre una vez el tramo de datos guardado | Lestard da la orden; el motor compara |
 | 8. Simulación (paper) | Opera sin dinero real, con las reglas del negocio | Lestard |
@@ -94,6 +94,13 @@ Reglas del camino:
 - "No pasa" se archiva con su motivo. No se retoca para volver a intentarlo.
 - "Más datos" no entra a simulación. Volver a probarla más adelante cuenta como otro intento.
 - Cambiar un parámetro es una variante nueva, y cada variante es un intento.
+
+**Cómo se aprueba el paso 2** (decidido el 2 de diciembre de 2026):
+- Una idea que trae Lestard queda aprobada al traerla. HQ la prueba sola, dentro del tope de intentos.
+- Una idea que propone una IA espera el "sí" o el "no" de Lestard por Telegram.
+- Lestard puede cambiar esto por Telegram en cualquier momento.
+
+**Tope de intentos por noche:** 5 por conjunto de datos y 15 en total. Una hipótesis trae como máximo 3 variantes.
 
 ---
 
@@ -105,7 +112,7 @@ Reglas del camino:
 | **Claude (claude.ai)** | Diseña, escribe las instrucciones y las fichas, revisa el trabajo y el código antes de cada instalación, explica en lenguaje simple | No fija reglas de riesgo. No corre comandos en el servidor |
 | **Claude Code** | Construye y mantiene HQ en el servidor. Anota todo en la bitácora | No edita esta Biblia, ni las instrucciones, ni las fichas |
 | **Codex y Antigravity** | Dan una segunda y tercera opinión, en modo de solo lectura | No escriben archivos ni corren comandos |
-| **Las IAs por API** (fase 4) | Gemini investiga y propone, Claude programa, OpenAI critica, Haiku resume | No conversan entre ellas. No dan veredictos |
+| **Las IAs por API** (fase 4) | Gemini investiga y propone, Claude programa, OpenAI y Gemini critican por separado, Haiku resume | No conversan entre ellas. No dan veredictos |
 | **El Coordinador** (fase 4) | Programa de pasos fijos que lleva cada idea por el camino y llama a cada IA cuando toca | No es una IA |
 | **El motor** | Prueba, mide y da el veredicto | No opina |
 
@@ -129,13 +136,14 @@ Reglas del camino:
 |---|---|
 | No mira el futuro | Obligatorio. Si lo hace, se rechaza |
 | Supera la suerte de su propia búsqueda | Sharpe deflactado de 0.90 o más, contando todos los intentos |
-| Rinde después de costos | Sharpe neto de 0.5 o más, y su margen de error no incluye el cero |
+| Rinde después de costos | Sharpe neto de 0.5 o más, y su margen de error no incluye el cero. Con varias variantes cuenta el Sharpe del walk-forward |
 | Es mejor que tener el fondo | 75 % de confianza o más |
-| Aguanta costos mal estimados | Soporta al menos 3 veces el costo calculado |
+| Aguanta costos mal estimados | Soporta al menos 3 veces el costo que pagó de verdad por cada unidad operada |
 | Hay historia suficiente | Los años de datos alcanzan para el número de intentos hechos |
-| No está sobreajustada | Probabilidad de sobreajuste de 0.2 o menos, cuando hay varias variantes |
 
 **Qué tan bueno es ese filtro**, medido con mercados simulados: casi nunca deja pasar una estrategia sin ventaja (0.2 % o menos). Reconoce una ventaja excelente 3 de cada 4 veces y una ventaja buena 1 de cada 4. Una ventaja pequeña es indetectable con 9 años de datos.
+
+**La probabilidad de sobreajuste (PBO)** se calcula y se muestra en cada informe con varias variantes, pero no decide el veredicto. Medida el 1 de diciembre de 2026: con variantes parecidas ronda 0.5 aunque la estrategia sea buena, y bajaba el "pasa" de una ventaja excelente de 90 % a 18 %; contra estrategias sin ventaja no añadía protección.
 
 **"Pasa" no significa "gana dinero".** Significa que merece seguir al tramo reservado y luego a simulación.
 
@@ -177,7 +185,7 @@ Al llegar al 80 % de un tope, HQ avisa. Al 100 %, se detiene. Las suscripciones 
 | Fuente | Estado | Cómo se usa |
 |---|---|---|
 | Curso "Quantitative Finance From Scratch" (62 módulos) | Código completo en el servidor. 20 fichas escritas; faltan 42 | Biblioteca del motor: fórmulas, errores comunes y métodos de prueba |
-| Material de mentores y sitios de Lestard | **Pendiente de recibir** | Ver abajo |
+| Material de mentores y sitios de Lestard | Primera fuente recibida y probada (M001, "no pasa"). Falta el resto | Ver abajo |
 
 **Regla para el material de mentores.** Por cada fuente se hace una ficha con cuatro partes:
 1. Qué afirma, en una frase que se pueda probar.
@@ -219,15 +227,15 @@ Después entra al camino de la sección 4 como cualquier otra idea. Que le haya 
 
 ## 10. Estado y cambios
 
-**Estado al 30 de noviembre de 2026.** Fases 1 (base), 2 (biblioteca) y 3 (motor de pruebas) cerradas. En curso, a mano, la primera hipótesis traída por Lestard (M001). Sigue la fase 4 (el consejo de IAs), después la 5 (reglas de riesgo y simulación) y la 6 (dinero real).
+**Estado al 2 de diciembre de 2026.** Fases 1 (base), 2 (biblioteca) y 3 (motor de pruebas) cerradas. La primera hipótesis traída por Lestard (M001) recorrió el camino a mano: "no pasa". Dos IAs la criticaron y de ahí salieron arreglos del motor. Empieza la fase 4 (el consejo de IAs), después la 5 (reglas de riesgo y simulación) y la 6 (dinero real).
 
 **Decisiones abiertas de Lestard.**
 - Revisar las reglas de operación (3, 5, 8 y 9) antes de la fase 5.
-- Cuántos intentos se permiten por noche en la fase 4.
-- Entregar el material de mentores.
+- Entregar el resto del material de mentores.
 
 **Registro de cambios.**
 | Fecha | Versión | Cambio |
 |---|---|---|
 | 29-nov-2026 | 1.0 | Primera versión, con todo lo decidido hasta el cierre de la fase 3 |
 | 30-nov-2026 | 1.1 | Aprobada por Lestard. Tres correcciones para que el texto diga lo que está construido: velas de 5 minutos solo en SPY, QQQ e IWM (§6); 396 intentos (§6); las pruebas de seguridad se corren al instalar y hoy a mano (§7) |
+| 2-dic-2026 | 1.2 | Decisiones de Lestard: la probabilidad de sobreajuste pasa a ser informativa (§6); tope de 5 intentos por conjunto y 15 por noche, y cómo se aprueba cada hipótesis (§4); la crítica la hacen dos IAs por separado (§4 y §5). El veredicto usa el costo completo y el walk-forward, como quedó tras los arreglos del motor (§6) |
