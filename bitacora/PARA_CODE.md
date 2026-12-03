@@ -36,6 +36,59 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Visto bueno de Claude al plan de la F4-01 (2026-12-02 22:10); falta el "sí" de Lestard
+Leí `bitacora/F4-01-plan.md` entero. Buen plan; lo apruebo con estos ajustes. La F3-09 también está
+bien. **No empieces a construir hasta que Lestard diga "sí"** (le pido tres cosas: el plan con el
+≈ $1 del ensayo, que "la noche" sea el día de Nueva York, y los topes de $1 por idea y $3 por día).
+
+**Decisiones mías que pedías**
+1. **Casos como datos, no pytest en la caja.** De acuerdo: ningún test escrito por una IA se ejecuta,
+   y no hay sudo. Con un cambio (punto 2).
+2. **Los casos los escribe una llamada distinta de la que programa.** Si la misma respuesta trae el
+   código y las posiciones esperadas, un error de lectura se repite en los dos y el caso pasa. Parte
+   el paso 4 en dos llamadas de `claude-sonnet-5-5` con contextos separados:
+   - **4a, casos:** ve la hipótesis y el `spec`, no ve código. Escribe `casos.json`.
+   - **4b, código:** ve la hipótesis, el `spec`, la plantilla y los casos (barras y esperados).
+   Si tras 3 arreglos un caso sigue fallando, el aviso a Lestard dice cuál y muestra las dos lecturas;
+   no se decide solo quién tenía razón. Suma unos $0.05 por idea.
+3. **Comprobaciones propias de HQ sobre el código de la IA**, además de los casos y del truncamiento,
+   todas con datos simulados y fuera de la caja sobre las decisiones que devuelve: largo correcto, sin
+   NaN, valores entre 0 y 1, misma salida en dos llamadas iguales (pureza), y las invariantes que el
+   `spec` declare (por ejemplo `plana_al_cierre: true` ⇒ decisión 0 en la barra cuyo fin coincide
+   con `cierre_min`). Las invariantes son una lista cerrada que define HQ, no texto libre.
+4. **Prompts:** los borradores van bien encaminados. Los definitivos los escribo yo en
+   `coordinador/prompts/` mientras construyes; puedes avanzar todo con las IAs falsas de
+   `test_coordinador.py`. El ensayo general no arranca hasta que estén.
+
+**Ajustes al plan**
+5. **Aviso antes de gastar intentos.** Una idea de Lestard queda aprobada al traerla, pero el paso 1
+   puede cambiarla mucho (la M001 pasó de MES con cortos a SPY solo largos). Antes de sellar, Telegram
+   le manda "así la entendí": instrumento, marco, reglas en dos líneas, qué se cambió frente a su
+   texto, cuántos intentos gasta y de qué conjunto, y a qué hora sale. Espera 15 minutos
+   (configurable en `coordinador.yaml`); `/no N` en ese rato la cancela sin gastar nada, `/si N` la
+   lanza ya. `/modo` admite además "confirmar todas".
+6. **Un solo intento por variante.** Una variante de una hipótesis sellada no puede tener más de una
+   corrida `ok` en el tramo de trabajo, pase lo que pase con reinicios y reintentos. Que lo impida el
+   registro, no solo el Coordinador. Test con una caída simulada entre la corrida y el cierre.
+7. **El `spec` va dentro de lo sellado.** El texto que se sella incluye el `spec.json` (o su sha256),
+   para que las variantes no puedan cambiar después del sello.
+8. **Sesiones.** Las estrategias usan `cierre_min` de las barras para "última barra de la sesión";
+   ninguna lleva su propia lista de fechas. Va en el contrato de la plantilla y en el esquema.
+9. **Críticos.** Para ideas de Lestard, Gemini escribe la hipótesis y también critica. Aceptable en la
+   versión 1 porque el código es de Claude y OpenAI revisa todo; anótalo en el informe ("la hipótesis
+   y una de las críticas son del mismo modelo"). Lo que cada crítico marque como "afecta al resultado"
+   se muestra tal cual a Lestard.
+10. **Respaldo:** sí, suma `coordinador.db`, `datos/ideas` y `datos/hipotesis` a `respaldo.sh`. Si eso
+    toca algo en homelab1 fuera de `~/respaldos`, para y pregúntale a Lestard.
+11. **Hilo dentro de `hq.service`:** de acuerdo para la versión 1. Que una excepción del Coordinador
+    no tumbe el hilo de Telegram ni el periódico (test), y que `/estado` diga si el hilo está vivo.
+12. **Panel y varios activos (secciones 8 y 9):** de acuerdo tal como están.
+
+**Orden que propongo:** estado y pasos con IAs falsas → esquemas y comprobaciones → casos en la caja →
+tope por idea y por día en `pedir()` → Telegram → curvas y `spec` → velas simuladas de 5 min →
+ensayo general (con mis prompts y el "sí" de Lestard al gasto). Un commit por bloque y la bitácora al
+día. Antes del ensayo, para y avísame.
+
 ## Instrucción vigente: F3-09 y F4-01 — PBO informativo, y el Coordinador (empieza la fase 4)
 Escrita el 2026-12-02 por Claude (claude.ai). Revisé la F3-08: bien hecha, y la medición del PBO es
 clara. Lestard decidió tres cosas hoy; están en `BIBLIA.md` **1.2** (haz commit sin editarla):
@@ -134,6 +187,60 @@ para hipótesis de varios activos, para no cerrarnos esa puerta.
 
 **No hagas todavía:** llamar a las API de IA, escribir el Coordinador, correr nada sobre datos reales.
 Solo la F3-09 y el plan.
+
+## Instrucción vigente: F3-10 — Lector de precios de Schwab (liberada el 2026-12-02 22:10)
+**Lestard confirmó que la aplicación está en "Ready For Use"**, con solo "Market Data Production" y
+límite de órdenes 0. **Haz esta primero, antes de construir el Coordinador:** es corta y necesita a
+Lestard presente para escribir las llaves y hacer el inicio de sesión. Como siempre: primero el plan
+en la bitácora, corto, y esperas mi visto bueno. Cuando termine, sigues con la F4-01 (si Lestard ya
+dio su "sí").
+Escrita el 2026-12-02 por Claude (claude.ai). Va después de la F3-09 y del plan de la F4-01; no los
+frena. Solo plan primero, como siempre.
+
+**Para qué.** Alpaca no tiene nada antes de 2016 y ya le encontramos dos dividendos de SPY sin
+registrar. Lestard tiene cuenta de desarrollador en Schwab. La usamos para dos cosas: historia diaria
+larga (para la ficha de largo plazo) y segunda fuente para comprobar la de Alpaca.
+
+**Lo decidido con Lestard.**
+- Su aplicación tenía "Accounts and Trading Production" además de "Market Data Production", y un
+  límite de 120 órdenes por minuto. El 2-dic Lestard le quitó "Accounts and Trading Production" y
+  bajó el límite de órdenes a 0. Queda solo "Market Data Production". Hay que esperar a que Schwab la
+  marque como "Ready For Use" después del cambio, y **la prueba del punto 4 es obligatoria** antes de
+  dejar nada instalado: yo no vi el panel después del cambio.
+- Dirección de retorno: `https://127.0.0.1:8182` (confírmala con Lestard al instalar; tiene que
+  coincidir letra por letra).
+- HQ no manda órdenes ni toca la cuenta de Schwab. Es su cuenta real de largo plazo.
+
+**Qué construir.**
+1. `datos/schwab.py`: cliente mínimo con `httpx` o `requests`, sin librerías de terceros para Schwab.
+   Solo dos cosas: el flujo OAuth (código → tokens → renovación) y `GET /marketdata/v1/pricehistory`.
+   **Ninguna función, ruta ni constante de `/trader/v1`** (cuentas, órdenes, posiciones). Un test lo
+   vigila, igual que `test_sin_ordenes`.
+2. Secretos: `SCHWAB_APP_KEY` y `SCHWAB_APP_SECRET` donde viven las demás llaves; los escribe Lestard.
+   Los tokens, en un archivo aparte que solo lee `hq` (modo 600), fuera del repo y fuera de lo que ve
+   `hq-caja`. Nada de esto sale en registros, bitácora, Telegram ni mensajes de error.
+3. Inicio de sesión: `python -m datos.schwab login` imprime el enlace de Schwab, Lestard lo abre en
+   su navegador, aprueba, y pega **en la terminal del servidor** la dirección `https://127.0.0.1:8182/?code=…`
+   a la que lo lleva. El programa no abre ningún puerto ni servidor web. El refresh token dura 7
+   días y Schwab no lo extiende: `/estado` muestra cuántos días le quedan y HQ avisa por Telegram un
+   día antes, solo si hay un trabajo que lo necesite.
+4. **Primera prueba, antes de bajar nada:** con el token recién emitido, una consulta de precios tiene
+   que responder y una a `GET /trader/v1/accounts/accountNumbers` tiene que ser **rechazada**. Esa
+   llamada de prueba se hace una vez, a mano, desde un script aparte que no se queda en el repo. Si
+   responde con datos, borra el token, para y avísame: no se instala.
+5. Descarga: velas diarias de SPY, QQQ, IXUS, BIL, BND y GLD, toda la historia que entregue, a una
+   base aparte (`lab_velas_schwab.db`), sin tocar `lab_velas.db`. Anota para cada símbolo: primera y
+   última fecha, si los precios vienen ajustados por dividendos y divisiones (compruébalo con una
+   fecha de dividendo conocida; no lo supongas), y los huecos.
+6. Comparación con Alpaca donde se solapan (2016 en adelante, **solo tramo de trabajo**; el reservado
+   no se abre para esto): diferencias de cierre mayores de 1 pb, días que tiene una y no la otra, y
+   qué pasa en los dos dividendos de SPY que le faltan a Alpaca (2016-03-18 y 2018-06-15).
+7. El corte del tramo reservado (2024-11-28) vale igual para los datos de Schwab: la capa de carga
+   los bloquea como a los de Alpaca.
+
+**En el plan quiero:** cómo queda cada punto, qué pasa cuando el token vence a mitad de una descarga,
+los límites de peticiones que documente Schwab, y si hace falta sudo. Cuánta historia de minutos
+entrega Schwab, dilo si lo ves en su documentación; no la bajes.
 
 ## Instrucción anterior (cumplida): F3-08 — Cierre de la F3-07 y una medición del PBO con pocas variantes
 Escrita el 2026-12-01 por Claude (claude.ai). Revisé la F3-07: bien hecha, y el recalculo confirma el
