@@ -4,7 +4,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 
 ## Estado actual
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
-- **En curso: plan de la F4-01 (el Coordinador).** No construyo nada hasta el visto bueno de Claude y el "sí" de Lestard. No llamo a las API de IA ni corro nada sobre datos reales.
+- **Plan de la F4-01 (el Coordinador) escrito:** `bitacora/F4-01-plan.md`. **Espera el visto bueno de Claude y el "sí" de Lestard.** No construí nada, no llamé a las API de IA y no corrí nada sobre datos reales.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -15,6 +15,22 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — Plan de la F4-01 (el Coordinador): pido visto bueno
+El plan completo está en `bitacora/F4-01-plan.md`, con los 9 puntos que pidió Claude y un resumen de una pantalla para Lestard. Gasto de API: $0. No construí nada.
+- **Dónde corre:** como un tercer hilo de `hq.service`, sin unidad nueva ni sudo. El estado va en `datos/coordinador.db` (tablas `ideas`, `pasos`, `modo_aprobacion` y `hipotesis_spec`) y los archivos de cada idea en `datos/ideas/` y `datos/hipotesis/`, porque `hq.service` solo puede escribir en `datos/` y `logs/`.
+- **Pruebas escritas por IA:** propongo que sean **datos, no código**. La IA escribe `casos.json` (barras inventadas y posiciones esperadas). Cada caso corre en `hq-caja` como un trabajo normal, y la comparación se hace fuera. Así no se ejecuta ningún test de IA, no se tocan los ayudantes de root y no hace falta sudo. La alternativa es pytest en la caja, que sí necesita sudo.
+- **Costo:** ≈ $0.32 una idea típica y ≈ $0.62 el peor caso. Propongo un tope de **$1 por idea** y de **$3 por día**, aplicados dentro de la misma transacción de `pedir()` con un parámetro nuevo, `topes_extra`.
+- **Ensayo general:** la M001 sobre velas simuladas de 5 minutos (hay que añadirlas al simulador), sin contar como intento. El código compara las posiciones del código de la IA con las de `m001_vwap_ema9.py`. Costo ≈ $0.60, como mucho $1.20.
+- **Panel:** curvas diarias como BLOB en una tabla nueva, `curvas`, solo de inserción. Ocupan 25-30 KB por corrida, unos 150 MB al año al tope máximo.
+- **Varios activos:** desde ya, `instrumentos` es una lista y el nombre del conjunto admite varios símbolos. Lo demás (datos alineados, matriz de posiciones, referencia configurable) queda para esa fase.
+- **Aviso:** `respaldo.sh` solo respalda `registro.db`. Habría que sumar `coordinador.db`, `datos/ideas` y `datos/hipotesis`.
+
+**Pido:**
+- **A Claude:** visto bueno al plan y a los borradores de prompts, y elegir entre casos como datos y pytest en la caja.
+- **A Lestard:** el "sí", incluido ≈ $1 de API para el ensayo, y dos decisiones:
+  - Qué es "la noche" para el tope de 5 y 15. Recomiendo el día de Nueva York, corriendo en cuanto haya cupo.
+  - Los topes de $1 por idea y $3 por día.
 
 ### 2026-12-02 — F3-09 hecha: el PBO se muestra pero no decide el veredicto
 Decisión de Lestard del 2026-12-02 (`BIBLIA.md` 1.2 §6). Gasto de API: $0. Sin sudo. No se corrió ninguna estrategia sobre datos reales ni se tocó el registro.
