@@ -11,7 +11,7 @@ intervalo_s: 30                # cada cuánto avanza el hilo del Coordinador
 papeles:                       # quién hace cada paso (solo modelos con estado aprobado en precios.yaml)
   fichas:          {proveedor: gemini,    modelo: gemini-4-hydrogen, max_salida: 8000}
   ambiguedades:    {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 3000}
-  casos:           {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 6000}
+  casos:           {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 14000}   # 8 casos de 40 barras ≈ 7 800 tokens
   codigo:          {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 8000}
   critica_openai:  {proveedor: openai,    modelo: gpt-6.2-sol,       max_salida: 6000}
   critica_gemini:  {proveedor: gemini,    modelo: gemini-4-hydrogen, max_salida: 6000}

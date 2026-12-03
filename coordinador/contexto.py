@@ -54,7 +54,8 @@ def prefijo(carpeta: Path = PROMPTS) -> str:
 
 def datos(nombre: str, contenido) -> str:
     if not isinstance(contenido, str):
-        contenido = json.dumps(contenido, ensure_ascii=False, indent=1, default=float)
+        # Compacto: con sangría, 8 casos de 40 barras quedan con un número por línea (F4-01, medición).
+        contenido = json.dumps(contenido, ensure_ascii=False, separators=(",", ":"), default=float)
     contenido = contenido.replace("</datos", "</ datos").replace("<datos", "< datos")
     return f'<datos nombre="{nombre}">\n{contenido}\n</datos>'
 
