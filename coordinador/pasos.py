@@ -136,6 +136,15 @@ class Coordinador:
             costo = float(getattr(r, "costo_usd", 0.0) or 0.0)
             llamadas.append({"papel": papel, "tarea": tarea, "id": getattr(r, "id_llamada", None), "costo_usd": costo})
             self._sumar_gasto(idea, costo)
+            # Respuesta cruda, para poder ver qué escribió la IA si algo falla (ensayo F4-01).
+            crudas = self.carpeta(iid) / "respuestas"
+            crudas.mkdir(exist_ok=True)
+            (crudas / f"{papel}-{pid}.{vuelta}.txt").write_text(r.texto or "", encoding="utf-8")
+            salida, maximo = getattr(getattr(r, "uso", None), "salida", None), self.cfg["papeles"][papel]["max_salida"]
+            if salida is not None and salida >= int(maximo):
+                # Cortada por el límite: repetir con el mismo límite solo vuelve a cortarse.
+                raise esquemas.FueraDeEsquema(f"la respuesta de {papel} se cortó al llegar a max_salida "
+                                              f"({maximo} tokens); no se repite con el mismo límite")
             try:
                 return validar(r.texto)
             except esquemas.FueraDeEsquema as e:

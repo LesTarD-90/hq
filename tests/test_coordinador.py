@@ -526,3 +526,21 @@ def test_ensayo_pide_confirmar_el_gasto_y_compara_con_la_m001(tmp_path, capsys):
     (d / "spec.json").write_text(json.dumps({"variantes": [{"barras_sin_entrar": 0}, {"barras_sin_entrar": 6}]}))
     out = cli.comparar("I0009", ejecutor=corrida.ejecutor_local, carpeta=d, sesiones=20)
     assert [p["barras_distintas"] for p in out["pares"]] == [0, 0] and out["barras"] > 1000
+
+
+def test_respuesta_cortada_no_se_repite_y_queda_guardada(entorno):
+    class Cortada(IAFalsa):
+        def __call__(self, papel, prompt, prefijo, tarea, topes):
+            r = super().__call__(papel, prompt, prefijo, tarea, topes)
+            if papel == "casos":
+                r.texto = '{"casos": [{"nombre": "a'
+                r.uso = SimpleNamespace(salida=14000)
+            return r
+    ia = Cortada()
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "necesita_lestard" and "se cortó al llegar a max_salida" in i["motivo"]
+    assert sum(l["papel"] == "casos" for l in ia.llamadas) == 1          # sin la vuelta inútil
+    crudas = sorted(p.name for p in (entorno.tmp / "ideas" / iid / "respuestas").iterdir())
+    assert any(n.startswith("casos-") for n in crudas) and any(n.startswith("fichas-") for n in crudas)
