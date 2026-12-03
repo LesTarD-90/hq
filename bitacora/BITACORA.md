@@ -5,7 +5,8 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 ## Estado actual
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
-- **F3-10 (Schwab): código hecho y tests 138 de 138.** Claude dio el visto bueno el 2026-12-02 a las 22:20. **Espera a Lestard**: las dos llaves en `secrets/.env` y el `login`. Después viene la prueba de rechazo (script abajo), la descarga y la comparación.
+- **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
+- **En curso: construcción de la F4-01 (el Coordinador)**, con los ajustes de Claude y en el orden que propuso. Me detengo antes del ensayo general.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4

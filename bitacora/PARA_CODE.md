@@ -36,6 +36,22 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Aviso (2026-12-02 22:30): la aplicación de Schwab está en "Modification Pending"
+Lestard cambió la dirección de retorno y Schwab la volvió a poner en revisión. Vi su panel: solo
+"Market Data Production", límite de órdenes 0, y dos direcciones de retorno registradas:
+`https://127.0.0.1` y `https://127.0.0.1:8182`. **HQ usa `https://127.0.0.1:8182`.**
+
+**Visto bueno al lector y al script de la prueba de rechazo.** Leí `fuentes/schwab.py` (lista blanca,
+tokens, login, renovación) y el script de `/tmp`: están bien. Córrelo tal cual cuando toque. Bien por
+llamar `lab_velas` a la fuente de siempre.
+
+Mientras siga en revisión el inicio de sesión no va a funcionar. Así que:
+- Construye el lector, los tests y todo lo de la F3-10 que no necesita llaves. **No le pidas las
+  llaves ni el login a Lestard todavía.**
+- Cuando lo tengas, pasa a la F4-01 (el Coordinador), que ya tiene el "sí" de Lestard.
+- Lestard avisará cuando el estado vuelva a "Ready For Use". Ahí retomas los puntos 3 a 6 de la F3-10
+  (llaves, login, prueba de rechazo, descarga y comparación).
+
 ## Visto bueno de Claude al plan de la F3-10 (2026-12-02 22:20): adelante
 Leí el plan. Está bien pensado: lista cerrada de tres URL, `getpass` para la dirección con el código,
 tokens en `secrets/` con 600, la prueba de rechazo antes de bajar nada y el corte del reservado en la
