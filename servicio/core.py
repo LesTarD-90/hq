@@ -74,6 +74,9 @@ class Servicio:
         self.ultimo_ping: tuple[datetime, bool] | None = None
         self.presupuesto = gasto.leer_presupuesto()
         self.caja_avisada = False
+        self.coord = None                  # Coordinador (F4-01); lo crea su hilo
+        self.coord_ciclo: datetime | None = None
+        self.coord_error: str | None = None
         gasto.abrir().close()  # crea el esquema si falta
 
     # ---- comandos ----
@@ -82,8 +85,13 @@ class Servicio:
                 "/estado  servidor, servicio, healthchecks y llaves cargadas\n"
                 "/gasto   gasto de IA del mes contra los topes\n"
                 "/reserva <proveedor> <monto>  habilita reserva este mes (tope en presupuesto.yaml)\n"
+                "/idea <texto>  deja una idea para el Coordinador\n"
+                "/ideas   la cola y en qué paso va cada una\n"
+                "/si N · /no N  aprobar o cancelar la idea N\n"
+                "/seguir N  sigue una idea detenida por gasto (una vez)\n"
+                "/modo [normal|confirmar_todas]  regla de aprobación\n"
                 "/ayuda   esta lista\n\n"
-                "Fase 1: HQ no llama a IAs por su cuenta y no tiene código de órdenes.")
+                "HQ no tiene código de órdenes. Las IAs proponen y el motor decide.")
 
     def cmd_estado(self, args=()) -> str:
         ahora = datetime.now(timezone.utc)
@@ -108,7 +116,70 @@ class Servicio:
                 f"healthchecks: {ping}\n"
                 f"Llaves de IA cargadas — {llaves}\n"
                 f"registro.db: {tam:.2f} MB\n" + self._texto_caja() + self._texto_intentos()
-                + self._texto_schwab() + self._texto_bloqueados())
+                + self._texto_schwab() + self._texto_coordinador() + self._texto_bloqueados())
+
+    # ---- Coordinador (F4-01) ----
+    def _texto_coordinador(self) -> str:
+        from coordinador.pasos import leer_config
+        if not leer_config().get("activo"):
+            return "\nCoordinador: apagado (falta el ensayo general)"
+        if self.coord_ciclo is None:
+            return "\nCoordinador: el hilo no arrancó" + (f" ({self.coord_error})" if self.coord_error else "")
+        hace = int((datetime.now(timezone.utc) - self.coord_ciclo).total_seconds())
+        vivo = "vivo" if hace < 600 else "SIN CICLOS"
+        return f"\nCoordinador: hilo {vivo} (último ciclo hace {hace} s)" + (
+            f" · último error: {self.coord_error}" if self.coord_error else "")
+
+    def _cmd_coord(self, nombre: str):
+        def cmd(args):
+            from coordinador.pasos import leer_config
+            if not leer_config().get("activo") or self.coord is None:
+                return "El Coordinador todavía no está activo (falta el ensayo general)."
+            return getattr(self.coord, nombre)(args)
+        return cmd
+
+    def cmd_idea_texto(self, texto: str) -> str:
+        """/idea con el texto tal cual (con sus saltos de línea)."""
+        from coordinador.pasos import leer_config
+        if not leer_config().get("activo") or self.coord is None:
+            return "El Coordinador todavía no está activo (falta el ensayo general)."
+        cuerpo = texto.split(None, 1)[1] if len(texto.split(None, 1)) > 1 else ""
+        return self.coord.cmd_idea(cuerpo)
+
+    def crear_coordinador(self):
+        from coordinador import estado as c_estado
+        from coordinador.pasos import Coordinador, ia_real, leer_config
+        from motor import corrida
+        from motor import registro as reg_motor
+        cfg = leer_config()
+        ensayo = gasto.DB_POR_DEFECTO.parent / "ensayo"
+        ensayo.mkdir(mode=0o750, exist_ok=True)
+        return Coordinador(con=c_estado.abrir(), reg=reg_motor.abrir(), ia=ia_real(cfg),
+                           ejecutor=corrida.ejecutor_caja, avisar=self.tg.enviar, cfg=cfg,
+                           reg_ensayo=reg_motor.abrir(ensayo / "registro.db"))
+
+    def ciclo_coordinador(self) -> None:
+        """Un ciclo. Una excepción aquí se anota y no tumba el hilo ni los demás (ajuste 11 de Claude)."""
+        try:
+            if self.coord is None:
+                self.coord = self.crear_coordinador()
+                self.coord.arrancar()
+            self.coord.reanudar_mes()
+            self.coord.tick()
+            self.coord_error = None
+        except Exception as e:  # noqa: BLE001
+            log.exception("error en el ciclo del Coordinador")
+            self.coord_error = f"{type(e).__name__}: {str(e)[:200]}"
+        finally:
+            self.coord_ciclo = datetime.now(timezone.utc)
+
+    def bucle_coordinador(self) -> None:
+        from coordinador.pasos import leer_config
+        while not self.parar.is_set():
+            cfg = leer_config()
+            if cfg.get("activo"):
+                self.ciclo_coordinador()
+            self.parar.wait(int(cfg.get("intervalo_s", 30)))
 
     def _texto_schwab(self) -> str:
         """F3-10: solo los días que le quedan al token de Schwab (lee la fecha, nunca los tokens)."""
@@ -152,6 +223,9 @@ class Servicio:
         e = estado_caja()
         if not e["falla"]:
             self.caja_avisada = False
+        self.coord = None                  # Coordinador (F4-01); lo crea su hilo
+        self.coord_ciclo: datetime | None = None
+        self.coord_error: str | None = None
             return
         if self.caja_avisada:
             return
@@ -277,12 +351,19 @@ class Servicio:
 
     def bucle_telegram(self) -> None:
         comandos = {"/estado": self.cmd_estado, "/gasto": self.cmd_gasto, "/reserva": self.cmd_reserva,
-                    "/ayuda": self.cmd_ayuda, "/start": self.cmd_ayuda}
+                    "/ayuda": self.cmd_ayuda, "/start": self.cmd_ayuda,
+                    "/ideas": self._cmd_coord("cmd_ideas"), "/si": self._cmd_coord("cmd_si"),
+                    "/no": self._cmd_coord("cmd_no"), "/seguir": self._cmd_coord("cmd_seguir"),
+                    "/modo": self._cmd_coord("cmd_modo")}
         espera = 5
         while not self.parar.is_set():
             try:
                 for msg in self.tg.recibir(espera=25):
-                    resp = despachar(msg.get("text", ""), comandos)
+                    texto = msg.get("text", "")
+                    if texto.split(None, 1)[:1] and texto.split(None, 1)[0].split("@")[0].lower() == "/idea":
+                        resp = self.cmd_idea_texto(texto)
+                    else:
+                        resp = despachar(texto, comandos)
                     if resp:
                         self.tg.enviar(resp)
                 espera = 5
@@ -295,7 +376,8 @@ class Servicio:
         signal.signal(signal.SIGTERM, lambda *_: self.parar.set())
         signal.signal(signal.SIGINT, lambda *_: self.parar.set())
         hilos = [threading.Thread(target=self.bucle_periodico, name="periodico", daemon=True),
-                 threading.Thread(target=self.bucle_telegram, name="telegram", daemon=True)]
+                 threading.Thread(target=self.bucle_telegram, name="telegram", daemon=True),
+                 threading.Thread(target=self.bucle_coordinador, name="coordinador", daemon=True)]
         for h in hilos:
             h.start()
         llaves = sum(1 for k in secretos.LLAVES_IA if self.sec.get(k))

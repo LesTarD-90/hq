@@ -480,3 +480,35 @@ def test_curva_diaria_de_cada_corrida(entorno):
     assert blob < 30_000 * 400 / 2265                                 # ~25-30 KB para 9 años
     with pytest.raises(sqlite3.IntegrityError):
         c.reg.execute("DELETE FROM curvas")
+
+
+def test_hilo_del_coordinador_no_se_cae_y_estado_lo_dice(monkeypatch):
+    """Ajuste 11 de Claude: una excepción del Coordinador no tumba el hilo, y /estado dice si está vivo."""
+    import threading
+
+    from coordinador import pasos
+    from servicio import core
+    s = object.__new__(core.Servicio)
+    s.coord, s.coord_ciclo, s.coord_error = None, None, None
+    s.parar = threading.Event()
+    s.tg = SimpleNamespace(enviar=lambda t: True)
+    monkeypatch.setattr(pasos, "leer_config", lambda: dict(leer_config(), activo=True))
+
+    class Rompe:
+        def arrancar(self):
+            pass
+
+        def reanudar_mes(self):
+            pass
+
+        def tick(self):
+            raise RuntimeError("algo se rompió")
+
+    monkeypatch.setattr(core.Servicio, "crear_coordinador", lambda self: Rompe())
+    s.ciclo_coordinador()
+    s.ciclo_coordinador()                                    # sigue vivo tras la excepción
+    assert s.coord_ciclo is not None and "algo se rompió" in s.coord_error
+    assert "hilo vivo" in s._texto_coordinador() and "algo se rompió" in s._texto_coordinador()
+    monkeypatch.setattr(pasos, "leer_config", lambda: dict(leer_config(), activo=False))
+    assert "apagado" in s._texto_coordinador()
+    assert "no está activo" in s.cmd_idea_texto("/idea comprar SPY") and "no está activo" in s._cmd_coord("cmd_ideas")([])
