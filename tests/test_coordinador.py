@@ -411,7 +411,7 @@ def test_comandos_de_telegram(entorno):
 def test_esquema_de_codigo():
     assert esquemas.codigo("```python\n" + ESTRATEGIA + "```") == ESTRATEGIA
     for malo in ("import os\n" + ESTRATEGIA, ESTRATEGIA + "\nopen('x')", "def posiciones(b):\n    return 0\n",
-                 ESTRATEGIA + "\nx = ().__class__"):
+                 ESTRATEGIA + "\nx = ().__class__", ESTRATEGIA + "\nMEDIAS = ['2024-11-29']"):
         with pytest.raises(esquemas.FueraDeEsquema):
             esquemas.codigo("```python\n" + malo + "```")
 

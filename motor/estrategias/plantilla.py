@@ -8,7 +8,11 @@ Reglas (las vigila el motor, no la buena voluntad):
 - Corre en el sandbox: sin red, sin archivos, solo numpy y la biblioteca estándar.
 - Si mira el futuro, la prueba de truncamiento la rechaza.
 
-`barras` tiene: inicio (texto ISO, hora de Nueva York), o, h, l, c, v (arrays) y fecha.
+`barras` tiene: inicio (texto ISO, hora de Nueva York), o, h, l, c, v (arrays), fecha y cierre_min.
+- cierre_min[k]: minuto (desde medianoche, Nueva York) del cierre programado de la sesión de la barra k
+  (960 = 16:00; 780 = 13:00 en media jornada). En 5 min, la última barra de la sesión es la que cumple
+  minuto_de_inicio + 5 == cierre_min. Para "la última barra de la sesión" o "las medias jornadas" se usa
+  siempre cierre_min: una estrategia no lleva su propia lista de fechas (F4-01).
 """
 import numpy as np
 

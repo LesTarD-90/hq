@@ -65,7 +65,9 @@ Listas vacías si no hay nada.""",
 por cada regla de entrada, de salida y de precisión. "variante" es el índice (desde 0) de la variante de la spec.
 "inicio" en hora de Nueva York con su desfase; en 5Min, barras de 5 minutos dentro de la sesión (09:30 en adelante);
 en 1Day, "AAAA-MM-DDT00:00:00-05:00" (o -04:00 en horario de verano). Solo días hábiles.""",
-    "codigo": """FORMATO DE SALIDA (obligatorio): un único bloque ```python con el archivo completo de la estrategia,
+    "codigo": """Para "última barra de la sesión" o "media jornada" usa barras.cierre_min (ver la plantilla); no
+escribas fechas en el código.
+FORMATO DE SALIDA (obligatorio): un único bloque ```python con el archivo completo de la estrategia,
 y después, si hace falta, una línea "NOTAS:" con texto corto. Nada más.""",
     "critica": """FORMATO DE SALIDA (obligatorio): un único objeto JSON, sin nada más:
 {"hallazgos": [{"archivo": "estrategia.py" | "hipotesis.md" | "casos.json" | "informe.json",
@@ -298,6 +300,9 @@ def codigo(texto: str) -> str:
             raise FueraDeEsquema(f"nombre no permitido: {nodo.id}")
         if isinstance(nodo, ast.Attribute) and nodo.attr.startswith("__"):
             raise FueraDeEsquema(f"atributo no permitido: {nodo.attr}")
+        if isinstance(nodo, ast.Constant) and isinstance(nodo.value, str) and re.search(r"\b(19|20)\d\d-\d\d-\d\d\b", nodo.value):
+            raise FueraDeEsquema("el código no lleva fechas propias: para la última barra o las medias jornadas "
+                                 "usa barras.cierre_min")
     return src
 
 
