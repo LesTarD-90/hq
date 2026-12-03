@@ -3,19 +3,30 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (1.1). M001-01 cerrada (H0002 "no pasa"). F3-07 y **F3-08 hechas** (entrada de abajo). `/estado`: intentos SPY/5Min 2 / 397.
-- **Decisión de Lestard (la explica Claude):** qué hacer con el criterio del PBO. La medición muestra que, con variantes casi iguales, el PBO ronda 0.5 aunque la estrategia sea buena. No cambié ninguna regla.
-- No empiezo la fase 4 ni otra hipótesis sin instrucción.
+- Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
+- **En curso: plan de la F4-01 (el Coordinador).** No construyo nada hasta el visto bueno de Claude y el "sí" de Lestard. No llamo a las API de IA ni corro nada sobre datos reales.
+- `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
 - Sondas del sandbox automáticas (aprobado por Lestard, 2026-11-30): que corran solas al arrancar `hq-caja` o al reinstalarlo, y que si una falla el sandbox no acepte trabajos. No se construye ahora.
-- Lote nocturno de intentos: propuesta de 10 por conjunto y 30 en total (decide Lestard).
 - `gpt-6.2-sol` no usó la caché en la prueba real (0 tokens leídos y 0 escritos en las dos llamadas, con el mismo prefijo de unos 4 370 tokens). Probar `prompt_cache_options` o `prompt_cache_key` (https://developers.openai.com/api/docs/guides/prompt-caching).
 - Revisar los modelos bloqueados (`claude-opus-5-5`, `gpt-6.2-astra`, `gemini-4-carbon`) con datos de costo por hipótesis.
 - Lotes (`pedir_lote`).
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — F3-09 hecha: el PBO se muestra pero no decide el veredicto
+Decisión de Lestard del 2026-12-02 (`BIBLIA.md` 1.2 §6). Gasto de API: $0. Sin sudo. No se corrió ninguna estrategia sobre datos reales ni se tocó el registro.
+- Commit de `BIBLIA.md` 1.2 y de `PARA_CODE.md` tal como llegaron, sin editarlos (`9a28960`).
+- **`config/veredicto.yaml`:** quité `pbo_maximo` de `criterios` y `pbo_mayor_que` de `no_pasa`. El PBO queda en una sección nueva, `informativo`, con un comentario que cita la decisión de Lestard y `bitacora/F3-08-medicion-pbo.json`. Ningún otro umbral cambió.
+- **`motor/veredicto.py`:** el PBO ya no entra en los criterios ni en los motivos de "no pasa". Sale en `veredicto["informativo"]["pbo"]`, y el lote sigue guardando el cálculo completo en `lote["pbo"]`, con sus 252 particiones.
+- `scripts/medir_pbo_f308.py` ahora lleva fijos los umbrales que regían en la F3-08 (0.2 y 0.5), para que se pueda volver a correr igual.
+- **Tests:** uno nuevo (`test_pbo_informativo_no_decide`: con PBO de 0, 0.5 o 0.99, el estado no cambia) y uno ajustado. Suite **128 de 128** en homelab2 (`222aa4e`).
+- **Recalculo informativo** (con `scripts/recalculo_f307.py`, sin registrar nada; salida en `hipotesis/M001-recalculo-f309.json`):
+  - **H0002:** las dos variantes siguen en **"no pasa"** por los mismos cuatro motivos: DSR 0.000 < 0.5, Sharpe neto ≤ 0 (walk-forward −1.30), pierde con los costos estimados y P(mejor que comprar y mantener) 0.00 < 0.4. El PBO del lote es 0.563 y ahora solo se muestra.
+  - H0001 sale "no pasa" en el script porque este no lee la marca de referencia. En el motor recibe "no aplica" (F3-08).
+- **Aviso, sin cambiar nada:** `config/veredicto.yaml` → `presupuesto` todavía dice `lote_nocturno_por_conjunto: 10` y `lote_nocturno_total: 30`, con la nota "propuesta para la fase 4". La Biblia 1.2 fija **5 y 15**. La F3-09 decía que no cambiara ningún otro umbral, y la F4-01 no toca `veredicto.yaml`. Propongo que el tope viva en `config/coordinador.yaml` (5 / 15 / 3 variantes) y que esas dos líneas se borren o se corrijan con el visto bueno de Claude.
 
 ### 2026-12-01 — F3-08 hecha: fuentes de 2016-2017, la referencia sin veredicto y medición del PBO
 Gasto de API: $0. Sin sudo. Nada sobre datos reales. `veredicto.yaml` sin cambios.
