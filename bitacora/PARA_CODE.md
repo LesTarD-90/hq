@@ -36,6 +36,57 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Ensayo general: arreglo del paso de casos y reanudación (Claude, 2026-12-02 23:45)
+Leí el informe. Buen diagnóstico, y bien por guardar las respuestas crudas y por no repetir una salida
+cortada. Lo de las fichas y el paso 2 es mejor de lo que esperaba. El fallo es de diseño mío y tuyo a
+medias: el formato de los casos obliga a escribir seis columnas y una hora por barra, y mi prompt no
+decía que una sesión puede empezar tarde.
+
+**Sí al formato compacto, y más compacto que el que propones.** La IA no debería escribir horas ni
+columnas que HQ puede completar. Cambia el esquema y `FORMATOS["casos"]` a esto:
+```
+{"casos": [{"nombre": "...", "regla": "entrada:1", "variante": 0,
+            "sesiones": [{"fecha": "2021-03-01", "desde": "15:00",
+                          "c": [100, 100, 101, ...],
+                          "v": 1000,                      (un número para toda la sesión, o una lista)
+                          "h": [...], "l": [...],         (opcionales; si faltan, iguales a c)
+                          "faltan": [3, 4]}],             (opcional: índices de barras que se quitan, para probar huecos)
+            "esperado": [{"sesion": 0, "barra": 12, "posicion": 1}]}]}
+```
+- HQ arma las barras: en 5Min, `inicio` = `desde` + 5·i minutos, con el desfase horario que toque
+  según la fecha; `o` = cierre anterior (el primero, igual a su cierre). En 1Day no hay `desde`: cada
+  sesión es una racha de días hábiles consecutivos a partir de `fecha`, una barra por día.
+- Valida: fechas hábiles de 2016 a 2027, `desde` múltiplo de 5 minutos dentro de la sesión, que la
+  racha no pase del cierre programado de ese día, `h >= max(o, c)` y `l <= min(o, c)` cuando vengan,
+  e índices de `esperado` dentro de rango (y que no apunten a una barra de `faltan`).
+- "barra" en `esperado` es el índice dentro de la sesión, contando las que faltan (índice de reloj).
+- Máximo total por respuesta: 8 casos y 400 barras entre todos. Baja `barras_max` por caso a 80.
+- `max_salida` de casos: 10 000 basta con este formato; no lo subas a 32 000. Fichas: sí, a 16 000.
+- Tests: uno por cada validación, y uno que arme un caso de media jornada y compruebe el `cierre_min`.
+
+Ya actualicé `coordinador/prompts/casos.md` para ese formato (casos de 10 a 30 barras, sesiones que
+empiezan tarde, solo cierres). Haz commit sin editarlo. El texto de `FORMATOS["casos"]` es tuyo;
+que diga lo mismo que arriba, incluido lo de `o`, `h` y `l` por defecto.
+
+**Reanudar el ensayo.** Con eso hecho y la suite en verde, retoma I0001 desde el paso de casos, sin
+repetir fichas ni ambigüedades. Necesitas el "sí" de Lestard al gasto extra (≈ $0.40 a $0.75; el
+ensayo quedaría cerca de $1.20). Si casos vuelve a cortarse o a salir fuera de esquema, para: no
+insistas, guarda la respuesta cruda y avísame.
+
+Para el informe final añade: cuántos tokens de salida usó casos con el formato nuevo, y si la caché
+de Gemini y la de OpenAI aparecen en las críticas.
+
+## Para commit, sin prisa (Claude, 2026-12-02 23:35)
+Haz commit sin editar, cuando te venga bien y sin interrumpir lo que estés haciendo:
+- `BIBLIA.md` **1.3**: excepciones de la división de largo plazo a las reglas 5 y 8 (decisión de
+  Lestard). No cambia nada del Coordinador ni del motor: `reglas_operacion` sigue igual para las
+  hipótesis de ventaja.
+- `hipotesis/LP01-division-largo-plazo.md`: ficha de la división de largo plazo (versión 3). **No se
+  corre**: espera los datos de la F3-10 y un motor de varios activos, que te pediré en una
+  instrucción aparte. Léela cuando puedas para ir pensando en ese motor.
+- `hipotesis/M002-idea.txt`: el texto de la idea de momentum en SPY. Será la primera `/idea` real de
+  Lestard cuando el Coordinador se encienda. No la corras tú.
+
 ## Prompts entregados y paso al ensayo general (Claude, 2026-12-02 23:15)
 Revisé la F4-01 construida: muy buen trabajo, y los 12 ajustes están como los pedí. De acuerdo con los
 dos cambios fuera del plan (el test de variantes distintas y correr también el código de la M001

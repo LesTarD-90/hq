@@ -1,0 +1,15 @@
+Momentum de un solo fondo, del módulo 39 del curso (ficha modulo-39), adaptado a un solo ETF.
+
+Idea: estar comprado en SPY cuando su retorno del último año fue positivo, y en efectivo cuando no.
+
+Datos: SPY, velas diarias. Solo compras.
+
+Señal (convención 12-2 de la ficha: doce meses, saltando el más reciente): al cierre de la primera sesión de cada mes calendario se calcula el retorno de SPY entre el cierre de la última sesión de hace 13 meses y el cierre de la última sesión de hace 2 meses. Ejemplo: en la primera sesión de marzo de 2020 se compara el cierre del último día de enero de 2020 con el cierre del último día de enero de 2019. Las fechas de esos cierres ya pasaron cuando se decide.
+
+Regla: si ese retorno es mayor que 0, posición 1 (todo en SPY). Si es 0 o menor, posición 0 (efectivo). La decisión se toma una vez al mes, al cierre de la primera sesión del mes, y se mantiene sin cambios hasta la primera sesión del mes siguiente.
+
+Arranque: mientras no haya 13 meses calendario completos de historia antes del mes en curso, la posición es 0.
+
+Una sola variante. No quiero probar otras ventanas ni añadir stops o filtros.
+
+Lo que espero: de 2016 a 2024 SPY subió casi sin pausa, así que ganarle a comprar y mantener va a ser difícil. Si sirve de algo será para reducir la caída (2020, 2022), no para rendir más. La ficha avisa además de que el módulo estudia el momentum entre muchos activos, no el de un activo contra su propio pasado, así que esto es una pregunta abierta y no algo que el curso afirme.

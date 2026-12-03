@@ -1,6 +1,6 @@
 # La Biblia de HQ
 
-**Versión 1.2 — 2 de diciembre de 2026.** Dueño: Lestard. La redacta Claude (claude.ai) y solo cambia con la aprobación de Lestard.
+**Versión 1.3 — 2 de diciembre de 2026.** Dueño: Lestard. La redacta Claude (claude.ai) y solo cambia con la aprobación de Lestard.
 
 Este es el documento que manda. Lo leen Lestard, Claude, Claude Code, Codex y Antigravity antes de trabajar. Si otro documento, una ficha, una instrucción o una IA lo contradicen, vale lo que dice aquí. Si lo que hay aquí contradice a Lestard, manda Lestard, y la Biblia se corrige.
 
@@ -59,6 +59,11 @@ Las dictó Lestard el 24 de noviembre de 2026. Las de operación (3, 5, 8 y 9) t
 | 9 | Saber no operar | Máximo 3 operaciones intradía por día, pausa de 30 minutos tras una pérdida y días sin operar (decisiones de la Fed, datos de inflación y empleo, resultados, medias jornadas) |
 | 10 | Carrera larga | Una estrategia se evalúa al menos un trimestre. Se retira si cae 1.5 veces lo esperado o pasa 3 meses por debajo de lo esperado |
 | 11 | Probar antes de usar | Ninguna estrategia opera sin haber pasado las pruebas |
+
+**Excepciones para la división de largo plazo** (decididas por Lestard el 2 de diciembre de 2026). Valen solo para las posiciones de comprar y mantener de esa división; las demás divisiones siguen con las reglas tal cual.
+- **Regla 5, caída máxima:** el límite de 10 % no aplica. La división tendrá un límite propio, que Lestard fija después de ver las caídas históricas y simuladas (ficha LP01). Hasta entonces no hay operación real en esa división.
+- **Regla 5, efectivo mínimo:** sigue vigente, y el ETF de letras del Tesoro de muy corto plazo (BIL) cuenta como efectivo.
+- **Regla 8, stop:** las posiciones de comprar y mantener no llevan stop individual. A cambio, HQ vigila la caída, la concentración, el efectivo y la desviación de los pesos, y avisa. HQ no vende ni manda órdenes.
 
 **Capital.** $500 iniciales más $50 cada viernes. Reparto: 50 % largo plazo, 30 % intradía y swing, 20 % opciones.
 
@@ -239,3 +244,4 @@ Después entra al camino de la sección 4 como cualquier otra idea. Que le haya 
 | 29-nov-2026 | 1.0 | Primera versión, con todo lo decidido hasta el cierre de la fase 3 |
 | 30-nov-2026 | 1.1 | Aprobada por Lestard. Tres correcciones para que el texto diga lo que está construido: velas de 5 minutos solo en SPY, QQQ e IWM (§6); 396 intentos (§6); las pruebas de seguridad se corren al instalar y hoy a mano (§7) |
 | 2-dic-2026 | 1.2 | Decisiones de Lestard: la probabilidad de sobreajuste pasa a ser informativa (§6); tope de 5 intentos por conjunto y 15 por noche, y cómo se aprueba cada hipótesis (§4); la crítica la hacen dos IAs por separado (§4 y §5). El veredicto usa el costo completo y el walk-forward, como quedó tras los arreglos del motor (§6) |
+| 2-dic-2026 | 1.3 | Decisiones de Lestard para la división de largo plazo: límite de caída propio en lugar del 10 % de la regla 5, BIL cuenta como efectivo, y sin stop individual en comprar y mantener (§3) |

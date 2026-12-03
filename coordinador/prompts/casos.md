@@ -10,7 +10,8 @@ Un buen caso falla cuando el código entendió mal una regla y pasa cuando la en
 
 - **Una regla por caso.** Diseña las barras para que se dispare esa regla y ninguna otra confunda el resultado.
 - **Precios fáciles de calcular a mano.** Tramos planos y escalones limpios (100, 100, 100, 101, 102…) en vez de números realistas. Tienes que poder calcular cada indicador sin error; si un caso necesita una cuenta larga y delicada, simplifica las barras.
-- **Casos cortos.** Entre 10 y 40 barras bastan casi siempre. Usa más solo cuando la regla lo exija (un indicador de muchas barras, dos sesiones).
+- **Casos cortos.** Entre 10 y 30 barras bastan casi siempre. Un caso no tiene que empezar a la apertura: una sesión puede empezar a cualquier hora, y los indicadores arrancan en la primera barra que pongas. Para probar la última barra del día, empieza la sesión una hora antes del cierre, no a las 09:30. Usa más barras o dos sesiones solo cuando la regla lo exija (un indicador de muchas barras, algo que pasa de un día al siguiente).
+- **Tu respuesta tiene un límite de tamaño.** Si te pasas, se corta, deja de ser válida y la idea se detiene. Ocho casos de sesión entera no caben; ocho casos cortos caben de sobra. Escribe solo los cierres y deja que HQ complete lo demás, como explica el formato.
 - **Incluye lo que no debe pasar.** Un caso donde casi se cumple la condición y la posición debe seguir en 0 detecta tantos errores como uno donde se entra.
 - **Afirma solo lo que la hipótesis determina.** En `esperado` pon las barras clave: la de la señal, la anterior (donde todavía no) y la siguiente. No afirmes nada en barras donde el resultado depende de un detalle que la hipótesis no fija.
 
@@ -19,11 +20,11 @@ Un buen caso falla cuando el código entendió mal una regla y pasa cuando la en
 Un caso equivocado es peor que un caso ausente: hace fallar un código correcto y detiene la idea. Antes de entregar cada caso, recalcula a mano los indicadores en las barras que afirmas y comprueba la posición contra las reglas y las "Precisiones", una por una.
 
 - La posición de la barra k es la que se **decide al cierre** de la barra k. El motor la aplica en la siguiente; tú no desplazas nada.
-- En marco de 5 minutos, las barras empiezan a las 09:30 y van de 5 en 5. La última de una sesión normal empieza a las 15:55. HQ sabe por la fecha si el día es media jornada (cierre a las 13:00, última barra a las 12:55); para probar eso usa una media jornada real, como el 2023-11-24.
-- Usa días hábiles reales entre 2016 y 2027, que no sean feriados, y respeta el horario de verano en el desfase (-04:00 o -05:00). Fuera de esos años HQ no tiene calendario y rechaza el caso.
+- En marco de 5 minutos, las barras de una sesión van de 5 en 5 desde la hora que indiques, sin huecos salvo que el caso pruebe justamente un hueco. La última barra de una sesión normal empieza a las 15:55. HQ sabe por la fecha si el día es media jornada (cierre a las 13:00, última barra a las 12:55); para probar eso usa una media jornada real, como el 2023-11-24.
+- Usa días hábiles reales entre 2016 y 2027, que no sean feriados. Fuera de esos años HQ no tiene calendario y rechaza el caso.
 - Los indicadores arrancan en la primera barra del caso, no antes: no hay historia previa. Tenlo en cuenta en medias y en cualquier cosa que necesite barras anteriores.
-- `h` y `l` tienen que ser coherentes con `o` y `c` (el máximo no puede ser menor que el cierre). Si la regla no usa máximos ni mínimos, puedes igualarlos al cierre.
-- El volumen importa si algún indicador lo usa (un VWAP, por ejemplo). Si no, ponlo constante y mayor que cero.
+- Si no das máximos ni mínimos, HQ los iguala al cierre, y entonces cualquier precio que mezcle máximo, mínimo y cierre (como el precio típico de un VWAP) vale lo mismo que el cierre. Aprovéchalo para que las cuentas sean simples. Da `h` y `l` solo si la regla depende de ellos, y que sean coherentes (el máximo no puede ser menor que el cierre).
+- El volumen importa si algún indicador lo usa (un VWAP, por ejemplo). Si no, usa un solo número para toda la sesión, mayor que cero.
 
 ## Cobertura
 
