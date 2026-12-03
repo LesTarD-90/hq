@@ -83,7 +83,7 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
     info_datos = {"simbolo": barras.simbolo, "marco": barras.marco, "desde": str(barras.inicio[0]),
                   "hasta": str(barras.inicio[-1]), "barras": n, "ajustado": barras.ajustado,
                   "notas": list(barras.notas)}
-    if getattr(barras, "fuente", "alpaca") != "alpaca":
+    if getattr(barras, "fuente", "lab_velas") != "lab_velas":
         # F3-10: otra fuente es otro conjunto de intentos; no se usa en corridas sin instrucción.
         raise ValueError(f"datos de {barras.fuente}: todavía no se usan en corridas")
     conjunto = f"lab_velas@{datos.leer_config()['sha256'][:8]}:{barras.simbolo}/{barras.marco}" \

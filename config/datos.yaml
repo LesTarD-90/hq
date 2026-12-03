@@ -4,7 +4,7 @@ sha256: 6681fa183b27722699ae54ba8d45322458a02c7e8d794e52f9ee8d6758cc0032
 
 # Otras fuentes (F3-10). Cada una es otro conjunto para el presupuesto de intentos (nombre y sha256
 # propios) y no hereda los de lab_velas. El corte del tramo reservado vale igual para todas. Las
-# exclusiones y límites conocidos de abajo son de Alpaca salvo que digan `fuente`.
+# exclusiones y límites conocidos de abajo son de lab_velas (Alpaca) salvo que digan `fuente`.
 fuentes:
   schwab:
     base: datos/mercado/lab_velas_schwab.db

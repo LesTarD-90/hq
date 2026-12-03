@@ -1,4 +1,4 @@
-"""Revisión de la base de Schwab y comparación con Alpaca (F3-10).
+"""Revisión de la base de Schwab y comparación con lab_velas (F3-10).
 
 - Los precios se leen solo con `motor.datos.cargar` (sin apertura): nunca del tramo reservado.
 - Del tramo reservado solo se miran fechas (primera, última, cuántas, huecos), con una consulta que
@@ -18,7 +18,7 @@ from motor import datos
 
 SIMBOLOS = ("SPY", "QQQ", "IXUS", "BIL", "BND", "GLD")
 EN_LAS_DOS = ("SPY", "QQQ")                       # los que también están en lab_velas.db
-DIVIDENDOS_FALTANTES_ALPACA = ("2016-03-18", "2018-06-15")
+DIVIDENDOS_FALTANTES_LAB_VELAS = ("2016-03-18", "2018-06-15")
 DIVISION_QQQ = "2000-03-20"                       # 2 por 1
 HUECO_DIAS = 4                                    # más de 4 días naturales sin sesión = hueco
 
@@ -92,7 +92,7 @@ def comparar(base: Path | None = None) -> dict:
     base = _base(base, cfg)
     out = {"tramo": "trabajo (hasta el día anterior al corte)", "simbolos": {}}
     for s in EN_LAS_DOS:
-        a = datos.cargar(s, "1Day", config=cfg)                      # Alpaca, sin reservado
+        a = datos.cargar(s, "1Day", config=cfg)                      # lab_velas, sin reservado
         w = _cargar(s, cfg, base, str(a.fecha[0]))
         fa, fw = set(a.fecha.tolist()), set(w.fecha.tolist())
         comunes = sorted(fa & fw)
@@ -109,13 +109,13 @@ def comparar(base: Path | None = None) -> dict:
         log_razon = np.log(cw / ca)
         anios = (date.fromisoformat(comunes[-1]) - date.fromisoformat(comunes[0])).days / 365.25
         dias = {}
-        for f in DIVIDENDOS_FALTANTES_ALPACA:
+        for f in DIVIDENDOS_FALTANTES_LAB_VELAS:
             if f in iw and f in ia:
                 k = comunes.index(f)
                 dias[f] = {"dif_retorno_pb": float(drt[k - 1]), "ret_schwab_pb": float(1e4 * rw[k - 1]),
-                           "ret_alpaca_pb": float(1e4 * ra[k - 1])}
+                           "ret_lab_velas_pb": float(1e4 * ra[k - 1])}
         out["simbolos"][s] = {
-            "dias_comunes": len(comunes), "solo_alpaca": sorted(fa - fw)[:20], "n_solo_alpaca": len(fa - fw),
+            "dias_comunes": len(comunes), "solo_lab_velas": sorted(fa - fw)[:20], "n_solo_lab_velas": len(fa - fw),
             "solo_schwab": sorted(fw - fa)[:20], "n_solo_schwab": len(fw - fa),
             "cierres_dif_mayor_1pb": int(np.sum(np.abs(dif_pb) > 1)),
             "cierre_dif_pb": {"primera": float(dif_pb[0]), "ultima": float(dif_pb[-1]),
@@ -124,6 +124,6 @@ def comparar(base: Path | None = None) -> dict:
             "retornos_dif_mayor_1pb": int(len(grandes)),
             "retornos_dif_mayores": [[comunes[k + 1], round(float(drt[k]), 2)]
                                      for k in grandes[np.argsort(-np.abs(drt[grandes]))][:25]],
-            "dividendos_que_le_faltan_a_alpaca": dias,
+            "dividendos_que_le_faltan_a_lab_velas": dias,
         }
     return out

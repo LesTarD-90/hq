@@ -192,7 +192,7 @@ def test_schwab_exige_su_sha256(tmp_path):
     (tmp_path / "s.db").write_bytes(b"x")
     with pytest.raises(ValueError, match="sha256"):
         datos.cargar("SPY", "1Day", fuente="schwab", config=cfg)
-    assert np.all(datos.cargar("SPY", "1Day", "2016-01-04", "2016-01-08").fuente == "alpaca")
+    assert np.all(datos.cargar("SPY", "1Day", "2016-01-04", "2016-01-08").fuente == "lab_velas")
 
 
 def test_estado_muestra_dias_del_token(monkeypatch):

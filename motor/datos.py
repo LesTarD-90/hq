@@ -47,7 +47,7 @@ class Barras:
     reservado_incluido: bool = False
     notas: tuple = field(default=())
     cierre_min: np.ndarray | None = None   # minuto del cierre programado de la sesión de cada barra (F3-07)
-    fuente: str = "alpaca"                 # F3-10: base de origen (config/datos.yaml)
+    fuente: str = "lab_velas"                 # F3-10: base de origen (config/datos.yaml)
 
     def __len__(self) -> int:
         return len(self.c)
@@ -143,8 +143,8 @@ def _filas(con, simbolo, marco, desde, hasta_excl):
 
 
 def base_de(fuente: str, cfg: dict) -> tuple[Path, str]:
-    """Ruta y sha256 esperado de la base de una fuente (F3-10). `alpaca` es la de siempre."""
-    if fuente == "alpaca":
+    """Ruta y sha256 esperado de la base de una fuente (F3-10). `lab_velas` es la de siempre."""
+    if fuente == "lab_velas":
         return RAIZ / cfg["base"], cfg["sha256"]
     f = (cfg.get("fuentes") or {}).get(fuente)
     if not f:
@@ -154,18 +154,18 @@ def base_de(fuente: str, cfg: dict) -> tuple[Path, str]:
 
 def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None = None, *,
            ajustar: bool = True, apertura: int | None = None, config: dict | None = None,
-           base: Path | None = None, verificar_apertura=None, fuente: str = "alpaca") -> Barras:
+           base: Path | None = None, verificar_apertura=None, fuente: str = "lab_velas") -> Barras:
     """Barras de [desde, hasta] (fechas AAAA-MM-DD, ambas incluidas).
 
     Sin `apertura`, todo lo que empieza en `corte_reservado` o después queda fuera. Con
     `apertura`, `verificar_apertura(apertura)` (de `motor.registro`) debe confirmarla. El corte vale
-    igual para todas las fuentes (F3-10). Una fuente que no es `alpaca` solo se abre si su sha256
-    coincide con el de config/datos.yaml; las exclusiones y límites conocidos son de Alpaca.
+    igual para todas las fuentes (F3-10). Una fuente que no es `lab_velas` solo se abre si su sha256
+    coincide con el de config/datos.yaml; las exclusiones y límites conocidos son de lab_velas.
     """
     if marco not in MARCOS:
         raise ValueError(f"marco {marco!r}: use {MARCOS}")
     cfg = config or leer_config()
-    if fuente != "alpaca":
+    if fuente != "lab_velas":
         fcfg = cfg["fuentes"][fuente] if fuente in (cfg.get("fuentes") or {}) else None
         if fcfg is None:
             raise ValueError(f"fuente {fuente!r} no está en config/datos.yaml")
@@ -193,13 +193,13 @@ def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None
 
     notas = []
     for e in cfg.get("exclusiones") or []:
-        if e.get("fuente", "alpaca") == fuente and e["simbolo"] == simbolo and e.get("marco", marco) == marco:
+        if e.get("fuente", "lab_velas") == fuente and e["simbolo"] == simbolo and e.get("marco", marco) == marco:
             if desde is None or desde < e["antes_de"]:
                 desde = e["antes_de"]
                 notas.append(f"excluido antes de {e['antes_de']}: {' '.join(str(e['motivo']).split())}")
 
     for lc in cfg.get("limites_conocidos") or []:
-        if lc.get("fuente", "alpaca") == fuente and lc["simbolo"] == simbolo:
+        if lc.get("fuente", "lab_velas") == fuente and lc["simbolo"] == simbolo:
             notas.append("límite conocido: " + " ".join(str(lc["nota"]).split()))
 
     con = _conectar(base)
@@ -215,7 +215,7 @@ def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None
             aj = ajuste_dividendos(b, _a_barras(simbolo, "1Day", dias), cfg["ajuste_5min"])
             b = aplicar_ajuste(b, aj)
         cal = leer_calendario()
-        if fuente != "alpaca" and (b.fecha[0] < cal["desde"] or b.fecha[-1] > cal["hasta"]):
+        if fuente != "lab_velas" and (b.fecha[0] < cal["desde"] or b.fecha[-1] > cal["hasta"]):
             # Historia larga de otra fuente: el calendario empieza en 2016 (F3-10).
             return replace(b, notas=b.notas + (f"sin calendario de sesiones fuera de [{cal['desde']}, {cal['hasta']}]",))
         b = replace(b, cierre_min=cierre_programado(b.fecha, cal))
