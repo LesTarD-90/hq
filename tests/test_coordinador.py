@@ -461,3 +461,22 @@ def test_barras_simuladas_tienen_forma_real():
     ultimas = comprobaciones._ultimas_de_sesion(b)
     assert ultimas.sum() == 300                              # una última barra por sesión, también medias jornadas
     assert np.all(b.h >= np.maximum(b.o, b.c)) and np.all(b.l <= np.minimum(b.o, b.c))
+
+
+def test_curva_diaria_de_cada_corrida(entorno):
+    c = entorno.hacer(IAFalsa())
+    iid = estado.nueva_idea(c.con, "idea")
+    c.correr_idea(iid)
+    c.cmd_si(["1"])
+    c.correr_idea(iid)
+    cs = registro.corridas_de(c.reg, "H0001")
+    cur = registro.leer_curva(c.reg, cs[0]["id"])
+    assert len(cur["fechas"]) == 400 and cur["fechas"][0] == "2016-01-04"
+    assert cur["neta"][0] == 1.0 and cur["referencia"][0] == 1.0
+    assert cur["neta"][-1] == pytest.approx(1 + cs[0]["resultado"]["total"], rel=1e-5)
+    assert np.all(cur["neta"] <= cur["bruta"] + 1e-6)              # los costos solo restan
+    blob = c.reg.execute("SELECT length(fechas)+length(bruta)+length(neta)+length(referencia) FROM curvas"
+                         " WHERE corrida_id=?", (cs[0]["id"],)).fetchone()[0]
+    assert blob < 30_000 * 400 / 2265                                 # ~25-30 KB para 9 años
+    with pytest.raises(sqlite3.IntegrityError):
+        c.reg.execute("DELETE FROM curvas")

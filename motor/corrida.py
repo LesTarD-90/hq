@@ -112,9 +112,10 @@ def ejecutar(hipotesis_id: str, estrategia: Path, barras, parametros: list[dict]
                       n_antes=registro.intentos(con, conjunto),
                       sharpes_antes=registro.sharpes_por_periodo(con, conjunto), walk_forward=walk_forward,
                       referencia=registro.es_referencia(con, hipotesis_id))
-    for cid, inf in zip(ids, ev["corridas"]):
+    for cid, inf, cur in zip(ids, ev["corridas"], ev["curvas"]):
         estado = inf.pop("estado")
         registro.cerrar(con, cid, estado, inf, time.monotonic() - t0)
+        registro.guardar_curva(con, cid, cur)
         inf["corrida_id"], inf["estado"] = cid, estado
     out = {"estado": "ok", "corridas": ev["corridas"], "caja": salida.get("caja")}
     for k in ("walk_forward", "pbo"):
@@ -145,7 +146,7 @@ def evaluar_lote(barras, dec: dict, parametros: list[dict], cortes: list[int], c
     ref = barras.c[1:] / barras.c[:-1] - 1                    # comprar y mantener el mismo símbolo
     k_lote = len(parametros)
     n_lote = n_antes + k_lote
-    informes, netos, costos_unidad = [], [], []
+    informes, netos, costos_unidad, brutos = [], [], [], []
     for i, p in enumerate(parametros):
         d = dec[f"p{i}"]
         fallos = [t for t in cortes if t < n and not np.array_equal(dec.get(f"corte_{i}_{t}"), d[:t], equal_nan=True)]
@@ -164,6 +165,7 @@ def evaluar_lote(barras, dec: dict, parametros: list[dict], cortes: list[int], c
         inf["costos"]["costo_por_unidad_observado"] = costos_unidad[-1]
         informes.append(inf)
         netos.append(res.neto)
+        brutos.append(res.bruto)
 
     wf = walk_forward if walk_forward is not None else k_lote > 1
     ok = [i for i, x in enumerate(informes) if x["estado"] == "ok"]
@@ -190,7 +192,17 @@ def evaluar_lote(barras, dec: dict, parametros: list[dict], cortes: list[int], c
         inf["veredicto"] = veredicto.evaluar(
             inf, n_intentos=n_lote, sd_sharpes=sd, costo_unidad=cu, walk_forward=lote["walk_forward"],
             pbo=lote["pbo"]["pbo"] if lote["pbo"] else None)
-    return {"corridas": informes, "lote": lote}
+    return {"corridas": informes, "lote": lote,
+            "curvas": [curva_diaria(barras, b, nt, ref) for b, nt in zip(brutos, netos)]}
+
+
+def curva_diaria(barras, bruto, neto, ref) -> dict:
+    """Curva de capital de 1 al empezar, un punto por día (el cierre de la última barra de cada
+    fecha): bruta, neta y la de comprar y mantener el mismo símbolo (F4-01, para el panel)."""
+    f = np.asarray(barras.fecha)
+    ultima = np.r_[f[1:] != f[:-1], True] if len(f) else np.zeros(0, bool)
+    capital = lambda r: np.r_[1.0, np.cumprod(1 + np.asarray(r, dtype=float))][ultima]  # noqa: E731
+    return {"fechas": f[ultima].tolist(), "bruta": capital(bruto), "neta": capital(neto), "referencia": capital(ref)}
 
 
 def _sigma_y_valor(barras, sigma_inicial: float = 0.01):

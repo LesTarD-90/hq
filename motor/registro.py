@@ -73,6 +73,21 @@ WHEN NEW.tramo = 'trabajo' AND EXISTS (
     AND tramo = 'trabajo' AND parametros = NEW.parametros AND estado IN ('ok', 'rechazada', 'en_curso'))
 BEGIN SELECT RAISE(ABORT, 'esta variante ya tiene una corrida en el tramo de trabajo'); END;
 
+-- F4-01: curva de capital diaria de cada corrida (bruta, neta y referencia), para un panel. float32
+-- comprimido con zlib; ~25-30 KB por corrida de 9 años. Solo de inserción, como el resto.
+CREATE TABLE IF NOT EXISTS curvas (
+    corrida_id INTEGER PRIMARY KEY REFERENCES corridas(id),
+    puntos INTEGER NOT NULL,
+    fechas BLOB NOT NULL,
+    bruta BLOB NOT NULL,
+    neta BLOB NOT NULL,
+    referencia BLOB NOT NULL
+);
+CREATE TRIGGER IF NOT EXISTS curvas_sin_cambios BEFORE UPDATE ON curvas
+BEGIN SELECT RAISE(ABORT, 'una curva guardada no cambia'); END;
+CREATE TRIGGER IF NOT EXISTS curvas_sin_borrar BEFORE DELETE ON curvas
+BEGIN SELECT RAISE(ABORT, 'las curvas no se borran'); END;
+
 CREATE TABLE IF NOT EXISTS aperturas (
     id INTEGER PRIMARY KEY,
     hipotesis_id TEXT NOT NULL UNIQUE REFERENCES hipotesis(id),
@@ -188,6 +203,29 @@ def intentos_desde(con, desde_utc: str, hasta_utc: str) -> dict[str, int]:
     return {c: n for c, n in con.execute(
         "SELECT conjunto, COUNT(*) FROM corridas WHERE tramo='trabajo' AND estado != 'error'"
         " AND inicio_utc >= ? AND inicio_utc < ? GROUP BY conjunto", (desde_utc, hasta_utc))}
+
+
+def guardar_curva(con, corrida_id: int, curva: dict) -> None:
+    import zlib
+
+    import numpy as np
+    z = lambda a: zlib.compress(np.asarray(a, dtype="<f4").tobytes(), 9)  # noqa: E731
+    with con:
+        con.execute("INSERT INTO curvas VALUES (?,?,?,?,?,?)",
+                    (corrida_id, len(curva["fechas"]), zlib.compress("\n".join(curva["fechas"]).encode(), 9),
+                     z(curva["bruta"]), z(curva["neta"]), z(curva["referencia"])))
+
+
+def leer_curva(con, corrida_id: int) -> dict | None:
+    import zlib
+
+    import numpy as np
+    f = con.execute("SELECT fechas, bruta, neta, referencia FROM curvas WHERE corrida_id=?", (corrida_id,)).fetchone()
+    if not f:
+        return None
+    a = lambda b: np.frombuffer(zlib.decompress(b), dtype="<f4").astype(float)  # noqa: E731
+    return {"fechas": zlib.decompress(f[0]).decode().split("\n"), "bruta": a(f[1]), "neta": a(f[2]),
+            "referencia": a(f[3])}
 
 
 def intentos(con, conjunto: str) -> int:
