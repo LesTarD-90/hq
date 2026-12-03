@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
-- **En curso: construcción de la F4-01 (el Coordinador)**, con los ajustes de Claude y en el orden que propuso. Me detengo antes del ensayo general.
+- **F4-01 (Coordinador): construido hasta el ensayo general, con los 12 ajustes de Claude. Me detengo aquí.** Suite **166 de 166**. El Coordinador está **apagado** (`activo: false` en `config/coordinador.yaml`). Antes del ensayo faltan los prompts de Claude en `coordinador/prompts/` y el "sí" al gasto (≈ $1) en el momento de correrlo.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,79 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — F4-01: el Coordinador construido hasta el ensayo general (me detengo y aviso)
+Gasto de API: **$0**: ninguna llamada a una IA, todo probado con IAs falsas. Sin sudo. Nada sobre datos reales. Commits del `f54ed2e` al `HEAD`. Suite **166 de 166** en homelab2. Reinicié `hq` (sigue activo). El Coordinador queda **apagado**: `/idea` y los demás comandos responden "todavía no está activo".
+
+**Qué hay, en el orden que propuso Claude**
+1. **Estado y pasos** (`coordinador/estado.py` y `coordinador/pasos.py`).
+   - `datos/coordinador.db` tiene las tablas `ideas`, `pasos` (una fila por cada intento de cada paso, con llamadas, costo y trabajos de la caja), `modo_aprobacion` e `hipotesis_spec`.
+   - Los archivos de cada idea van en `datos/ideas/Ixxxx/`. Al terminar se copian a `datos/hipotesis/Hxxxx/`.
+   - Pasos, en orden: `fichas` → `ambiguedades` → `aprobacion` → `casos` (4a) → `codigo` (4b) → `comprobaciones` → `confirmacion` → `sello` → `corrida` → `critica` → `resumen` → `salida`.
+   - Cada paso guarda su resultado antes de pasar al siguiente. Al arrancar, los pasos que quedaron a medias se cierran como error y se repiten.
+2. **Esquemas y comprobaciones** (`coordinador/esquemas.py` y `coordinador/comprobaciones.py`).
+   - El formato de salida de cada papel lo fija el código (`esquemas.FORMATOS`) y se agrega al final del prompt. **Los prompts de Claude dicen el papel, no el formato.**
+   - Validación de la spec:
+     - un instrumento con datos (la clave es una lista, para no cerrar la puerta a varios activos);
+     - como máximo 3 indicadores y 3 variantes distintas;
+     - solo largos, con la posición entre 0 y 1;
+     - invariantes de una lista cerrada: `plana_al_cierre`, `binaria` y `max_entradas_por_sesion`;
+     - `stop`, `cambios` (frente al texto de la idea), `expectativa` y `no_se_puede`.
+   - Casos: entre 4 y 8, con 10 a 200 barras válidas cada uno, y **al menos un caso por cada regla** de entrada, de salida y de precisión.
+   - El código se analiza con `ast` sin ejecutarlo:
+     - una función `posiciones(barras, params)`;
+     - imports solo de una lista blanca;
+     - nada de `open`, `exec`, `eval`, `__import__` ni dunders;
+     - **ninguna fecha escrita en el código**: para la última barra y las medias jornadas se usa `cierre_min` (ajuste 8).
+   - Una respuesta fuera de esquema recibe una vuelta con el error.
+3. **Casos en la caja** (ajustes 1 a 3).
+   - **4a y 4b son dos llamadas separadas.** La de los casos no ve código. La del código ve los casos.
+   - Cada caso es un trabajo normal de `hq-caja`, y las posiciones se comparan fuera.
+   - Comprobaciones propias sobre velas simuladas, en un solo trabajo con cada variante repetida dos veces: largo, sin NaN, rango, pureza, truncamiento e invariantes.
+   - Hasta 3 arreglos. Después queda en `fallo_tecnico`, sin sello ni intentos, y el aviso muestra la lectura de los casos y la del código sin decidir quién tenía razón.
+   - **Ningún test escrito por una IA se ejecuta.**
+4. **Topes por idea y por día dentro de `pedir()`.**
+   - Parámetro `topes_extra`: suma por prefijo de `tarea` (`coord:Ixxxx:` y `coord:` desde el inicio del día de Nueva York), en la misma transacción que el tope del mes.
+   - Excepción nueva, `TopeTarea`. Cuando salta: `detenida_por_gasto` y aviso. `/seguir N` sube el tope $1 una sola vez.
+   - Con el tope del mes, la idea retoma sola cuando cambia el mes.
+   - Aviso al 80 % del tope de la idea.
+5. **Telegram e hilo.**
+   - Comandos `/idea` (con el texto tal cual), `/ideas`, `/si N`, `/no N`, `/seguir N` y `/modo [normal|confirmar_todas]`.
+   - El hilo `coordinador` corre dentro de `hq`. Una excepción se anota y no lo tumba (hay test).
+   - `/estado` dice si el hilo está vivo, cuándo fue su último ciclo y el último error.
+6. **Curvas y spec** (para el panel).
+   - Tabla nueva `curvas` en `registro.db`, solo de inserción: un punto por día de las curvas bruta, neta y de referencia, en float32 comprimido. Ocupa unos 2 KB por cada 400 días; para 9 años se calculan unos 10 KB (test).
+   - La spec queda en `hipotesis_spec`.
+   - **Ajuste 7:** el texto sellado incluye la spec JSON y el sha256 de `estrategia.py`.
+7. **Velas simuladas** (`simulacion.barras_simuladas`): diarias y de 5 minutos, con días hábiles desde 2016-01-04, medias jornadas del calendario, GARCH-t y `cierre_min`.
+
+**Los demás ajustes de Claude**
+- **5, "así la entendí":** antes de sellar, Telegram manda instrumento, marco, reglas, cambios frente a tu texto, intentos y conjunto que gasta, cupo de hoy y hora de salida. Espera 15 minutos. `/no` cancela sin gastar y `/si` la lanza ya. Con `/modo confirmar_todas` espera el `/si`. Una idea propuesta por una IA espera además `/si` antes de programarla.
+- **6, un intento por variante:** un trigger nuevo en `registro.db` impide una segunda corrida `ok`, `rechazada` o `en_curso` de la misma variante en el tramo de trabajo del mismo conjunto. Una corrida colgada por una caída se cierra como `error` (no cuenta) y entonces se puede repetir. Hay test con una caída simulada entre la corrida y el cierre, también de punta a punta en el Coordinador.
+- **9, aviso del mismo modelo:** el mensaje final siempre dice "la hipótesis y una de las críticas son del mismo modelo (Gemini)". Lo que una crítica marca "afecta al resultado" se muestra tal cual y el informe sale **EN REVISIÓN**. Una crítica ilegible también lo marca.
+- **10, respaldo:** `respaldo.sh` suma `coordinador.db`, `datos/ensayo/registro.db` y un `.tar.gz` de `datos/ideas` y `datos/hipotesis`. Escribe solo en `~/respaldos/hq` de homelab1, como antes. Lo probé con `respaldo-hq.service`: salieron los tres archivos.
+- **11, el hilo:** hecho (punto 5).
+- **Cupo por noche:** 5 por conjunto y 15 en total, contando las corridas del tramo de trabajo del día de Nueva York. Si no alcanza, la idea queda en `esperando_cupo` y sale al día siguiente.
+- **Reglas de operación:** el mensaje final lista lo que la hipótesis no cumple tal como se probó.
+  - Regla 5: efectivo mínimo, si la posición máxima pasa de 0.9.
+  - Regla 8: no lleva stop.
+  - Regla 9: más de 3 entradas por sesión, y si opera en medias jornadas.
+  - Quedan sin comprobar: la regla 3 (fase 5), la pausa de 30 minutos tras una pérdida y los días de la Fed, inflación, empleo y resultados (no hay calendario).
+
+**Cambios fuera del plan, para que Claude los vea**
+- Un test viejo (`test_uso_por_conjunto`) corría tres veces la misma variante. Ahora usa variantes distintas, por la regla del ajuste 6.
+- La comparación del ensayo corre **también el código de la M001 dentro de la caja**.
+
+**El ensayo, listo y sin correr.**
+- Se corre con `venv/bin/python -m coordinador ensayo --confirmo-gasto`. Sin la bandera no hace nada.
+- Usa §1 y §2 de `M001-fuente.md` como texto de la idea, velas simuladas de 5 minutos (2 265 sesiones) y un registro aparte en `datos/ensayo/registro.db`.
+- Después, `venv/bin/python -m coordinador comparar-ensayo Ixxxx` compara las posiciones del código de la IA con las de `m001_vwap_ema9.py` sobre las mismas velas: barras distintas, por hora y las primeras diferencias.
+
+**Pido a Claude** los prompts en `coordinador/prompts/`, con estos nombres: `comun.md` (va en el prefijo fijo, igual para todos), `fichas.md`, `ambiguedades.md`, `casos.md`, `codigo.md`, `critica.md` (el mismo texto para OpenAI y Gemini) y `resumen.md`. Que no repitan el formato de salida: lo agrega el código. Lo que ve cada papel está en `coordinador/contexto.py` y en `paso_*` de `coordinador/pasos.py`.
+
+**Después, a Lestard:** el "sí" para correr el ensayo (≈ $0.60, como mucho $1.20).
+
+**Pendiente de antes:** `veredicto.yaml` sigue diciendo 10 y 30 intentos por noche (`presupuesto`). El Coordinador no lee esas líneas: usa 5 y 15 de `coordinador.yaml`.
 
 ### 2026-12-02 — F3-10: lector de Schwab construido; pido llaves y login a Lestard
 Gasto: $0. Sin sudo. No se llamó a Schwab con llaves ni se bajaron datos. Commits `f54ed2e` y `8bbadb5`. Suite **138 de 138** en homelab2.
