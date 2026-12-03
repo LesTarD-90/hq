@@ -223,9 +223,6 @@ class Servicio:
         e = estado_caja()
         if not e["falla"]:
             self.caja_avisada = False
-        self.coord = None                  # Coordinador (F4-01); lo crea su hilo
-        self.coord_ciclo: datetime | None = None
-        self.coord_error: str | None = None
             return
         if self.caja_avisada:
             return
