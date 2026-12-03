@@ -512,3 +512,17 @@ def test_hilo_del_coordinador_no_se_cae_y_estado_lo_dice(monkeypatch):
     monkeypatch.setattr(pasos, "leer_config", lambda: dict(leer_config(), activo=False))
     assert "apagado" in s._texto_coordinador()
     assert "no está activo" in s.cmd_idea_texto("/idea comprar SPY") and "no está activo" in s._cmd_coord("cmd_ideas")([])
+
+
+def test_ensayo_pide_confirmar_el_gasto_y_compara_con_la_m001(tmp_path, capsys):
+    from coordinador import __main__ as cli
+    assert cli.main(["ensayo"]) == 2 and "--confirmo-gasto" in capsys.readouterr().out
+    t = cli.texto_m001()
+    assert t.startswith("## 1. Qué afirma") and "## 2." in t and "## 3." not in t
+    # El código "de la IA" es el de la M001: la comparación no encuentra diferencias.
+    d = tmp_path / "I0009"
+    d.mkdir()
+    (d / "estrategia.py").write_text((cli.RAIZ / "estrategias" / "m001_vwap_ema9.py").read_text())
+    (d / "spec.json").write_text(json.dumps({"variantes": [{"barras_sin_entrar": 0}, {"barras_sin_entrar": 6}]}))
+    out = cli.comparar("I0009", ejecutor=corrida.ejecutor_local, carpeta=d, sesiones=20)
+    assert [p["barras_distintas"] for p in out["pares"]] == [0, 0] and out["barras"] > 1000
