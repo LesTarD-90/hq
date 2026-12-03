@@ -42,5 +42,5 @@ reservado:
 
 # Presupuesto de intentos por conjunto de datos: el N con el que Y_min alcanza los años disponibles.
 presupuesto:
-  lote_nocturno_por_conjunto: 10     # propuesta para la fase 4
-  lote_nocturno_total: 30
+  lote_nocturno_por_conjunto: 5      # decisión de Lestard del 2026-12-02 (BIBLIA 1.2 §4); el
+  lote_nocturno_total: 15            # Coordinador usa las mismas cifras de config/coordinador.yaml
