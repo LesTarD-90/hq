@@ -641,3 +641,20 @@ def test_caso_compacto_1day():
 def test_formato_de_casos_lleva_los_topes_de_la_config():
     t = contexto.formato("casos")
     assert "{" + "barras_max}" not in t and "8 casos, 80 barras por caso y 400 barras" in t
+
+
+def test_retomar_ensayo_sigue_desde_casos_sin_repetir_lo_pagado(entorno):
+    from coordinador.__main__ import retomar
+    ia = IAFalsa(casos=['{"casos": [{"nombre": "a', json.dumps(_casos())])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea de la M001", ensayo=True)
+    i = c.correr_idea(iid)
+    assert i["estado"] == "necesita_lestard" and i["paso"] == "casos"
+    antes = [l["papel"] for l in ia.llamadas]
+    i = retomar(c, iid, 0.25)
+    assert i["estado"] == "terminada" and float(i["tope_extra_usd"]) == 0.25
+    nuevas = [l["papel"] for l in ia.llamadas[len(antes):]]
+    assert "fichas" not in nuevas and "ambiguedades" not in nuevas and nuevas[0] == "casos"
+    real = estado.nueva_idea(c.con, "idea real")
+    with pytest.raises(SystemExit):
+        retomar(c, real, 0.25)

@@ -2,6 +2,7 @@
 
     venv/bin/python -m coordinador ideas
     venv/bin/python -m coordinador ensayo --confirmo-gasto      # ensayo general (llama a las API de IA)
+    venv/bin/python -m coordinador retomar-ensayo I0001 --tope-extra 0.25 --confirmo-gasto
     venv/bin/python -m coordinador comparar-ensayo I0001         # código de la IA contra el de la M001
 
 El ensayo usa datos simulados y un registro aparte (datos/ensayo/registro.db): no cuenta como intento
@@ -56,6 +57,16 @@ def cmd_ensayo(a) -> int:
     return 0 if i["estado"] == "terminada" else 1
 
 
+def retomar(c: Coordinador, iid: str, tope_extra: float) -> dict:
+    """Retoma una idea de ENSAYO detenida ("necesita_lestard" o "fallo_tecnico") desde el paso donde quedó,
+    sin repetir los pasos ya pagados. `tope_extra` sube el tope de esa idea (lo aprueba Lestard)."""
+    i = estado.idea(c.con, iid)
+    if not i or not i["ensayo"] or i["estado"] not in ("necesita_lestard", "fallo_tecnico"):
+        raise SystemExit(f"{iid}: solo se retoma una idea de ensayo detenida (está en {i and i['estado']})")
+    estado.actualizar(c.con, iid, estado="en_curso", motivo=None, tope_extra_usd=float(tope_extra))
+    return c.correr_idea(iid, maximo=80)
+
+
 def comparar(iid: str, ejecutor=None, carpeta: Path | None = None, sesiones: int = SESIONES_ENSAYO) -> dict:
     """Posiciones del código de la IA y de estrategias/m001_vwap_ema9.py sobre las mismas velas simuladas."""
     from motor import corrida, simulacion
@@ -88,6 +99,16 @@ def comparar(iid: str, ejecutor=None, carpeta: Path | None = None, sesiones: int
     return out
 
 
+def cmd_retomar(a) -> int:
+    if not a.confirmo_gasto:
+        print("Retomar llama a las API de IA. Repite con --confirmo-gasto.")
+        return 2
+    i = retomar(_coordinador(), a.idea, a.tope_extra)
+    print(json.dumps({k: i[k] for k in ("id", "paso", "estado", "hipotesis_id", "gasto_usd", "en_revision", "motivo")},
+                     ensure_ascii=False, indent=1))
+    return 0 if i["estado"] == "terminada" else 1
+
+
 def cmd_comparar(a) -> int:
     print(json.dumps(comparar(a.idea), ensure_ascii=False, indent=1, default=float))
     return 0
@@ -100,6 +121,11 @@ def main(argv=None) -> int:
     e = sub.add_parser("ensayo")
     e.add_argument("--confirmo-gasto", action="store_true")
     e.set_defaults(f=cmd_ensayo)
+    r = sub.add_parser("retomar-ensayo")
+    r.add_argument("idea")
+    r.add_argument("--tope-extra", type=float, required=True, help="dólares sobre el tope por idea")
+    r.add_argument("--confirmo-gasto", action="store_true")
+    r.set_defaults(f=cmd_retomar)
     c = sub.add_parser("comparar-ensayo")
     c.add_argument("idea")
     c.set_defaults(f=cmd_comparar)
