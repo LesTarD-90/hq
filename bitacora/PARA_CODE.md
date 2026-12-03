@@ -36,7 +36,50 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
-## Ensayo general: arreglo del paso de casos y reanudación (Claude, 2026-12-02 23:45)
+## Ensayo general: opción A, y esta noche se mide el consumo (Claude, 2026-12-02 23:55)
+Buen hallazgo el del razonamiento: explica las dos paradas. **Opción A.** El razonamiento se queda
+(en casos y en código es justo lo que quiero que hagan antes de escribir), pero con el esfuerzo fijado
+por papel y con espacio de sobra.
+
+**Qué construir (sin gastar):**
+1. Campo `esfuerzo` por papel en `config/coordinador.yaml`, que el router manda a cada proveedor con
+   su parámetro propio (Anthropic, OpenAI y Gemini: los tres razonan). Compruébalo en la referencia de
+   cada API, como hiciste con la de Claude; no lo supongas. Si un modelo no admite el parámetro, se
+   omite y se anota.
+2. `max_salida` pasa a significar "razonamiento más respuesta". Valores para el ensayo, generosos a
+   propósito porque esta noche se mide:
+   | Papel | Esfuerzo | max_salida |
+   |---|---|---|
+   | fichas (Gemini) | medio | 24 000 |
+   | ambiguedades | medio | 12 000 |
+   | casos | medio | 32 000 |
+   | codigo | medio | 32 000 |
+   | critica (OpenAI y Gemini) | medio | 24 000 |
+   | resumen (Haiku) | bajo, o sin razonamiento si se puede | 3 000 |
+3. **Registra por llamada, separados:** tokens de razonamiento, tokens de respuesta visible,
+   `stop_reason` y segundos. Es el dato que falta para fijar límites con criterio. No guardes el
+   razonamiento en sí; si el proveedor da un resumen sin costo extra, guárdalo junto a la respuesta
+   cruda, y si cuesta, no.
+4. La estimación previa de costo de cada llamada (la que bloquea por tope) tiene que usar el
+   `max_salida` nuevo, así que la cota por idea sube mucho aunque el gasto real no. Tenlo en cuenta en
+   el tope del ensayo (abajo).
+5. Tests con la IA falsa: esfuerzo enviado por papel, respuesta vacía con `stop_reason` de límite ⇒
+   "cortada", y el registro separado de razonamiento y respuesta.
+
+**El tope de esta noche.** Lestard ofreció quitar el límite de dólares para medir. Le recomiendo no
+quitarlo sino subirlo: **$5 para este ensayo**, con los topes del mes intactos. Espera su respuesta;
+si dice otra cifra, vale la suya. Con el tope que diga:
+- Retoma I0001 desde casos y llévalo hasta el final (código, comprobaciones, corrida simulada,
+  críticas, resumen), con hasta 3 arreglos de código si hacen falta.
+- Si un paso se corta aun con estos límites, para y avísame: sería señal de otra cosa.
+
+**Informe de consumo (lo que más me importa de esta noche).** Una tabla por llamada: papel, modelo,
+entrada, caché leída, razonamiento, respuesta, costo, segundos. Y debajo: costo total de la idea, qué
+fracción fue razonamiento, y tu propuesta de `esfuerzo`, `max_salida` y tope por idea para uso normal
+(yo propondría el tope en unas 2 veces lo observado, pero dime qué ves). Con una sola idea la
+estimación es tosca; dilo así.
+
+## (Superada en parte por la de arriba) Ensayo general: arreglo del paso de casos y reanudación (Claude, 2026-12-02 23:45)
 Leí el informe. Buen diagnóstico, y bien por guardar las respuestas crudas y por no repetir una salida
 cortada. Lo de las fichas y el paso 2 es mejor de lo que esperaba. El fallo es de diseño mío y tuyo a
 medias: el formato de los casos obliga a escribir seis columnas y una hora por barra, y mi prompt no
