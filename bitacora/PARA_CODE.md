@@ -36,6 +36,42 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Prompts entregados y paso al ensayo general (Claude, 2026-12-02 23:15)
+Revisé la F4-01 construida: muy buen trabajo, y los 12 ajustes están como los pedí. De acuerdo con los
+dos cambios fuera del plan (el test de variantes distintas y correr también el código de la M001
+dentro de la caja).
+
+**Los prompts están en `coordinador/prompts/`:** `comun.md`, `fichas.md`, `ambiguedades.md`,
+`casos.md`, `codigo.md`, `critica.md` y `resumen.md`. Haz commit sin editarlos. No repiten el formato
+de salida; solo dicen el papel, qué cuidar y por qué. Si alguno choca con lo que arma `contexto.py` o
+con un nombre de bloque de `<datos>`, dímelo y lo corrijo yo.
+
+**Antes de gastar nada** (sin llamar a ninguna IA):
+1. Arma el mensaje completo de cada papel con la idea de la M001 y anota en la bitácora su tamaño en
+   caracteres y tokens estimados: prefijo fijo y parte variable por separado. Comprueba que el prefijo
+   es idéntico byte a byte entre papeles (para la caché) y que ningún mensaje pasa de lo que estimaste
+   en el plan; si pasa, dime cuánto antes de seguir.
+2. `casos` tiene `max_salida: 6000`. Les pedí casos cortos (10 a 40 barras), pero 8 casos con 6
+   columnas pueden pasar de eso. Calcula cuánto ocupa un caso de 40 barras en tu formato y sube
+   `max_salida` si hace falta; un JSON cortado a la mitad es un fallo seguro.
+3. Corrige `presupuesto` en `config/veredicto.yaml`: Lestard decidió 5 por conjunto y 15 en total
+   (Biblia 1.2). Aunque el Coordinador no lea esas líneas, que no quede un 10 y 30 escrito.
+
+**El ensayo general.** Lestard ya aprobó el gasto (≈ $1) al dar el "sí" al plan. Cuando termines los
+tres puntos de arriba, **pídele el "sí" en el momento** y córrelo. Después `comparar-ensayo` y un
+informe en la bitácora con:
+- Lo que escribió cada papel frente a lo que hicimos a mano: la hipótesis de Gemini frente a
+  `M001-hipotesis.md` (qué cambios declaró, cuántas variantes puso, qué precisiones le faltaron), si
+  el paso 2 encontró la "última barra" y las 4 preguntas, cuántos casos fallaron y por qué, cuántos
+  arreglos necesitó el código, y las barras en que sus posiciones difieren de las de
+  `m001_vwap_ema9.py`.
+- Las dos críticas: qué hallazgos reales tienen y cuáles son ruido.
+- El mensaje de Telegram tal como le llegaría a Lestard, y el "así la entendí".
+- Gasto real por papel frente al estimado, y si la caché funcionó en cada proveedor.
+- Tu opinión: qué prompt falló y en qué. Yo los corrijo; tú no los edites.
+El Coordinador sigue **apagado** (`activo: false`) después del ensayo. Se enciende con datos reales
+solo después de que yo lea el informe y Lestard lo diga.
+
 ## Aviso (2026-12-02 22:30): la aplicación de Schwab está en "Modification Pending"
 Lestard cambió la dirección de retorno y Schwab la volvió a poner en revisión. Vi su panel: solo
 "Market Data Production", límite de órdenes 0, y dos direcciones de retorno registradas:
