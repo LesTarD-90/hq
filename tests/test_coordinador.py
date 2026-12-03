@@ -658,3 +658,46 @@ def test_retomar_ensayo_sigue_desde_casos_sin_repetir_lo_pagado(entorno):
     real = estado.nueva_idea(c.con, "idea real")
     with pytest.raises(SystemExit):
         retomar(c, real, 0.25)
+
+
+def test_ia_real_manda_el_esfuerzo_de_cada_papel(monkeypatch):
+    from coordinador.pasos import ia_real
+    vistos = []
+    monkeypatch.setattr(router, "pedir", lambda tarea, prov, modelo, prompt, **kw: vistos.append((prov, modelo, kw)))
+    cfg = leer_config()
+    ia = ia_real(cfg)
+    for papel in cfg["papeles"]:
+        ia(papel, "p", "pre", f"coord:I0:{papel}", [])
+    por_papel = {p: v for p, v in zip(cfg["papeles"], vistos)}
+    assert por_papel["casos"][2]["esfuerzo"] == "medio" and por_papel["casos"][2]["max_salida"] == 32000
+    assert por_papel["resumen"][2]["esfuerzo"] == "sin"
+    for papel, (prov, modelo, kw) in por_papel.items():                     # todos válidos para su modelo
+        router.razonamiento(prov, modelo, kw["esfuerzo"])
+
+
+def test_respuesta_vacia_cortada_por_el_proveedor_y_resumen_guardado(entorno):
+    class Pensativa(IAFalsa):
+        def __call__(self, papel, prompt, prefijo, tarea, topes):
+            r = super().__call__(papel, prompt, prefijo, tarea, topes)
+            r.resumen_razonamiento = f"resumen de {papel}"
+            if papel == "casos":
+                r.texto, r.cortada = "", True
+                r.uso = SimpleNamespace(salida=500)                          # bajo max_salida, pero cortada
+            return r
+    ia = Pensativa()
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "necesita_lestard" and "se cortó" in i["motivo"]
+    assert sum(l["papel"] == "casos" for l in ia.llamadas) == 1
+    d = entorno.tmp / "ideas" / iid / "respuestas"
+    assert any(p.name.startswith("casos-") and p.name.endswith(".txt") for p in d.iterdir())
+    assert any(p.name.startswith("fichas-") and p.name.endswith(".razonamiento.txt") for p in d.iterdir())
+
+
+def test_el_ensayo_no_usa_el_tope_por_dia(entorno):
+    ia = IAFalsa()
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea de la M001", ensayo=True)
+    c.correr_idea(iid)
+    assert {t["nombre"] for t in ia.llamadas[0]["topes"]} == {f"idea {iid}"}

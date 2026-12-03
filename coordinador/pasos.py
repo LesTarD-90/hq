@@ -51,7 +51,7 @@ def ia_real(cfg: dict):
     def llamar(papel, prompt, prefijo, tarea, topes_extra):
         p = cfg["papeles"][papel]
         return router.pedir(tarea, p["proveedor"], p["modelo"], prompt, prefijo_fijo=prefijo,
-                            max_salida=int(p["max_salida"]), topes_extra=topes_extra)
+                            max_salida=int(p["max_salida"]), topes_extra=topes_extra, esfuerzo=p.get("esfuerzo"))
     return llamar
 
 
@@ -125,9 +125,11 @@ class Coordinador:
         iid = idea["id"]
         pre = contexto.prefijo(self.prompts)
         ini, _ = self._dia_ny()
-        topes = [{"nombre": f"idea {iid}", "prefijo": f"coord:{iid}:", "tope": self._tope_idea(idea)},
-                 {"nombre": "día del Coordinador", "prefijo": "coord:", "tope": float(self.cfg["topes"]["por_dia_usd"]),
-                  "desde_utc": ini}]
+        topes = [{"nombre": f"idea {iid}", "prefijo": f"coord:{iid}:", "tope": self._tope_idea(idea)}]
+        if not idea["ensayo"]:
+            # El ensayo tiene su propio tope, que fija Lestard (retomar-ensayo --tope-extra); los del mes siguen.
+            topes.append({"nombre": "día del Coordinador", "prefijo": "coord:",
+                          "tope": float(self.cfg["topes"]["por_dia_usd"]), "desde_utc": ini})
         vueltas = int(self.cfg["reintentos"]["vueltas_esquema"])
         texto_prompt = prompt
         for vuelta in range(vueltas + 1):
@@ -140,8 +142,14 @@ class Coordinador:
             crudas = self.carpeta(iid) / "respuestas"
             crudas.mkdir(exist_ok=True)
             (crudas / f"{papel}-{pid}.{vuelta}.txt").write_text(r.texto or "", encoding="utf-8")
+            resumen = getattr(r, "resumen_razonamiento", "") or ""
+            if resumen:      # solo el resumen que el proveedor da sin costo extra; el razonamiento no se guarda
+                (crudas / f"{papel}-{pid}.{vuelta}.razonamiento.txt").write_text(resumen, encoding="utf-8")
             salida, maximo = getattr(getattr(r, "uso", None), "salida", None), self.cfg["papeles"][papel]["max_salida"]
-            if salida is not None and salida >= int(maximo):
+            cortada = getattr(r, "cortada", None)
+            if cortada is None:
+                cortada = salida is not None and salida >= int(maximo)
+            if cortada:
                 # Cortada por el límite: repetir con el mismo límite solo vuelve a cortarse.
                 raise esquemas.FueraDeEsquema(f"la respuesta de {papel} se cortó al llegar a max_salida "
                                               f"({maximo} tokens); no se repite con el mismo límite")

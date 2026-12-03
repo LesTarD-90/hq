@@ -66,6 +66,12 @@ def abrir(ruta: Path | str = DB_POR_DEFECTO) -> sqlite3.Connection:
     conn.execute("PRAGMA journal_mode=WAL")
     conn.execute("PRAGMA busy_timeout=30000")
     conn.executescript(ESQUEMA)
+    # F4-01 (2026-12-02): razonamiento, motivo de fin y segundos por llamada. Columnas nuevas en bases viejas.
+    tiene = {r[1] for r in conn.execute("PRAGMA table_info(llamadas)")}
+    for col, tipo in (("tokens_razonamiento", "INTEGER"), ("stop_reason", "TEXT"), ("segundos", "REAL")):
+        if col not in tiene:
+            conn.execute(f"ALTER TABLE llamadas ADD COLUMN {col} {tipo}")
+    conn.commit()
     return conn
 
 

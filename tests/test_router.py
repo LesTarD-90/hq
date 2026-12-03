@@ -195,3 +195,71 @@ def test_topes_extra_por_idea_y_por_dia(entorno, monkeypatch):
         router.pedir("coord:I0003:fichas:2", "openai", "gpt-6.2-sol", "hola", max_salida=2000,
                      topes_extra=[dia], **kw)
     assert e.value.nombre == "día"
+
+
+# ------------------------------------------------ razonamiento por papel (F4-01, 2026-12-02)
+
+def test_razonamiento_por_proveedor():
+    assert router.razonamiento("anthropic", "claude-sonnet-5-5", "medio") == {
+        "output_config": {"effort": "medium"}, "thinking": {"type": "adaptive", "display": "summarized"}}
+    assert router.razonamiento("openai", "gpt-6.2-sol", "medio") == {"reasoning": {"effort": "medium"}}
+    assert router.razonamiento("gemini", "gemini-4-hydrogen", "bajo") == {
+        "thinking_config": {"thinking_level": "LOW", "include_thoughts": True}}
+    assert router.razonamiento("anthropic", "claude-haiku-5-5", "sin") == {
+        "output_config": {"effort": "low"}, "thinking": {"type": "disabled"}}
+    assert router.razonamiento("openai", "gpt-6.2-sol", None) == {}
+    with pytest.raises(ValueError, match="no está documentado"):
+        router.razonamiento("anthropic", "claude-sonnet-5-5", "sin")       # en Sonnet 5.5 sería un 400
+    with pytest.raises(ValueError, match="desconocido"):
+        router.razonamiento("openai", "gpt-6.2-sol", "máximo")
+
+
+def test_registra_razonamiento_stop_y_segundos(entorno, monkeypatch):
+    conn, _, kw = entorno
+    vistos = {}
+
+    def llamar(llave, modelo, prompt, prefijo, max_salida, extra):
+        vistos.update(extra)
+        return "", Uso(entrada=100, salida=32000, razonamiento=32000), {"stop_reason": "max_tokens",
+                                                                       "resumen": "pensé en el VWAP"}
+    monkeypatch.setitem(router.LLAMADORES, "anthropic", llamar)
+    r = router.pedir("t", "anthropic", "claude-sonnet-5-5", "hola", max_salida=32000, esfuerzo="medio", **kw)
+    assert vistos["output_config"] == {"effort": "medium"}
+    assert r.cortada and r.stop_reason == "max_tokens" and r.resumen_razonamiento == "pensé en el VWAP"
+    fila = conn.execute("SELECT tokens_salida, tokens_razonamiento, stop_reason, segundos FROM llamadas "
+                        "WHERE id=?", (r.id_llamada,)).fetchone()
+    assert fila[:3] == (32000, 32000, "max_tokens") and fila[3] is not None and fila[3] >= 0
+    # las respuestas viejas de dos valores siguen valiendo (sin razonamiento conocido)
+    r2 = router.pedir("t", "openai", "gpt-6.2-sol", "hola", **kw)
+    assert not r2.cortada and r2.stop_reason is None
+    assert conn.execute("SELECT tokens_razonamiento FROM llamadas WHERE id=?", (r2.id_llamada,)).fetchone() == (None,)
+
+
+@pytest.mark.parametrize("stop, cortada", [("max_tokens", True), ("incomplete:max_output_tokens", True),
+                                          ("MAX_TOKENS", True), ("end_turn", False), ("completed", False),
+                                          ("STOP", False)])
+def test_cortada_segun_cada_proveedor(entorno, monkeypatch, stop, cortada):
+    _, _, kw = entorno
+    monkeypatch.setitem(router.LLAMADORES, "gemini",
+                        lambda *a: ("x", Uso(entrada=1, salida=1), {"stop_reason": stop}))
+    assert router.pedir("t", "gemini", "gemini-4-hydrogen", "hola", **kw).cortada is cortada
+
+
+def test_base_vieja_recibe_las_columnas_nuevas(tmp_path):
+    import sqlite3
+    ruta = tmp_path / "vieja.db"
+    c = sqlite3.connect(ruta)
+    c.execute("CREATE TABLE llamadas (id INTEGER PRIMARY KEY, ts_utc TEXT NOT NULL, mes_ny TEXT NOT NULL, "
+              "proveedor TEXT NOT NULL, modelo TEXT NOT NULL, tarea TEXT NOT NULL, estado TEXT NOT NULL, "
+              "tokens_entrada INTEGER NOT NULL DEFAULT 0, tokens_salida INTEGER NOT NULL DEFAULT 0, "
+              "tokens_cache_lectura INTEGER NOT NULL DEFAULT 0, tokens_cache_escritura INTEGER NOT NULL DEFAULT 0, "
+              "costo_estimado_usd REAL, costo_usd REAL NOT NULL DEFAULT 0, usa_reserva INTEGER NOT NULL DEFAULT 0, "
+              "detalle TEXT)")
+    c.execute("INSERT INTO llamadas (ts_utc, mes_ny, proveedor, modelo, tarea, estado) VALUES ('x','2026-12','a','m','t','ok')")
+    c.commit()
+    c.close()
+    conn = gasto.abrir(ruta)
+    cols = {r[1] for r in conn.execute("PRAGMA table_info(llamadas)")}
+    assert {"tokens_razonamiento", "stop_reason", "segundos"} <= cols
+    assert conn.execute("SELECT COUNT(*) FROM llamadas").fetchone() == (1,)
+    gasto.abrir(ruta).close()                                              # dos veces no falla

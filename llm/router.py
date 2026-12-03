@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from typing import Callable
@@ -113,29 +114,73 @@ class Respuesta:
     costo_usd: float
     costo_estimado_usd: float
     id_llamada: int
+    stop_reason: str | None = None
+    cortada: bool = False                 # se acabó max_salida (razonamiento incluido)
+    resumen_razonamiento: str = ""        # solo si el proveedor lo da sin costo extra
+    segundos: float = 0.0
     crudo: dict = field(default_factory=dict, repr=False)
 
 
-# ---------- llamadas a cada SDK (devuelven texto y Uso separado) ----------
+# ---------- razonamiento (F4-01, 2026-12-02) ----------
+# Parámetros comprobados en la referencia de cada API y en los SDK instalados (bitácora 2026-12-02):
+# - Anthropic: output_config.effort; thinking adaptive con display "summarized" (el razonamiento se cobra
+#   igual con cualquier display, así que el resumen no cuesta más). "sin" = thinking disabled, que la
+#   referencia admite en Claude Haiku 5.5 con esfuerzo high o menor (en Sonnet 5.5 daría 400).
+# - OpenAI (Responses): reasoning.effort. Sin resumen: la referencia no dice si se cobra y pide verificar
+#   la organización. gpt-6.2-sol rechaza "none".
+# - Gemini: thinking_config.thinking_level (gemini-4-hydrogen: low, medium, high, xhigh) e include_thoughts
+#   (se cobra el razonamiento completo igual; el resumen no cambia el costo).
+ESFUERZOS = {"bajo": "low", "medio": "medium", "alto": "high"}
+SIN_RAZONAMIENTO = {("anthropic", "claude-haiku-5-5")}
+
+
+def razonamiento(proveedor: str, modelo: str, esfuerzo: str | None) -> dict:
+    """Argumentos del SDK para el esfuerzo pedido ("bajo", "medio", "alto" o "sin"). None: nada."""
+    if esfuerzo is None:
+        return {}
+    if esfuerzo == "sin":
+        if (proveedor, modelo) not in SIN_RAZONAMIENTO:
+            raise ValueError(f"{proveedor}/{modelo}: sin razonamiento no está documentado para este modelo")
+        return {"output_config": {"effort": "low"}, "thinking": {"type": "disabled"}}
+    if esfuerzo not in ESFUERZOS:
+        raise ValueError(f"esfuerzo desconocido: {esfuerzo!r} (bajo, medio, alto o sin)")
+    e = ESFUERZOS[esfuerzo]
+    if proveedor == "anthropic":
+        return {"output_config": {"effort": e}, "thinking": {"type": "adaptive", "display": "summarized"}}
+    if proveedor == "openai":
+        return {"reasoning": {"effort": e}}
+    return {"thinking_config": {"thinking_level": e.upper(), "include_thoughts": True}}
+
+
+CORTADAS = {"max_tokens", "incomplete:max_output_tokens", "MAX_TOKENS"}
+
+
+# ---------- llamadas a cada SDK (devuelven texto, Uso e info: stop_reason y resumen) ----------
 
 def _anthropic(llave, modelo, prompt, prefijo, max_salida, extra):
     import anthropic
-    c = anthropic.Anthropic(api_key=llave, timeout=300, max_retries=2)
+    c = anthropic.Anthropic(api_key=llave, timeout=600, max_retries=2)
     args = dict(model=modelo, max_tokens=max_salida, messages=[{"role": "user", "content": prompt}])
     if prefijo:
         args["system"] = [{"type": "text", "text": prefijo, "cache_control": {"type": "ephemeral"}}]
-    r = c.messages.create(**args, **extra)
+    # streaming: con max_tokens altos el SDK lo exige para no cortar por tiempo
+    with c.messages.stream(**args, **extra) as st:
+        r = st.get_final_message()
     u = r.usage
     texto = "".join(b.text for b in r.content if getattr(b, "type", "") == "text")
+    resumen = "\n".join(getattr(b, "thinking", "") or "" for b in r.content if getattr(b, "type", "") == "thinking")
+    det = getattr(u, "output_tokens_details", None)
     return texto, Uso(entrada=u.input_tokens or 0,
                       cache_lectura=getattr(u, "cache_read_input_tokens", 0) or 0,
                       cache_escritura=getattr(u, "cache_creation_input_tokens", 0) or 0,
-                      salida=u.output_tokens or 0)
+                      salida=u.output_tokens or 0,
+                      razonamiento=getattr(det, "thinking_tokens", None)), \
+        {"stop_reason": r.stop_reason, "resumen": resumen.strip()}
 
 
 def _openai(llave, modelo, prompt, prefijo, max_salida, extra):
     import openai
-    c = openai.OpenAI(api_key=llave, timeout=300, max_retries=2)
+    c = openai.OpenAI(api_key=llave, timeout=600, max_retries=2)
     args = dict(model=modelo, input=prompt, max_output_tokens=max_salida)
     if prefijo:
         args["instructions"] = prefijo          # el prefijo va primero: la caché es automática
@@ -144,9 +189,15 @@ def _openai(llave, modelo, prompt, prefijo, max_salida, extra):
     det = getattr(u, "input_tokens_details", None)
     leidos = getattr(det, "cached_tokens", 0) or 0
     escritos = getattr(det, "cache_write_tokens", 0) or 0
+    sal = getattr(u, "output_tokens_details", None)
+    stop = r.status or ""
+    if getattr(r, "incomplete_details", None) is not None:
+        stop = f"{stop}:{r.incomplete_details.reason}"
     return r.output_text or "", Uso(entrada=max((u.input_tokens or 0) - leidos - escritos, 0),
                                     cache_lectura=leidos, cache_escritura=escritos,
-                                    salida=u.output_tokens or 0)   # incluye razonamiento
+                                    salida=u.output_tokens or 0,   # incluye razonamiento
+                                    razonamiento=getattr(sal, "reasoning_tokens", None)), \
+        {"stop_reason": stop, "resumen": ""}
 
 
 def _gemini(llave, modelo, prompt, prefijo, max_salida, extra):
@@ -159,8 +210,16 @@ def _gemini(llave, modelo, prompt, prefijo, max_salida, extra):
     m = r.usage_metadata
     total = m.prompt_token_count or 0
     leidos = m.cached_content_token_count or 0
-    salida = (m.candidates_token_count or 0) + (m.thoughts_token_count or 0)
-    return r.text or "", Uso(entrada=max(total - leidos, 0), cache_lectura=leidos, salida=salida)
+    pensado = m.thoughts_token_count or 0
+    salida = (m.candidates_token_count or 0) + pensado
+    cand = (r.candidates or [None])[0]
+    partes = (cand.content.parts or []) if cand is not None and cand.content is not None else []
+    texto = "".join(p.text or "" for p in partes if not getattr(p, "thought", False))
+    resumen = "\n".join(p.text or "" for p in partes if getattr(p, "thought", False))
+    fin = getattr(cand, "finish_reason", None)
+    return texto, Uso(entrada=max(total - leidos, 0), cache_lectura=leidos, salida=salida,
+                      razonamiento=m.thoughts_token_count), \
+        {"stop_reason": getattr(fin, "name", None) or (str(fin) if fin else None), "resumen": resumen.strip()}
 
 
 LLAMADORES: dict[str, Callable] = {"anthropic": _anthropic, "openai": _openai, "gemini": _gemini}
@@ -171,10 +230,12 @@ LLAMADORES: dict[str, Callable] = {"anthropic": _anthropic, "openai": _openai, "
 def pedir(tarea: str, proveedor: str, modelo: str, prompt: str, prefijo_fijo: str | None = None,
           max_salida: int = MAX_SALIDA_POR_DEFECTO, usar_reserva: bool = False,
           extra: dict | None = None, db=None, tabla_precios: dict | None = None, presupuesto: dict | None = None,
-          sec: dict | None = None, topes_extra: list[dict] | None = None) -> Respuesta:
+          sec: dict | None = None, topes_extra: list[dict] | None = None,
+          esfuerzo: str | None = None) -> Respuesta:
     """Hace una llamada a una IA respetando los topes.
     usar_reserva=True solo gasta lo que Lestard habilitó con /reserva para ese proveedor.
-    extra: argumentos adicionales para el SDK (p. ej. el esfuerzo de razonamiento).
+    extra: argumentos adicionales para el SDK.
+    esfuerzo: "bajo", "medio", "alto" o "sin" (ver razonamiento()); max_salida cuenta razonamiento y respuesta.
     topes_extra (F4-01): [{"nombre", "prefijo", "tope", "desde_utc"?}]. Suma lo gastado y reservado por
     las llamadas cuya `tarea` empieza por `prefijo` (desde `desde_utc`, si viene) y bloquea, en la misma
     transacción que el tope del mes, si con el máximo de esta llamada pasaría `tope`."""
@@ -202,15 +263,23 @@ def pedir(tarea: str, proveedor: str, modelo: str, prompt: str, prefijo_fijo: st
         if not llave:
             _cerrar_llamada(conn, id_llamada, "error", Uso(), 0.0, "falta la llave en secrets/.env")
             raise ErrorProveedor(f"falta {LLAVE[proveedor]} en secrets/.env")
+        args_sdk = dict(razonamiento(proveedor, modelo, esfuerzo), **(extra or {}))
+        t0 = time.monotonic()
         try:
-            texto, uso = LLAMADORES[proveedor](llave, modelo, prompt, prefijo_fijo, max_salida, extra or {})
+            salida = LLAMADORES[proveedor](llave, modelo, prompt, prefijo_fijo, max_salida, args_sdk)
         except Exception as e:
-            _cerrar_llamada(conn, id_llamada, "error", Uso(), 0.0, type(e).__name__)
+            _cerrar_llamada(conn, id_llamada, "error", Uso(), 0.0, type(e).__name__,
+                            segundos=time.monotonic() - t0)
             raise ErrorProveedor(f"{proveedor}: {type(e).__name__}") from None
+        segundos = time.monotonic() - t0
+        texto, uso, info = salida if len(salida) == 3 else (*salida, {})
+        stop = info.get("stop_reason")
         real = precios.costo(p, uso)
-        _cerrar_llamada(conn, id_llamada, "ok", uso, real, None)
+        _cerrar_llamada(conn, id_llamada, "ok", uso, real, None, stop=stop, segundos=segundos)
         log.info("llamada %s %s/%s: $%.6f (estimado ≤ $%.6f)", id_llamada, proveedor, modelo, real, cota)
-        return Respuesta(texto, proveedor, modelo, uso, real, cota, id_llamada)
+        return Respuesta(texto, proveedor, modelo, uso, real, cota, id_llamada, stop_reason=stop,
+                         cortada=stop in CORTADAS, resumen_razonamiento=info.get("resumen") or "",
+                         segundos=round(segundos, 2))
     finally:
         if cerrar:
             conn.close()
@@ -267,9 +336,11 @@ def _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto, t
     return cur.lastrowid
 
 
-def _cerrar_llamada(conn, id_llamada, estado, uso: Uso, costo, detalle):
+def _cerrar_llamada(conn, id_llamada, estado, uso: Uso, costo, detalle, stop=None, segundos=None):
     conn.execute("UPDATE llamadas SET estado=?, tokens_entrada=?, tokens_cache_lectura=?, "
-                 "tokens_cache_escritura=?, tokens_salida=?, costo_usd=?, detalle=? WHERE id=?",
+                 "tokens_cache_escritura=?, tokens_salida=?, costo_usd=?, detalle=?, tokens_razonamiento=?, "
+                 "stop_reason=?, segundos=? WHERE id=?",
                  (estado, uso.entrada, uso.cache_lectura, uso.cache_escritura, uso.salida,
-                  round(costo, 8), detalle, id_llamada))
+                  round(costo, 8), detalle, uso.razonamiento, stop,
+                  None if segundos is None else round(segundos, 2), id_llamada))
     conn.commit()

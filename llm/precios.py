@@ -18,6 +18,7 @@ class Uso:
     cache_lectura: int = 0
     cache_escritura: int = 0
     salida: int = 0             # incluye razonamiento/thinking
+    razonamiento: int | None = None   # parte de `salida` que fue razonamiento (informativo; None = no lo dio)
 
     @property
     def entrada_total(self) -> int:
