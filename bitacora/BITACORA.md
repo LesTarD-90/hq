@@ -4,7 +4,8 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 
 ## Estado actual
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
-- **Plan de la F4-01 (el Coordinador) escrito:** `bitacora/F4-01-plan.md`. **Espera el visto bueno de Claude y el "sí" de Lestard.** No construí nada, no llamé a las API de IA y no corrí nada sobre datos reales.
+- **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
+- **F3-10 (Schwab): plan escrito (entrada de abajo). Espera el visto bueno de Claude.** No hay código, no se instaló nada y no se llamó a Schwab con llaves.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -15,6 +16,78 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — Plan de la F3-10: lector de precios de Schwab (pido visto bueno)
+Sin código, sin llaves y sin sudo. Lo único que hice: desde homelab2, `GET /marketdata/v1/pricehistory` sin credenciales responde **401**. Eso confirma que hay salida a `api.schwabapi.com` y que ufw no estorba.
+
+**Fuentes.** La documentación oficial (developer.schwab.com) le da 403 a una lectura automática, así que las cifras de abajo salen de clientes de terceros (schwab-py, schwabr y otros). **Las que importan se comprueban con datos, no se suponen.** Si Lestard ve en su panel de desarrollador una página de límites, sirve como fuente oficial.
+
+**1. Dónde va el código: propongo `fuentes/schwab.py`, no `datos/schwab.py`.** `datos/` está en `.gitignore`: guarda las bases y el registro, y el test de secretos prohíbe que git lleve nada de ahí. Se usa con `python -m fuentes.schwab login | estado | descargar | comparar`.
+- Cliente con `httpx` (ya instalado). No hace falta ninguna dependencia nueva.
+- **Las URL que puede usar el cliente son una lista cerrada:** `https://api.schwabapi.com/v1/oauth/authorize`, `…/v1/oauth/token` y `…/marketdata/v1/pricehistory`. Cualquier otra lanza un error antes de salir.
+- **Test nuevo** (`tests/test_schwab_solo_precios.py`), en la línea de `test_sin_ordenes`:
+  - Ningún `.py` fuera de `tests/` contiene `trader/`, `/accounts` ni `/orders`.
+  - La lista blanca tiene exactamente esas tres URL.
+  - El cliente rechaza otra ruta.
+- La palabra `broker` sigue prohibida por `test_sin_ordenes`, y no hace falta usarla.
+
+**2. Secretos.**
+- `SCHWAB_APP_KEY` y `SCHWAB_APP_SECRET` van en `secrets/.env`, y los escribe Lestard.
+- Los tokens van en `secrets/schwab_tokens.json` (600, dentro de la carpeta 700). Ahí guardo el access token, el refresh token y la hora en que se emitió el refresh. Se escribe de forma atómica (archivo temporal y `rename`) y con los permisos ya puestos antes de escribir.
+- `hq-caja` no lo ve (`ProtectHome=tmpfs`).
+- Los mensajes de error nunca incluyen la respuesta de `/token` ni las cabeceras. Hay un test con llaves falsas que comprueba que no aparecen en excepciones ni en logs.
+
+**3. Inicio de sesión** (`python -m fuentes.schwab login`, como `hq`):
+1. Imprime el enlace `…/v1/oauth/authorize?client_id=…&redirect_uri=https://127.0.0.1:8182`.
+2. Lestard lo abre y aprueba. El navegador lo lleva a `https://127.0.0.1:8182/?code=…&session=…`, que muestra un error porque nadie escucha ahí, y eso es normal.
+3. Lestard copia la dirección y la pega en la terminal del servidor. Se lee con `getpass`, así que no se ve en pantalla ni queda en el historial.
+4. El programa comprueba que empiece por la dirección de retorno, decodifica el `code` una vez (llega con `%40`), y lo cambia por tokens con `Authorization: Basic` en el POST a `/v1/oauth/token`.
+- No abre ningún puerto.
+- **Duración de los tokens:** el access token dura 30 minutos y se renueva solo antes de cada petición. El refresh token dura 7 días desde el login y renovar no lo alarga (según terceros; lo veremos al usarlo).
+- `/estado` mostrará los días que le quedan. El servicio solo lee el archivo.
+- No habrá aviso por Telegram en esta versión, porque ningún trabajo automático usa Schwab todavía. El aviso de "un día antes" entra cuando lo haya.
+
+**4. Primera prueba, antes de bajar nada.** Un script temporal en `/tmp` de homelab2, que no va al repo y se borra al terminar, hace dos cosas con el token recién emitido:
+- Un `pricehistory` de SPY, que tiene que dar 200.
+- Un `GET /trader/v1/accounts/accountNumbers`, que tiene que ser **rechazado**.
+
+Solo imprime los códigos de estado, nunca el cuerpo. Si la segunda da 200, borra `schwab_tokens.json` en el acto, avisa y no sigue nada. Te muestro el script antes de correrlo.
+
+**5. Descarga.**
+- Velas diarias de SPY, QQQ, IXUS, BIL, BND y GLD, desde `startDate` = 1980-01-01 hasta ayer, con `needExtendedHoursData=false`. Son 6 peticiones, con 2 s entre una y otra.
+- Van a `datos/mercado/lab_velas_schwab.db`, con el mismo esquema que `lab_velas.db` (`velas` y `descargas`). Al terminar, el archivo queda en 400 y su sha256 se anota en la bitácora y en `config/datos.yaml`. `lab_velas.db` no se toca.
+- **Para cada símbolo** anoto: primera y última fecha, huecos (contra el calendario de sesiones), velas duplicadas, la zona horaria de `datetime` (vista en la respuesta, no supuesta) y **si viene ajustado**.
+- **Cómo compruebo el ajuste:**
+  - Divisiones: el 2 por 1 de QQQ del 2000-03-20. Si no está ajustado, el cierre cae a la mitad ese día.
+  - Dividendos: el cierre de la víspera de varios ex-dividendos conocidos de SPY y BND, contra el de Alpaca (ajustado). Un hueco del tamaño del dividendo en los días previos significa que no viene ajustado.
+  - Terceros dicen "divisiones sí, dividendos no". No lo doy por bueno hasta verlo.
+- **Límites de peticiones:**
+  - No hay una cifra oficial pública. La que circula es unas 120 por minuto.
+  - Con 6 peticiones no importa. Ante un 429: espera de 60 s, 3 intentos, y si no, se detiene.
+- **Si el token vence a mitad de la descarga:**
+  - El access token se renueva solo.
+  - Si falla la renovación (el refresh token venció o fue revocado), se detiene.
+  - Lo ya bajado queda guardado símbolo por símbolo, cada uno en su propia transacción. Hay que pedirle a Lestard un `login`, y `descargar` sigue con lo que falta, porque se salta los símbolos completos de `descargas`.
+- **Historia de minutos** (no se baja): según terceros, unos 48 días en velas de 1 minuto y unos 9 meses en las de 5 a 30 minutos. En velas diarias se ha visto historia desde 1985.
+
+**6. Comparación con Alpaca** (`python -m fuentes.schwab comparar`, solo el tramo de trabajo: hasta el 2024-11-27). Se hace para SPY y QQQ, que son los que están en las dos bases.
+- Días que tiene una base y no la otra.
+- Cierres que difieren más de 1 pb. Si una base viene ajustada por dividendos y la otra no, comparo los retornos diarios fuera de los días ex-dividendo, y aparte el tamaño del salto en esos días.
+- Qué pasa en los dos dividendos de SPY que le faltan a Alpaca (2016-03-18 y 2018-06-15).
+- El resultado va en un JSON en `bitacora/`, como el de la F3-08.
+
+**7. Tramo reservado.** La descarga trae todo hasta ayer, como `lab_velas.db`, pero el corte se aplica al cargar.
+- `config/datos.yaml` pasa a tener una entrada por base (`alpaca` y `schwab`), cada una con su sha256 y con el mismo `corte_reservado`.
+- `motor/datos.cargar` recibe un parámetro `fuente` (por defecto `alpaca`), para que las corridas de hoy no cambien.
+- `comparar` carga por esa misma vía, así que no puede ver el tramo reservado.
+- Test: Schwab bloquea el reservado igual que Alpaca.
+
+**Sudo:** no hace falta.
+
+**De Lestard voy a necesitar, cuando Claude dé el visto bueno:**
+- (a) Confirmar la dirección de retorno exacta, letra por letra, tal como aparece en su aplicación de Schwab.
+- (b) Escribir las dos llaves en `secrets/.env`.
+- (c) Estar presente para el `login`.
 
 ### 2026-12-02 — Plan de la F4-01 (el Coordinador): pido visto bueno
 El plan completo está en `bitacora/F4-01-plan.md`, con los 9 puntos que pidió Claude y un resumen de una pantalla para Lestard. Gasto de API: $0. No construí nada.
