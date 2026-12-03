@@ -78,7 +78,8 @@ def formato(nombre: str, ruta: Path = RAIZ / "config" / "coordinador.yaml") -> s
     if nombre == "casos":
         import yaml
         c = yaml.safe_load(ruta.read_text(encoding="utf-8"))["casos"]
-        for k, v in {"casos_max": c["maximo"], "barras_max": c["barras_max"], "barras_total": c["barras_total"]}.items():
+        for k, v in {"casos_min": c["minimo"], "casos_max": c["maximo"], "barras_min": c["barras_min"],
+                     "barras_max": c["barras_max"], "barras_total": c["barras_total"]}.items():
             texto = texto.replace("{" + k + "}", str(v))
     return texto
 

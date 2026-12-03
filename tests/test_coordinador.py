@@ -645,7 +645,8 @@ def test_caso_compacto_1day():
 
 def test_formato_de_casos_lleva_los_topes_de_la_config():
     t = contexto.formato("casos")
-    assert "{" + "barras_max}" not in t and "8 casos, 80 barras por caso y 400 barras" in t
+    assert "{" + "barras_" not in t and "{" + "casos_" not in t
+    assert "de 4 a 8 casos; cada caso, de 10 a 80 barras" in t and "400 barras entre todos" in t
 
 
 def test_retomar_ensayo_sigue_desde_casos_sin_repetir_lo_pagado(entorno):

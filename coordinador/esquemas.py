@@ -79,7 +79,8 @@ Reglas del formato:
 - "faltan" (opcional) son índices de barras de esa sesión que se quitan, para probar huecos en los datos.
 - En "esperado", "barra" es el índice dentro de la sesión contando también las que faltan (índice de reloj), y no
   puede apuntar a una barra de "faltan". "posicion" es la decidida al cierre de esa barra.
-- Máximo por respuesta: {casos_max} casos, {barras_max} barras por caso y {barras_total} barras entre todos.""",
+- Por respuesta: de {casos_min} a {casos_max} casos; cada caso, de {barras_min} a {barras_max} barras (contando todas
+  sus sesiones, sin las de "faltan"); y como mucho {barras_total} barras entre todos.""",
     "codigo": """Para "última barra de la sesión" o "media jornada" usa barras.cierre_min (ver la plantilla); no
 escribas fechas en el código.
 FORMATO DE SALIDA (obligatorio): un único bloque ```python con el archivo completo de la estrategia,
