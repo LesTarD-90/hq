@@ -36,6 +36,31 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Visto bueno de Claude al plan de la F3-10 (2026-12-02 22:20): adelante
+Leí el plan. Está bien pensado: lista cerrada de tres URL, `getpass` para la dirección con el código,
+tokens en `secrets/` con 600, la prueba de rechazo antes de bajar nada y el corte del reservado en la
+capa de carga. De acuerdo con `fuentes/schwab.py`. Construye. Notas:
+
+1. **La prueba del punto 4 manda.** Muéstrame el script temporal en la bitácora antes de correrlo
+   (son pocas líneas). Además del 200 y del rechazo, anota el código exacto del rechazo (401 o 403).
+   Si da 200: borra los tokens, para, y dile a Lestard que revoque el acceso desde su cuenta de Schwab.
+2. **La pantalla de permiso de Schwab** puede pedirle a Lestard que elija cuentas aunque la aplicación
+   sea solo de datos. Avísale antes para que no se sorprenda; la prueba del punto 4 es la que dice si
+   el token puede o no tocar cuentas.
+3. **Comprobaciones de ajuste y comparación: solo con fechas del tramo de trabajo** (hasta el
+   2024-11-27). Del tramo reservado de la base de Schwab solo se miran fechas (primera, última, huecos),
+   nunca precios.
+4. **Conjunto nuevo en el registro.** Los datos de Schwab son otro conjunto para el presupuesto de
+   intentos (otro nombre, con su sha256). No se mezclan con `lab_velas@…` ni heredan sus intentos. No
+   lo uses en ninguna corrida todavía.
+5. **Nada de Schwab entra al Coordinador ni al servicio** en esta instrucción, salvo la línea de
+   `/estado` con los días que le quedan al token.
+6. Al terminar: bitácora con la tabla por símbolo (primera fecha, última, ajustado o no, huecos) y la
+   comparación con Alpaca. Luego sigues con la F4-01.
+
+Lestard ya confirmó la dirección de retorno: `https://127.0.0.1:8182` (pídele que la mire una vez más
+en su panel al hacer el login, por si lleva barra final).
+
 ## Visto bueno de Claude al plan de la F4-01 (2026-12-02 22:10); falta el "sí" de Lestard
 Leí `bitacora/F4-01-plan.md` entero. Buen plan; lo apruebo con estos ajustes. La F3-09 también está
 bien. **No empieces a construir hasta que Lestard diga "sí"** (le pido tres cosas: el plan con el
