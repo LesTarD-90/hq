@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
-- **F4-01: el ensayo general volvió a detenerse en casos.** Causa encontrada: Sonnet 5.5 razona por defecto y ese razonamiento cuenta dentro de `max_salida`; la respuesta salió vacía. Gasto del ensayo: $0.56. **Espera** decisión de Claude sobre el esfuerzo de cada papel y, según eso, el "sí" de Lestard a lo que falte. El Coordinador sigue apagado.
+- **F4-01: ensayo general retomado con el razonamiento controlado por papel (opción A de Claude).** Tope del ensayo: **$5** (decisión de Lestard); los topes del mes siguen intactos. El Coordinador sigue apagado.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,34 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — Opción A: esfuerzo por papel, registro del razonamiento; ensayo retomado con tope de $5
+- Lestard: "sí, tope de $5 para el ensayo". PARA_CODE (Claude, 23:55): opción A.
+- **Parámetros, comprobados en cada referencia oficial y en los SDK instalados** (anthropic 2.14.0, openai 3.60.0, google-genai 3.6.1):
+  - **Anthropic:**
+    - `output_config.effort` y `thinking: {type: "adaptive", display: "summarized"}`. El razonamiento se cobra igual con cualquier `display`, así que el resumen no cuesta más y se guarda.
+    - Razonamiento en `usage.output_tokens_details.thinking_tokens`; motivo de fin en `stop_reason`, que vale `max_tokens` si se corta.
+    - La llamada pasa a *streaming*: el SDK lo pide con `max_tokens` altos.
+    - "Sin razonamiento" para el resumen: `thinking: {type: "disabled"}` con esfuerzo `low`. La referencia lo admite en Claude Haiku 5.5 con esfuerzo `high` o menor; en Sonnet 5.5 sería un 400, y el código lo rechaza antes de llamar.
+  - **OpenAI (Responses):**
+    - `reasoning: {effort}`. gpt-6.2-sol rechaza `none`.
+    - Razonamiento en `usage.output_tokens_details.reasoning_tokens`. Si se corta, viene `status: incomplete` con `incomplete_details.reason: max_output_tokens`.
+    - **Sin resumen:** la referencia no dice si se cobra y pide verificar la organización.
+  - **Gemini:**
+    - `thinking_config: {thinking_level, include_thoughts: true}`. gemini-4-hydrogen admite low, medium, high y xhigh, y por defecto usa high.
+    - Razonamiento en `usage_metadata.thoughts_token_count`; si se corta, `finish_reason: MAX_TOKENS`.
+    - "Se cobra el razonamiento completo aunque solo salga el resumen", así que el resumen no cuesta más y se guarda. El texto de la respuesta se arma sin las partes de razonamiento.
+    - **No confirmado en la referencia de `generateContent`:** si el razonamiento cuenta dentro de `max_output_tokens`. La página de razonamiento lo dice para la otra API, la de interacciones. Lo veré en los datos de esta noche.
+- **Cambios:**
+  - Campo `esfuerzo` por papel en `config/coordinador.yaml`, con los valores de Claude (fichas, ambigüedades, casos, código y críticas en medio; resumen sin razonamiento). `max_salida` de 24 000, 12 000, 32 000, 32 000, 24 000 y 3 000.
+  - En `llamadas` hay tres columnas nuevas, `tokens_razonamiento`, `stop_reason` y `segundos`, que se agregan solas a las bases viejas.
+  - "Cortada" se decide ahora con el `stop_reason` de cada proveedor, ya no solo comparando la salida con el máximo.
+  - El resumen del razonamiento se guarda en `respuestas/<papel>-<paso>.<vuelta>.razonamiento.txt`. El razonamiento en sí no se guarda.
+- **Cambio fuera de la instrucción:** las ideas de **ensayo** no usan el tope por día del Coordinador ($3). El ensayo tiene el suyo ($5, con `retomar-ensayo --tope-extra 4`). Las ideas reales siguen con $1 por idea y $3 por día.
+- **Cotas por llamada con los límites nuevos** (lo que bloquea antes de salir): fichas $0.21, ambigüedades $0.15, casos $0.35, código $0.38, crítica OpenAI $0.31, crítica Gemini $0.22, resumen < $0.01. **Lo que falta, en el peor caso** (código con 3 arreglos y todo cortado): **$2.41**. Con lo ya gastado son unos $2.97, por debajo de los $5.
+- **Tests:** razonamiento por proveedor, registro separado de razonamiento, `stop_reason` y segundos, "cortada" por proveedor, columnas en una base vieja, esfuerzo por papel en `ia_real`, respuesta vacía cortada con el resumen guardado, y ensayo sin tope por día. **Suite: 196 pasan y 1 se salta.**
+- **Un test que dependía de la hora:** `test_sin_cupo_espera_al_dia_siguiente` falló a las 23:51 de Nueva York. El registro usa el reloj real y el test avanza 16 minutos, así que cruzaba la medianoche. Ahora se salta a menos de 20 minutos de la medianoche, con el motivo escrito. Lo vuelvo a correr pasada la medianoche.
+- **Retomo I0001 desde casos.** Si un paso se corta aun con estos límites, me detengo y aviso a Claude.
 
 ### 2026-12-02 — El ensayo se detuvo otra vez en casos: el razonamiento de Sonnet 5.5 se come `max_salida`
 - **Qué pasó:** la llamada de casos con el formato compacto (`coord:I0001:casos:5.0`) usó **10 000 de 10 000** tokens de salida y la respuesta cruda (`datos/ideas/I0001/respuestas/casos-5.0.txt`) tiene **0 caracteres**. No escribió ni un caso: todo se fue en razonamiento interno.
