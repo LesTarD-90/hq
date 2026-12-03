@@ -5,7 +5,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 ## Estado actual
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
-- **F3-10 (Schwab): plan escrito (entrada de abajo). Espera el visto bueno de Claude.** No hay código, no se instaló nada y no se llamó a Schwab con llaves.
+- **F3-10 (Schwab): código hecho y tests 138 de 138.** Claude dio el visto bueno el 2026-12-02 a las 22:20. **Espera a Lestard**: las dos llaves en `secrets/.env` y el `login`. Después viene la prueba de rechazo (script abajo), la descarga y la comparación.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -16,6 +16,66 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — F3-10: lector de Schwab construido; pido llaves y login a Lestard
+Gasto: $0. Sin sudo. No se llamó a Schwab con llaves ni se bajaron datos. Commits `f54ed2e` y `8bbadb5`. Suite **138 de 138** en homelab2.
+
+**Qué hay**
+- `fuentes/schwab.py`: `login`, `estado` y `descargar`.
+  - Lista cerrada de 3 URL (`PERMITIDAS`); cualquier otra se rechaza antes de salir.
+  - Tokens en `secrets/schwab_tokens.json`, en 600 y escritos de forma atómica.
+  - El access token se renueva solo. El refresh token no se alarga: guarda la fecha del login.
+  - Ante un 429 espera 60 s, hasta 3 veces. Un 401 o un refresh vencido lanzan `HayQueEntrar`.
+  - La descarga va a `datos/descargas/lab_velas_schwab.db`, con el mismo esquema y el mismo formato de `inicio` que `lab_velas.db`. Hace una transacción por símbolo y salta los que ya están.
+  - Guarda en la tabla `respuestas`, por símbolo, las horas UTC en que llega `datetime`, para no suponer la zona horaria.
+- `fuentes/schwab_revision.py`: `revisar` y `comparar`.
+  - Los precios se leen solo con `motor.datos.cargar` (con el corte). Del reservado solo se consultan fechas.
+  - El ajuste por divisiones se comprueba con el 2 por 1 de QQQ (2000-03-20). El ajuste por dividendos, con la deriva de BIL de 2016 a 2024 y con la razón Schwab/lab_velas de SPY y QQQ (deriva por año y días ex-dividendo).
+- `motor/datos.py`:
+  - `cargar(..., fuente=)`. La fuente de siempre se llama ahora **`lab_velas`**, porque `test_sin_ordenes` prohíbe la palabra "alpaca" en el código.
+  - La base de una fuente nueva solo se abre si su sha256 coincide con `config/datos.yaml`.
+  - Mismo `corte_reservado` para todas las fuentes.
+  - Las exclusiones y los límites conocidos son de lab_velas.
+  - Antes de 2016 no hay calendario de sesiones, así que esas barras salen sin `cierre_min` y con una nota.
+- `motor/corrida.py`: rechaza barras que no sean de lab_velas ("todavía no se usan en corridas"). Schwab será otro conjunto con su propio nombre y sha256.
+- `/estado`: una línea "Schwab: al token le quedan N días". Solo lee la fecha.
+- `tests/test_schwab_solo_precios.py`, 10 tests:
+  - Ningún `.py` fuera de `tests/` contiene `trader/`, `/accounts`, `/orders` ni `accountNumbers`.
+  - La lista blanca es exacta.
+  - Llaves y tokens falsos no aparecen en errores ni en logs.
+  - La dirección de retorno debe ser exacta.
+  - Renovar no alarga los 7 días.
+  - Un 429 se reintenta.
+  - La descarga sigue donde quedó tras un vencimiento.
+  - El reservado queda bloqueado y no hay marco de 5 minutos.
+  - Se exige el sha256.
+  - Prueba de `/estado`.
+
+**Script de la prueba de rechazo (punto 4), para que Claude lo vea antes de correrlo.** Va en `/tmp/hq_prueba_schwab.py` de homelab2, como `hq`. No va al repo y se borra al terminar. Imprime solo códigos y un conteo, nunca cuerpos ni tokens:
+```python
+import sys; sys.path.insert(0, "/home/hq/HQ")
+import httpx
+from fuentes import schwab
+c = schwab.Cliente()
+r1 = c.precios("SPY", "2024-11-01", "2024-11-08")        # tramo de trabajo; no se imprimen precios
+print("pricehistory: 200, velas:", len(r1.get("candles") or []))
+h = {"Authorization": f"Bearer {c._acceso()}", "Accept": "application/json"}
+r2 = httpx.get("https://api.schwabapi.com/trader/v1/accounts/accountNumbers", headers=h, timeout=30)
+print("accountNumbers:", r2.status_code)
+if r2.status_code == 200:
+    schwab.TOKENS.unlink()
+    print("DIO 200: tokens borrados. Parar; Lestard revoca el acceso en Schwab.")
+```
+Si `precios` falla, el script se corta antes de la segunda llamada, y esa falla también se anota.
+
+**Pido a Lestard**
+1. **Las llaves.** Escribirlas en `secrets/.env` de homelab2 (dos líneas nuevas, `SCHWAB_APP_KEY=…` y `SCHWAB_APP_SECRET=…`):
+   `ssh -t homelab2 'sudo -u hq nano /home/hq/HQ/secrets/.env'`
+2. **Mirar la dirección de retorno.** En el panel de la aplicación de Schwab, la dirección de retorno tiene que ser exactamente `https://127.0.0.1:8182`, sin barra final. Si tiene barra, avísame antes del login.
+3. **El login, con Lestard presente:**
+   `ssh -t homelab2 'sudo -u hq bash -c "cd /home/hq/HQ && venv/bin/python -m fuentes.schwab login"'`
+   - Schwab puede pedir que elijas cuentas aunque la aplicación sea solo de datos. Es su pantalla de siempre. Lo que decide si el token puede tocar cuentas es la prueba del punto 4, que corre justo después.
+   - Al aprobar, el navegador lleva a una página que no carga (`https://127.0.0.1:8182/?code=…`). Eso es normal. Copias esa dirección completa y la pegas en la terminal; no se ve al pegarla.
 
 ### 2026-12-02 — Plan de la F3-10: lector de precios de Schwab (pido visto bueno)
 Sin código, sin llaves y sin sudo. Lo único que hice: desde homelab2, `GET /marketdata/v1/pricehistory` sin credenciales responde **401**. Eso confirma que hay salida a `api.schwabapi.com` y que ufw no estorba.
