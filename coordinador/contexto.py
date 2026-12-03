@@ -68,8 +68,19 @@ def armar(papel: str, bloques: list[tuple[str, object]], carpeta: Path = PROMPTS
     partes = [_prompt(nombre, carpeta)] + [datos(n, c) for n, c in bloques]
     if extra:
         partes.append(extra)
-    partes.append(esquemas.FORMATOS[nombre])
+    partes.append(formato(nombre))
     return "\n\n".join(partes)
+
+
+def formato(nombre: str, ruta: Path = RAIZ / "config" / "coordinador.yaml") -> str:
+    """FORMATOS[nombre] con los topes de config/coordinador.yaml (los mismos que valida esquemas)."""
+    texto = esquemas.FORMATOS[nombre]
+    if nombre == "casos":
+        import yaml
+        c = yaml.safe_load(ruta.read_text(encoding="utf-8"))["casos"]
+        for k, v in {"casos_max": c["maximo"], "barras_max": c["barras_max"], "barras_total": c["barras_total"]}.items():
+            texto = texto.replace("{" + k + "}", str(v))
+    return texto
 
 
 def palabras_clave(texto: str, n: int = 8) -> list[str]:

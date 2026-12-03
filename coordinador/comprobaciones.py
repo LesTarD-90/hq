@@ -17,14 +17,17 @@ import numpy as np
 
 from motor import corrida, datos, simulacion
 
+from . import esquemas
+
 TOL = 1e-9
 
 
-def barras_de_caso(caso: dict, marco: str) -> datos.Barras:
-    b = caso["barras"]
+def barras_de_caso(caso: dict, marco: str) -> tuple[datos.Barras, list]:
+    """Barras armadas por HQ desde el formato compacto, y el índice de cada barra de reloj."""
+    b = esquemas.armar_barras(caso, marco)
     x = datos.Barras("CASO", marco, np.array(b["inicio"]), *(np.asarray(b[k], dtype=float) for k in "ohlcv"),
                      notas=("caso inventado",))
-    return replace(x, cierre_min=datos.cierre_programado(x.fecha), fuente="simulado")
+    return replace(x, cierre_min=datos.cierre_programado(x.fecha), fuente="simulado"), b["indices"]
 
 
 def _correr(ejecutor, trabajo: dict, src: str, barras) -> tuple[dict | None, str | None]:
@@ -41,7 +44,7 @@ def correr_casos(src: str, spec: dict, casos: list[dict], ejecutor, avisar_traba
     """Un trabajo de la caja por caso. Devuelve los fallos (vacío si todo pasa)."""
     fallos = []
     for j, c in enumerate(casos):
-        b = barras_de_caso(c, spec["marco"])
+        b, indices = barras_de_caso(c, spec["marco"])
         t = {"parametros": [spec["variantes"][c["variante"]]], "cortes": [], "limite_segundos": 300,
              "simbolo": "CASO", "marco": spec["marco"]}
         dec, err = _correr(ejecutor, t, src, b)
@@ -52,10 +55,11 @@ def correr_casos(src: str, spec: dict, casos: list[dict], ejecutor, avisar_traba
             continue
         d = dec["p0"]
         for e in c["esperado"]:
-            obtenido = float(d[e["barra"]])
+            k = indices[e["sesion"]][e["barra"]]
+            obtenido = float(d[k])
             if not np.isfinite(obtenido) or abs(obtenido - e["posicion"]) > TOL:
-                fallos.append({"caso": j, "nombre": c["nombre"], "regla": c["regla"], "barra": e["barra"],
-                               "inicio": c["barras"]["inicio"][e["barra"]], "esperado": e["posicion"],
+                fallos.append({"caso": j, "nombre": c["nombre"], "regla": c["regla"], "sesion": e["sesion"],
+                               "barra": e["barra"], "inicio": str(b.inicio[k]), "esperado": e["posicion"],
                                "obtenido": obtenido})
     return fallos
 

@@ -9,9 +9,9 @@ activo: false
 intervalo_s: 30                # cada cuánto avanza el hilo del Coordinador
 
 papeles:                       # quién hace cada paso (solo modelos con estado aprobado en precios.yaml)
-  fichas:          {proveedor: gemini,    modelo: gemini-4-hydrogen, max_salida: 8000}
+  fichas:          {proveedor: gemini,    modelo: gemini-4-hydrogen, max_salida: 16000}  # incluye su razonamiento
   ambiguedades:    {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 3000}
-  casos:           {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 14000}   # 8 casos de 40 barras ≈ 7 800 tokens
+  casos:           {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 10000}   # formato compacto: solo cierres (Claude, 2026-12-02)
   codigo:          {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 8000}
   critica_openai:  {proveedor: openai,    modelo: gpt-6.2-sol,       max_salida: 6000}
   critica_gemini:  {proveedor: gemini,    modelo: gemini-4-hydrogen, max_salida: 6000}
@@ -48,7 +48,8 @@ casos:
   minimo: 4
   maximo: 8
   barras_min: 10
-  barras_max: 200
+  barras_max: 80               # por caso
+  barras_total: 400            # entre todos los casos de una respuesta
 
 simulado:                      # datos simulados de las comprobaciones (no son datos reales)
   sesiones_1Day: 1000

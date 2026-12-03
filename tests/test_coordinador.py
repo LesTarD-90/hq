@@ -13,7 +13,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pytest
 
-from coordinador import comprobaciones, esquemas, estado
+from coordinador import comprobaciones, contexto, esquemas, estado
 from coordinador.pasos import Coordinador, leer_config
 from llm import router
 from motor import corrida, registro, simulacion
@@ -68,9 +68,8 @@ def _caso(nombre, regla, variante, cierres):
     w = np.zeros(n)
     w[k - 1:] = (c[k - 1:] > media).astype(float)
     return {"nombre": nombre, "regla": regla, "variante": variante,
-            "barras": {"inicio": _dias(n), "o": list(c), "h": list(c + 1), "l": list(c - 1), "c": list(c),
-                       "v": [1000] * n},
-            "esperado": [{"barra": i, "posicion": float(w[i])} for i in range(k - 1, n)]}
+            "sesiones": [{"fecha": "2021-03-01", "c": [float(x) for x in c], "v": 1000}],
+            "esperado": [{"sesion": 0, "barra": i, "posicion": float(w[i])} for i in range(k - 1, n)]}
 
 
 def _casos():
@@ -433,8 +432,8 @@ def test_esquema_de_casos_exige_cubrir_cada_regla():
     with pytest.raises(esquemas.FueraDeEsquema, match="salida:1"):
         esquemas.casos(json.dumps(solo_entrada), SPEC)
     malo = json.loads(json.dumps(cs))
-    malo["casos"][0]["barras"]["inicio"][3] = "2021-03-06T00:00:00-05:00"   # sábado
-    with pytest.raises(esquemas.FueraDeEsquema):
+    malo["casos"][0]["sesiones"][0]["fecha"] = "2021-03-06"   # sábado
+    with pytest.raises(esquemas.FueraDeEsquema, match="fin de semana"):
         esquemas.casos(json.dumps(malo), SPEC)
 
 
@@ -544,3 +543,101 @@ def test_respuesta_cortada_no_se_repite_y_queda_guardada(entorno):
     assert sum(l["papel"] == "casos" for l in ia.llamadas) == 1          # sin la vuelta inútil
     crudas = sorted(p.name for p in (entorno.tmp / "ideas" / iid / "respuestas").iterdir())
     assert any(n.startswith("casos-") for n in crudas) and any(n.startswith("fichas-") for n in crudas)
+
+
+# ------------------------------------------------------------ formato compacto de los casos (Claude, 2026-12-02)
+
+SPEC5 = dict(SPEC, marco="5Min")
+
+
+def _caso5(sesiones, esperado=None, regla="entrada:1"):
+    return {"nombre": "x", "regla": regla, "variante": 0, "sesiones": sesiones,
+            "esperado": esperado or [{"sesion": 0, "barra": 0, "posicion": 0}]}
+
+
+def _valida5(*casos_, **kw):
+    cs = list(casos_)
+    cs += [_caso5([{"fecha": "2021-03-01", "desde": "09:30", "c": [100.0] * 10, "v": 1000}], regla="salida:1")]
+    cs += [_caso5([{"fecha": "2021-03-01", "desde": "09:30", "c": [100.0] * 10, "v": 1000}])] * (4 - len(cs))
+    return esquemas.casos(json.dumps({"casos": cs}), SPEC5, **kw)
+
+
+def test_caso_compacto_arma_barras_5min():
+    caso = _caso5([{"fecha": "2021-03-01", "desde": "15:00", "c": [100, 101, 102, 103, 104, 105, 106, 107, 108, 109,
+                                                                     110, 111], "v": 500, "faltan": [3]}],
+                  [{"sesion": 0, "barra": 11, "posicion": 0}])
+    b = esquemas.armar_barras(caso, "5Min")
+    assert len(b["c"]) == 11 and b["inicio"][0] == "2021-03-01T15:00:00-05:00"
+    assert b["inicio"][3] == "2021-03-01T15:20:00-05:00"           # 15:15 falta
+    assert b["inicio"][-1] == "2021-03-01T15:55:00-05:00"
+    assert b["o"][0] == 100 and b["o"][3] == 102 and b["h"] == b["c"] and b["l"] == b["c"] and b["v"] == [500.0] * 11
+    assert b["indices"][0][3] is None and b["indices"][0][11] == 10
+    assert len(_valida5(caso)) == 4
+    # horario de verano: el desfase sale de la fecha
+    assert esquemas.armar_barras(_caso5([{"fecha": "2021-07-01", "desde": "10:00", "c": [1.0], "v": 1}]),
+                                 "5Min")["inicio"][0].endswith("-04:00")
+
+
+def test_caso_compacto_media_jornada_cierre_min():
+    from coordinador import comprobaciones
+    ok = _caso5([{"fecha": "2023-11-24", "desde": "12:00", "c": [100.0] * 12, "v": 1}])
+    b, idx = comprobaciones.barras_de_caso(ok, "5Min")
+    assert set(b.cierre_min.tolist()) == {780} and b.inicio[-1].startswith("2023-11-24T12:55")
+    with pytest.raises(esquemas.FueraDeEsquema, match="13:00"):
+        _valida5(_caso5([{"fecha": "2023-11-24", "desde": "12:00", "c": [100.0] * 13, "v": 1}]))
+
+
+@pytest.mark.parametrize("sesion, esperado, msg", [
+    ({"fecha": "2021-03-06", "desde": "09:30"}, None, "fin de semana"),
+    ({"fecha": "2015-12-01", "desde": "09:30"}, None, "calendario"),
+    ({"fecha": "2028-01-03", "desde": "09:30"}, None, "calendario"),
+    ({"fecha": "2021-03-01", "desde": "09:32"}, None, "múltiplo de 5"),
+    ({"fecha": "2021-03-01", "desde": "09:25"}, None, "09:30"),
+    ({"fecha": "2021-03-01", "desde": "15:20"}, None, "pasan del cierre"),
+    ({"fecha": "2021-03-01", "desde": "09:30", "h": [99.0] * 10}, None, "imposible"),
+    ({"fecha": "2021-03-01", "desde": "09:30", "l": [101.0] * 10}, None, "imposible"),
+    ({"fecha": "2021-03-01", "desde": "09:30"}, [{"sesion": 0, "barra": 10, "posicion": 1}], "dentro de rango"),
+    ({"fecha": "2021-03-01", "desde": "09:30"}, [{"sesion": 1, "barra": 0, "posicion": 1}], "dentro de rango"),
+    ({"fecha": "2021-03-01", "desde": "09:30", "faltan": [4]}, [{"sesion": 0, "barra": 4, "posicion": 1}],
+     "está en faltan"),
+    ({"fecha": "2021-03-01"}, None, "claves"),                       # 5Min sin desde
+])
+def test_caso_compacto_validaciones(sesion, esperado, msg):
+    se = dict({"c": [100.0] * 10, "v": 1000}, **sesion)
+    if "faltan" in se:
+        se["c"] = [100.0] * 11
+    with pytest.raises(esquemas.FueraDeEsquema, match=msg):
+        _valida5(_caso5([se], esperado))
+
+
+def test_caso_compacto_topes_de_barras():
+    largo = _caso5([{"fecha": "2021-03-01", "desde": "09:30", "c": [100.0] * 78, "v": 1},
+                    {"fecha": "2021-03-02", "desde": "09:30", "c": [100.0] * 3, "v": 1}])
+    with pytest.raises(esquemas.FueraDeEsquema, match="entre 10 y 80"):
+        _valida5(largo)
+    cinco = [_caso5([{"fecha": "2021-03-01", "desde": "09:30", "c": [100.0] * 78, "v": 1}])] * 5
+    with pytest.raises(esquemas.FueraDeEsquema, match="máximo es 400"):
+        esquemas.casos(json.dumps({"casos": cinco + [cinco[0] | {"regla": "salida:1"}]}), SPEC5, maximo=8,
+                       barras_max=80)
+
+
+def test_caso_compacto_1day():
+    caso = {"nombre": "x", "regla": "entrada:1", "variante": 0,
+            "sesiones": [{"fecha": "2021-03-04", "c": [100.0] * 3, "v": 1},
+                         {"fecha": "2021-03-10", "c": [101.0] * 2, "v": 1}], "esperado": [{"sesion": 1, "barra": 1,
+                                                                                            "posicion": 0}]}
+    b = esquemas.armar_barras(caso, "1Day")
+    assert [x[:10] for x in b["inicio"]] == ["2021-03-04", "2021-03-05", "2021-03-08", "2021-03-10", "2021-03-11"]
+    solapada = json.loads(json.dumps(caso))
+    solapada["sesiones"][1]["fecha"] = "2021-03-08"                      # dentro de la racha anterior
+    with pytest.raises(esquemas.FueraDeEsquema, match="en orden"):
+        esquemas.armar_barras(solapada, "1Day")
+    con_desde = json.loads(json.dumps(caso))
+    con_desde["sesiones"][0]["desde"] = "09:30"
+    with pytest.raises(esquemas.FueraDeEsquema, match="1Day no hay desde"):
+        esquemas.armar_barras(con_desde, "1Day")
+
+
+def test_formato_de_casos_lleva_los_topes_de_la_config():
+    t = contexto.formato("casos")
+    assert "{" + "barras_max}" not in t and "8 casos, 80 barras por caso y 400 barras" in t

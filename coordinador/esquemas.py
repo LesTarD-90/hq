@@ -57,14 +57,29 @@ Si la idea no se puede escribir dentro de los límites, pon el motivo en "no_se_
  "avisos": ["..."]}
 Listas vacías si no hay nada.""",
     "casos": """FORMATO DE SALIDA (obligatorio): un único objeto JSON, sin nada más:
-{"casos": [{"nombre": "...", "regla": "entrada:1" | "salida:2" | "precision:1",
-            "variante": 0,
-            "barras": {"inicio": ["2021-03-01T09:30:00-05:00", ...], "o": [...], "h": [...], "l": [...], "c": [...], "v": [...]},
-            "esperado": [{"barra": 12, "posicion": 1}, ...]}]}
-"regla" dice qué regla de la spec prueba el caso (tipo:número, contando desde 1). Debe haber al menos un caso
-por cada regla de entrada, de salida y de precisión. "variante" es el índice (desde 0) de la variante de la spec.
-"inicio" en hora de Nueva York con su desfase; en 5Min, barras de 5 minutos dentro de la sesión (09:30 en adelante);
-en 1Day, "AAAA-MM-DDT00:00:00-05:00" (o -04:00 en horario de verano). Solo días hábiles.""",
+{"casos": [{"nombre": "...", "regla": "entrada:1" | "salida:2" | "precision:1", "variante": 0,
+            "sesiones": [{"fecha": "2021-03-01", "desde": "15:00",
+                          "c": [100, 100, 101, ...],
+                          "v": 1000,
+                          "h": [...], "l": [...],
+                          "faltan": [3, 4]}],
+            "esperado": [{"sesion": 0, "barra": 12, "posicion": 1}]}]}
+Reglas del formato:
+- "regla" dice qué regla de la spec prueba el caso (tipo:número, contando desde 1). Debe haber al menos un caso por
+  cada regla de entrada, de salida y de precisión. "variante" es el índice (desde 0) de la variante de la spec.
+- "sesiones" va en orden de fecha. "fecha" es un día hábil (lunes a viernes, no feriado) entre 2016 y 2027.
+- Solo escribes los cierres "c". HQ completa lo demás: la apertura "o" de cada barra es el cierre de la barra
+  anterior del caso (la primera barra del caso abre en su propio cierre); "h" y "l", si no los das, son iguales
+  al cierre. Si los das, son listas del mismo largo que "c", con h >= max(o, c) y l <= min(o, c).
+- "v" es un número para toda la sesión (mayor que cero si un indicador usa el volumen) o una lista del largo de "c".
+- En 5Min, "desde" (HH:MM, múltiplo de 5 minutos, 09:30 o después) es el inicio de la primera barra; la barra i
+  empieza en desde + 5·i minutos, y la última no puede pasar del cierre programado de ese día (16:00, o 13:00 en
+  media jornada). En 1Day no hay "desde": la sesión es una racha de días hábiles consecutivos a partir de
+  "fecha", una barra por día, y la sesión siguiente empieza después de esa racha.
+- "faltan" (opcional) son índices de barras de esa sesión que se quitan, para probar huecos en los datos.
+- En "esperado", "barra" es el índice dentro de la sesión contando también las que faltan (índice de reloj), y no
+  puede apuntar a una barra de "faltan". "posicion" es la decidida al cierre de esa barra.
+- Máximo por respuesta: {casos_max} casos, {barras_max} barras por caso y {barras_total} barras entre todos.""",
     "codigo": """Para "última barra de la sesión" o "media jornada" usa barras.cierre_min (ver la plantilla); no
 escribas fechas en el código.
 FORMATO DE SALIDA (obligatorio): un único bloque ```python con el archivo completo de la estrategia,
@@ -209,16 +224,114 @@ def ambiguedades(texto: str) -> dict:
 
 # ------------------------------------------------------------------ paso 4a: casos
 
-def casos(texto: str, s: dict, minimo=4, maximo=8, barras_min=10, barras_max=200) -> list[dict]:
+def _numeros(v, nombre, k=None, minimo=0.0, estricto=False) -> list:
+    vals = _lista(v, nombre, k or 1, k or 100000)
+    for x in vals:
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or x != x or x < minimo \
+                or (estricto and x <= minimo):
+            raise FueraDeEsquema(f"{nombre}: números {'>' if estricto else '>='} {minimo:g}")
+    return [float(x) for x in vals]
+
+
+def armar_barras(caso: dict, marco: str, cal: dict | None = None) -> dict:
+    """Barras completas de un caso en el formato compacto (F4-01, formato de Claude del 2026-12-02).
+
+    Valida cada sesión y devuelve {"inicio", "o", "h", "l", "c", "v", "indices"}, donde indices[s][i]
+    es la posición en las barras armadas de la barra i (índice de reloj) de la sesión s, o None si
+    está en "faltan". Lanza FueraDeEsquema si algo no cuadra."""
+    from datetime import date, timedelta
+    from zoneinfo import ZoneInfo
+
+    from motor import datos
+    cal = cal or datos.leer_calendario()
+    ny = ZoneInfo("America/New_York")
+    ses = _lista(caso.get("sesiones"), "sesiones", 1, 20)
+    inicio, h, l, c, v, indices = [], [], [], [], [], []
+    ultimo = None                                           # último día usado (para el orden de las sesiones)
+    for si, se in enumerate(ses):
+        n = f"sesiones[{si}]"
+        oblig = {"fecha", "c", "v"} | ({"desde"} if marco == "5Min" else set())
+        if not isinstance(se, dict) or not oblig <= set(se) or set(se) - oblig - {"h", "l", "faltan"}:
+            raise FueraDeEsquema(f"{n}: claves {sorted(oblig)} y opcionales h, l, faltan"
+                                 + (" (en 1Day no hay desde)" if marco == "1Day" else ""))
+        try:
+            d0 = date.fromisoformat(str(se["fecha"]))
+        except ValueError:
+            raise FueraDeEsquema(f"{n}.fecha: AAAA-MM-DD") from None
+        if d0.weekday() >= 5:
+            raise FueraDeEsquema(f"{n}.fecha: {d0} cae en fin de semana")
+        if ultimo is not None and d0 <= ultimo:
+            raise FueraDeEsquema(f"{n}.fecha: las sesiones van en orden y sin repetir días")
+        cs = _numeros(se["c"], f"{n}.c", estricto=True)
+        k = len(cs)
+        vs = [float(se["v"])] * k if isinstance(se["v"], (int, float)) and not isinstance(se["v"], bool) \
+            else _numeros(se["v"], f"{n}.v", k)
+        if vs[0] < 0 or vs[0] != vs[0]:
+            raise FueraDeEsquema(f"{n}.v: número >= 0")
+        hs = _numeros(se["h"], f"{n}.h", k, estricto=True) if "h" in se else None
+        ls = _numeros(se["l"], f"{n}.l", k, estricto=True) if "l" in se else None
+        faltan = se.get("faltan", [])
+        if not isinstance(faltan, list) or len(set(map(str, faltan))) != len(faltan) or len(faltan) >= k \
+                or not all(isinstance(i, int) and not isinstance(i, bool) and 0 <= i < k for i in faltan):
+            raise FueraDeEsquema(f"{n}.faltan: índices distintos entre 0 y {k - 1}, menos que las barras")
+        if marco == "5Min":
+            m = re.fullmatch(r"(\d\d):(\d\d)", str(se["desde"]))
+            m0 = int(m.group(1)) * 60 + int(m.group(2)) if m else -1
+            if not m or m0 % 5 or m0 < 9 * 60 + 30:
+                raise FueraDeEsquema(f"{n}.desde: HH:MM, múltiplo de 5 minutos, desde las 09:30")
+            try:
+                cierre = int(datos.cierre_programado([str(d0)], cal)[0])
+            except ValueError:
+                raise FueraDeEsquema(f"{n}.fecha: {d0} fuera del calendario de HQ (2016 a 2027)") from None
+            if m0 + 5 * k > cierre:
+                raise FueraDeEsquema(f"{n}: {k} barras desde las {se['desde']} pasan del cierre programado de "
+                                     f"{d0} ({cierre // 60:02d}:{cierre % 60:02d})")
+            dias = [d0] * k
+            minutos = [m0 + 5 * i for i in range(k)]
+        else:
+            dias, d = [], d0
+            while len(dias) < k:
+                if d.weekday() < 5:
+                    dias.append(d)
+                d += timedelta(days=1)
+            try:
+                datos.cierre_programado([str(dias[0]), str(dias[-1])], cal)
+            except ValueError:
+                raise FueraDeEsquema(f"{n}: la racha {dias[0]}..{dias[-1]} sale del calendario de HQ "
+                                     "(2016 a 2027)") from None
+            minutos = [0] * k
+        ultimo = dias[-1]
+        idx = []
+        for i in range(k):
+            if i in faltan:
+                idx.append(None)
+                continue
+            o = c[-1] if c else cs[i]
+            hi = hs[i] if hs else cs[i]
+            lo = ls[i] if ls else cs[i]
+            if (hs and hi < max(o, cs[i])) or (ls and lo > min(o, cs[i])):
+                raise FueraDeEsquema(f"{n}: barra {i} imposible (h >= max(o, c) y l <= min(o, c), con o = "
+                                     f"{o:g}, el cierre anterior)")
+            x = dias[i]
+            inicio.append(datetime(x.year, x.month, x.day, minutos[i] // 60, minutos[i] % 60, tzinfo=ny).isoformat())
+            idx.append(len(c))
+            h.append(hi), l.append(lo), c.append(cs[i]), v.append(vs[i])
+        indices.append(idx)
+    o = [c[0]] + c[:-1] if c else []
+    return {"inicio": inicio, "o": o, "h": h, "l": l, "c": c, "v": v, "indices": indices}
+
+
+def casos(texto: str, s: dict, minimo=4, maximo=8, barras_min=10, barras_max=80, barras_total=400,
+          cal: dict | None = None) -> list[dict]:
     d = extraer_json(texto)
     if set(d) != {"casos"}:
         raise FueraDeEsquema("clave única: casos")
     cs = _lista(d["casos"], "casos", minimo, maximo)
-    cubiertas = set()
+    cubiertas, total = set(), 0
     for j, c in enumerate(cs):
         n = f"casos[{j}]"
-        if not isinstance(c, dict) or set(c) != {"nombre", "regla", "variante", "barras", "esperado"}:
-            raise FueraDeEsquema(f"{n}: {{nombre, regla, variante, barras, esperado}}")
+        if not isinstance(c, dict) or set(c) != {"nombre", "regla", "variante", "sesiones", "esperado"}:
+            raise FueraDeEsquema(f"{n}: {{nombre, regla, variante, sesiones, esperado}}")
         _texto(c["nombre"], f"{n}.nombre", 200)
         m = re.fullmatch(r"(entrada|salida|precision):(\d+)", str(c["regla"]))
         clave = {"precision": "precisiones"}.get(m.group(1), m.group(1)) if m else None
@@ -227,47 +340,32 @@ def casos(texto: str, s: dict, minimo=4, maximo=8, barras_min=10, barras_max=200
         cubiertas.add((clave, int(m.group(2))))
         if not isinstance(c["variante"], int) or not 0 <= c["variante"] < len(s["variantes"]):
             raise FueraDeEsquema(f"{n}.variante: índice de la spec")
-        b = c["barras"]
-        if not isinstance(b, dict) or set(b) != {"inicio", "o", "h", "l", "c", "v"}:
-            raise FueraDeEsquema(f"{n}.barras: {{inicio, o, h, l, c, v}}")
-        k = len(_lista(b["inicio"], f"{n}.barras.inicio", barras_min, barras_max))
-        for campo in "ohlcv":
-            vals = _lista(b[campo], f"{n}.barras.{campo}", k, k)
-            if not all(isinstance(x, (int, float)) and not isinstance(x, bool) and x >= 0 for x in vals):
-                raise FueraDeEsquema(f"{n}.barras.{campo}: números >= 0")
-        for i in range(k):
-            o, h, l, cc = b["o"][i], b["h"][i], b["l"][i], b["c"][i]
-            if min(o, h, l, cc) <= 0 or h < max(o, cc) or l > min(o, cc):
-                raise FueraDeEsquema(f"{n}: barra {i} imposible (precios > 0, h >= o,c y l <= o,c)")
-        _inicios(b["inicio"], s["marco"], n)
+        try:
+            b = armar_barras(c, s["marco"], cal)
+        except FueraDeEsquema as e:
+            raise FueraDeEsquema(f"{n}.{e}") from None
+        k = len(b["c"])
+        if not barras_min <= k <= barras_max:
+            raise FueraDeEsquema(f"{n}: {k} barras; cada caso lleva entre {barras_min} y {barras_max}")
+        total += k
         for e in _lista(c["esperado"], f"{n}.esperado", 1, barras_max):
-            if not isinstance(e, dict) or set(e) != {"barra", "posicion"} or not isinstance(e["barra"], int) \
-                    or not 0 <= e["barra"] < k or not isinstance(e["posicion"], (int, float)) \
-                    or not 0 <= e["posicion"] <= 1:
-                raise FueraDeEsquema(f"{n}.esperado: [{{barra (0..{k - 1}), posicion (0..1)}}]")
+            ok = isinstance(e, dict) and set(e) == {"sesion", "barra", "posicion"} \
+                and all(isinstance(e[x], int) and not isinstance(e[x], bool) for x in ("sesion", "barra")) \
+                and 0 <= e["sesion"] < len(b["indices"]) and 0 <= e["barra"] < len(b["indices"][e["sesion"]]) \
+                and isinstance(e["posicion"], (int, float)) and not isinstance(e["posicion"], bool) \
+                and 0 <= e["posicion"] <= 1
+            if not ok:
+                raise FueraDeEsquema(f"{n}.esperado: [{{sesion, barra (índice de reloj en la sesión), "
+                                     "posicion (0..1)}] dentro de rango")
+            if b["indices"][e["sesion"]][e["barra"]] is None:
+                raise FueraDeEsquema(f"{n}.esperado: la barra {e['barra']} de la sesión {e['sesion']} está en faltan")
+    if total > barras_total:
+        raise FueraDeEsquema(f"{total} barras entre todos los casos; el máximo es {barras_total}")
     todas = {(k, i + 1) for k in ("entrada", "salida", "precisiones") for i in range(len(s["reglas"][k]))}
     if len(todas) <= maximo and todas - cubiertas:
         faltan = ", ".join(f"{k}:{i}" for k, i in sorted(todas - cubiertas))
         raise FueraDeEsquema(f"faltan casos para: {faltan}")
     return cs
-
-
-def _inicios(inicio: list, marco: str, n: str) -> None:
-    previo = None
-    for t in inicio:
-        try:
-            d = datetime.fromisoformat(t)
-        except (TypeError, ValueError):
-            raise FueraDeEsquema(f"{n}: inicio {t!r} no es ISO con desfase") from None
-        if d.utcoffset() is None or d.weekday() >= 5:
-            raise FueraDeEsquema(f"{n}: inicio {t!r} sin desfase o en fin de semana")
-        if marco == "1Day" and (d.hour, d.minute) != (0, 0):
-            raise FueraDeEsquema(f"{n}: en 1Day el inicio es medianoche de Nueva York")
-        if marco == "5Min" and (d.minute % 5 or (d.hour, d.minute) < (9, 30) or (d.hour, d.minute) > (15, 55)):
-            raise FueraDeEsquema(f"{n}: en 5Min, barras de 5 minutos entre 09:30 y 15:55")
-        if previo and d <= previo:
-            raise FueraDeEsquema(f"{n}: inicio debe ir en orden y sin repetir")
-        previo = d
 
 
 # ------------------------------------------------------------------ paso 4b: código
