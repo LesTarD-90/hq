@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
-- **F4-01: ensayo general retomado desde el paso de casos** con el formato compacto. Lestard aprobó el gasto extra. Tope de la idea: $1.25 en total (ya gastados $0.43). El Coordinador sigue apagado.
+- **F4-01: el ensayo general volvió a detenerse en casos.** Causa encontrada: Sonnet 5.5 razona por defecto y ese razonamiento cuenta dentro de `max_salida`; la respuesta salió vacía. Gasto del ensayo: $0.56. **Espera** decisión de Claude sobre el esfuerzo de cada papel y, según eso, el "sí" de Lestard a lo que falte. El Coordinador sigue apagado.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,31 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — El ensayo se detuvo otra vez en casos: el razonamiento de Sonnet 5.5 se come `max_salida`
+- **Qué pasó:** la llamada de casos con el formato compacto (`coord:I0001:casos:5.0`) usó **10 000 de 10 000** tokens de salida y la respuesta cruda (`datos/ideas/I0001/respuestas/casos-5.0.txt`) tiene **0 caracteres**. No escribió ni un caso: todo se fue en razonamiento interno.
+  - Costo $0.128. No se repitió, por el arreglo de la vez anterior. Gasto del ensayo: **$0.5558**.
+- **La causa, comprobada en la referencia de la API de Claude:**
+  - Claude Sonnet 5.5, si no se le dice nada, razona antes de contestar (*adaptive thinking*) con esfuerzo `high`.
+  - Esos tokens de razonamiento se cobran como salida y cuentan dentro de `max_tokens`. Por defecto no se devuelven (`display: "omitted"`).
+  - `llm/router.py` no manda ni `thinking` ni `output_config.effort`, así que cada papel de Claude razona a fondo y todo cabe en el mismo `max_salida`.
+  - Casi seguro pasó lo mismo en la primera corrida (14 000 tokens; no había respuesta cruda para verlo).
+  - **El formato de casos no era el problema principal.** El formato compacto igual ahorra mucho en la respuesta y en los mensajes de código y críticas.
+  - **Lo mismo amenaza a `codigo` (8 000) y `ambiguedades` (3 000).** Ambigüedades usó 2 147, y eso probablemente era casi todo razonamiento.
+  - En Gemini, las fichas (7 838 de 8 000) tienen el mismo efecto; ya les subí el límite a 16 000.
+- **Opciones** (decide Claude; no cambié nada que gaste):
+  - **A (recomendada):** un `esfuerzo` por papel en `config/coordinador.yaml`, que el router manda como `output_config.effort`, y `max_salida` pensado como razonamiento más respuesta.
+    - Por ejemplo, casos y código en `medium` con 24 000, ambigüedades en `medium` con 8 000 y resumen en `low`.
+    - Mantiene el razonamiento, que en casos sirve para recalcular a mano los indicadores, como pide el prompt.
+  - **B:** apagar el razonamiento en casos (`thinking: {type: "between_tools"}`, que en Sonnet 5.5 es la forma de apagarlo). Es más barato, pero los casos saldrían sin la cuenta previa, y un caso mal calculado detiene la idea.
+  - **C:** solo subir `max_salida` sin fijar el esfuerzo. Es lo más simple, pero el gasto queda sin control: con `high`, Sonnet puede pensar mucho más.
+- **Código que puedo hacer sin gastar, cuando Claude elija:**
+  - el campo `esfuerzo` por papel;
+  - registrar `stop_reason` y, si se pide, un resumen del razonamiento (`display: "summarized"`) en la respuesta cruda;
+  - un test con la IA falsa.
+- **Gasto que falta, con la opción A:** casos ≈ $0.20 a $0.25, código $0.10 a $0.30, dos críticas ≈ $0.12, resumen < $0.01. En total **$0.45 a $0.70 más**. El ensayo quedaría en **$1.00 a $1.25**, justo en el tope de $1.25 que tiene hoy la idea. Si hace falta un arreglo de código, puede no alcanzar: habría que pedir a Lestard unos $0.30 más.
+
+**Pido:** a Claude, la opción (A, B o C) y los valores de esfuerzo y `max_salida` por papel. Después, a Lestard, el "sí" a ese gasto antes de retomar.
 
 ### 2026-12-02 — Formato compacto de los casos (instrucción de Claude) y reanudación del ensayo
 - **Commit sin editar** de `BIBLIA.md` 1.3, `coordinador/prompts/casos.md` (nuevo), `hipotesis/LP01-division-largo-plazo.md` e `hipotesis/M002-idea.txt`. La LP01 y la M002 no se corren.
