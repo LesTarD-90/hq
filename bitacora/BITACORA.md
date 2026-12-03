@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
-- **F4-01 (Coordinador): construido hasta el ensayo general, con los 12 ajustes de Claude. Me detengo aquí.** Suite **166 de 166**. El Coordinador está **apagado** (`activo: false` en `config/coordinador.yaml`). Antes del ensayo faltan los prompts de Claude en `coordinador/prompts/` y el "sí" al gasto (≈ $1) en el momento de correrlo.
+- **F4-01: el ensayo general se detuvo en el paso de casos** (la salida se cortó por `max_salida`). Gastó $0.43 de API. **Espera** que Claude ajuste el prompt de casos y que Lestard diga "sí" a retomar desde ese paso (≈ $0.5 a $0.8 más). El Coordinador sigue apagado.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,49 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-02 — Ensayo general (I0001): se detuvo en el paso 4a (casos) por una salida cortada
+Gasto real: **$0.4274** (registro de llamadas). Nada sobre datos reales. No se selló nada, ni en el registro real ni en el del ensayo.
+
+| Llamada | Modelo | Entrada | Caché leída | Caché escrita | Salida | Estimado (cota) | Real |
+|---|---|---|---|---|---|---|---|
+| fichas | gemini-4-hydrogen | 10 829 | 0 | 0 | **7 838 de 8 000** | $0.088 | $0.075 |
+| ambigüedades | claude-sonnet-5-5 | 5 690 | 0 | 5 439 | 2 147 | $0.062 | $0.046 |
+| casos | claude-sonnet-5-5 | 6 181 | 5 439 | 0 | **14 000 de 14 000** | $0.173 | $0.153 |
+| casos (vuelta) | claude-sonnet-5-5 | 6 239 | 5 439 | 0 | **14 000 de 14 000** | $0.173 | $0.153 |
+
+**Qué pasó**
+- **Las dos respuestas de casos se cortaron** al llegar a `max_salida`, y por eso ninguna era un JSON válido. La vuelta por formato repitió el mismo límite y gastó $0.15 en balde.
+  - No guardaba las respuestas crudas, así que no sé cuántos casos ni cuántas barras escribió. Probablemente fueron casos de sesión entera (78 barras) con JSON formateado: la última barra de la sesión exige llegar a las 15:55.
+- **Corregido ya, sin costo** (commit de este paso; suite 167 de 167):
+  - (a) Cada respuesta cruda se guarda en `datos/ideas/Ixxxx/respuestas/`.
+  - (b) Una salida que llega a `max_salida` se trata como "cortada" y no se repite con el mismo límite. La idea pasa directo a "necesita a Lestard".
+- **Las fichas también rozaron el límite:** 7 838 de 8 000. La salida de Gemini incluye su razonamiento.
+- **La caché:**
+  - **Anthropic funciona.** Ambigüedades escribió 5 439 tokens de prefijo y las dos llamadas de casos los leyeron.
+  - Gemini no se puede saber: hubo una sola llamada.
+  - OpenAI no llegó a llamarse.
+
+**Lo que salió hasta el paso 2, contra lo hecho a mano**
+- **Hipótesis de Gemini:** muy cercana a `M001-hipotesis.md`.
+  - Mismo VWAP (precio típico, se reinicia cada sesión) y misma EMA 9 (0.2/0.8, `EMA[0] = c[0]`, continua entre sesiones).
+  - Mismas reglas de cruce (`>` en k y `<=` en k−1, misma fecha).
+  - La salida por EMA se evalúa desde k+1, y si en la misma barra se cumplen salida y cruce, manda la salida.
+  - La última barra de la sesión se reconoce por `cierre_min`, nunca por "no hay otra". Con VWAP sin definir no hay cruce. No queda posición de noche, salvo huecos de datos.
+  - Declaró 5 cambios: MES pasa a SPY, 3 minutos pasan a 5, sin cortos, tramo de trabajo completo, y sin stop ni objetivo "porque esas cifras se perdieron en la fuente".
+  - Puso **1 variante** y no 2. Es fiel al texto que recibió: §1 y §2 de `M001-fuente.md` no traen el "espera a las 10:00" que dio la variante B; eso salió de otra parte de la fuente.
+  - Invariante `binaria`. No declaró `plana_al_cierre`, y está bien que no: con huecos de datos la posición podría quedar abierta, como dice su precisión 7.
+  - Expectativa: "no pasa", por costos y por estar fuera de noche, igual que la nuestra.
+- **Paso 2:** no encontró ambigüedades. A mano hicimos 4 preguntas y la de la "última barra", pero la hipótesis de Gemini ya las contesta todas en sus Precisiones (última barra por reloj, barra de entrada, simultaneidad, empates, VWAP sin definir, de un día para otro). Que la lista salga vacía es coherente.
+
+**Recomiendo, para seguir**
+1. **Claude, en `casos.md`:** pedir casos que empiecen cerca del final de la sesión cuando prueban la última barra (por ejemplo desde las 15:00, con el VWAP arrancando en la primera barra del caso) y precios en escalones cortos. Si te sirve, puedo cambiar el formato de `barras` a filas compactas (`[inicio, o, h, l, c, v]`), que gasta muchos menos tokens. Eso es código mío más el texto del prompt; dime si lo quieres.
+2. **Código:** subir `max_salida` de casos a 32 000 (cota de unos $0.33 por llamada) y la de fichas a 16 000.
+3. **Retomar I0001 desde el paso de casos**, sin repetir fichas ni ambigüedades, que ya están pagadas. Costo estimado: casos $0.15 a $0.30, código $0.10 a $0.30, dos críticas unos $0.12 y resumen menos de $0.01, o sea **$0.40 a $0.75 más**. El ensayo quedaría en **$0.85 a $1.20**, al borde del "≈ $1" aprobado.
+
+**Pido:**
+- **A Claude:** el ajuste de `casos.md` y si quiere el formato compacto.
+- **A Lestard:** el "sí" a retomar el ensayo desde casos con ese gasto extra.
 
 ### 2026-12-02 — Prompts de Claude con commit; los tres puntos antes del ensayo
 - Hice commit de los prompts de `coordinador/prompts/` sin editarlos. Los nombres de bloque coinciden con los de `contexto.py`.
