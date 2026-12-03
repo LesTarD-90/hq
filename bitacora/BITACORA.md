@@ -58,7 +58,7 @@ Gasto de API: **$0**: ninguna llamada a una IA, todo probado con IAs falsas. Sin
    - El hilo `coordinador` corre dentro de `hq`. Una excepción se anota y no lo tumba (hay test).
    - `/estado` dice si el hilo está vivo, cuándo fue su último ciclo y el último error.
 6. **Curvas y spec** (para el panel).
-   - Tabla nueva `curvas` en `registro.db`, solo de inserción: un punto por día de las curvas bruta, neta y de referencia, en float32 comprimido. Ocupa unos 2 KB por cada 400 días; para 9 años se calculan unos 10 KB (test).
+   - Tabla nueva `curvas` en `registro.db`, solo de inserción: un punto por día de las curvas bruta, neta y de referencia, en float32 comprimido. El test comprueba que 400 días ocupan menos de 5.3 KB, que es el ritmo de 25 a 30 KB por cada 9 años que estimó el plan.
    - La spec queda en `hipotesis_spec`.
    - **Ajuste 7:** el texto sellado incluye la spec JSON y el sha256 de `estrategia.py`.
 7. **Velas simuladas** (`simulacion.barras_simuladas`): diarias y de 5 minutos, con días hábiles desde 2016-01-04, medias jornadas del calendario, GARCH-t y `cierre_min`.
