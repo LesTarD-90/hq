@@ -319,6 +319,22 @@ def test_veredicto_decidido_por_lestard_juego_c():
     assert c["no_pasa"]["p_mejor_que_referencia_menor_que"] == 0.4
 
 
+def test_pbo_informativo_no_decide():
+    """F3-09 (decisión de Lestard, 2026-12-02): el PBO se muestra pero no entra en el veredicto."""
+    from motor import veredicto
+    c = veredicto.leer()
+    assert "pbo_maximo" not in c["criterios"] and "pbo_mayor_que" not in c["no_pasa"]
+    assert c["informativo"]["pbo"] is True
+    ev = lambda inf, pbo: veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=0.0001, pbo=pbo)
+    for pbo in (None, 0.0, 0.5, 0.99):
+        v = ev(_inf(), pbo)
+        assert v["estado_que_daria"] == "pasa" and v["motivos_no_pasa"] == []
+        assert all(x["criterio"] != "pbo" for x in v["criterios"])
+        assert v["informativo"]["pbo"] == (None if pbo is None else round(pbo, 3))
+    assert ev(_inf(p_mejor=0.6), 0.99)["estado_que_daria"] == "más datos"
+    assert ev(_inf(p_mejor=0.3), 0.0)["estado_que_daria"] == "no pasa"
+
+
 def test_presupuesto_de_intentos():
     assert registro.presupuesto(8.89) > registro.presupuesto(5.0) > registro.presupuesto(2.5) >= 1
     assert metricas.anios_minimos(registro.presupuesto(8.89), 1.0) <= 8.89 < metricas.anios_minimos(registro.presupuesto(8.89) + 1, 1.0)
@@ -447,7 +463,8 @@ def test_lote_misma_n_y_no_depende_del_orden(tmp_path):
         assert c["lote"]["n_intentos"] == 3 and c["intentos_en_conjunto"] == 3
     c = next(iter(salida[0].values()))
     nombres = [x["criterio"] for x in c["veredicto"]["criterios"]]
-    assert "pbo" in nombres and c["lote"]["pbo"]["particiones"] == 252
+    assert "pbo" not in nombres and c["lote"]["pbo"]["particiones"] == 252      # F3-09: informativo
+    assert c["veredicto"]["informativo"]["pbo"] == round(c["lote"]["pbo"]["pbo"], 3)
     sh = next(x for x in c["veredicto"]["criterios"] if x["criterio"] == "sharpe_neto")
     assert "walk-forward" in sh["umbral"] and sh["valor"] == round(c["lote"]["walk_forward"]["sharpe"], 3)
 

@@ -10,7 +10,6 @@ criterios:
   ic95_sharpe_bajo_minimo: 0.0       # extremo bajo del IC 95 % del Sharpe (bootstrap de bloques)
   costo_equilibrio_multiplo: 3       # costo de equilibrio >= 3 × costo estimado por unidad (ficha 60)
   sharpe_meta_anual: 1.0             # para Y_min = (M_N / meta)^2: años de datos necesarios (ficha 58)
-  pbo_maximo: 0.2                    # con varias versiones (ficha 58)
   # Comparación PAREADA con comprar y mantener el mismo símbolo (mismas fechas en el bootstrap):
   p_mejor_que_referencia_minimo: 0.75   # juego C
 
@@ -20,7 +19,14 @@ no_pasa:                             # cualquiera de estos
   sharpe_neto_no_positivo: true
   costo_equilibrio_menor_que_costo: true   # pierde dinero con los costos estimados
   p_mejor_que_referencia_menor_que: 0.4    # bastante probable que tener el ETF sea mejor (juego C)
-  pbo_mayor_que: 0.5
+
+# PBO (CSCV, ficha 58): se calcula y se muestra en cada informe con varias variantes, pero NO entra
+# ni en "pasa" ni en "no pasa". DECISIÓN DE LESTARD (2026-12-02, BIBLIA 1.2 §6), por la medición de
+# la F3-08 (bitacora/F3-08-medicion-pbo.json): con variantes parecidas ronda 0.5 aunque la estrategia
+# sea buena, y no añadía protección contra estrategias sin ventaja.
+informativo:
+  pbo: true
+
 estados: >-
   "pasa": cumple TODOS los criterios de arriba; puede pedir una apertura del tramo reservado.
   "no pasa": mira el futuro o cae en cualquiera de las condiciones de no_pasa; se archiva.

@@ -38,7 +38,8 @@ def umbrales() -> dict:
             "sharpe_meta_anual": c["sharpe_meta_anual"], "dsr_no_pasa": np_["dsr_menor_que"],
             "p_mejor_minimo": c["p_mejor_que_referencia_minimo"],
             "p_mejor_no_pasa": np_["p_mejor_que_referencia_menor_que"],
-            "pbo_maximo": c["pbo_maximo"], "pbo_no_pasa": np_["pbo_mayor_que"]}
+            # Umbrales del PBO que regían en la F3-08; desde la F3-09 el PBO es informativo.
+            "pbo_maximo": 0.2, "pbo_no_pasa": 0.5}
 
 
 def iguales(rng, k: int, sr: float):

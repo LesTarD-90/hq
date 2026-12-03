@@ -1,5 +1,7 @@
 """Veredicto (F3-01 paso 6, F3-06): calcula cada criterio de config/veredicto.yaml y el estado que
-daría ("pasa", "más datos" o "no pasa"). Con `activo: false` no aplica nada: lo decide Lestard."""
+daría ("pasa", "más datos" o "no pasa"). Con `activo: false` no aplica nada: lo decide Lestard.
+
+F3-09: el PBO va en "informativo" y no entra en el estado (decisión de Lestard del 2026-12-02)."""
 
 from __future__ import annotations
 
@@ -42,8 +44,6 @@ def evaluar(inf: dict, *, n_intentos: int, sd_sharpes: float | None, costo_unida
          ceq >= c["costo_equilibrio_multiplo"] * costo_unidad),
         ("anios", round(res["anios"], 2), f">= Y_min {ymin:.2f}", res["anios"] >= ymin),
     ]
-    if pbo is not None:
-        pasa.append(("pbo", round(pbo, 3), f"<= {c['pbo_maximo']}", pbo <= c["pbo_maximo"]))
     if p_mejor is not None:
         pasa.append(("p_mejor_que_comprar_y_mantener", round(p_mejor, 3), f">= {c['p_mejor_que_referencia_minimo']}",
                      p_mejor >= c["p_mejor_que_referencia_minimo"]))
@@ -58,11 +58,11 @@ def evaluar(inf: dict, *, n_intentos: int, sd_sharpes: float | None, costo_unida
         motivos_no.append("pierde con los costos estimados")
     if p_mejor is not None and p_mejor < np_["p_mejor_que_referencia_menor_que"]:
         motivos_no.append(f"P(mejor que comprar y mantener) {p_mejor:.2f} < {np_['p_mejor_que_referencia_menor_que']}")
-    if pbo is not None and pbo > np_["pbo_mayor_que"]:
-        motivos_no.append(f"PBO {pbo:.2f} > {np_['pbo_mayor_que']}")
     criterios = [{"criterio": n, "valor": v, "umbral": u, "cumple": bool(ok)} for n, v, u, ok in pasa]
     estado = "no pasa" if motivos_no else ("pasa" if all(x["cumple"] for x in criterios) else "más datos")
     return {"estado_que_daria": estado, "aplicado": bool(cfg.get("activo")),
             "veredicto": estado if cfg.get("activo") else "sin activar (los umbrales los decide Lestard)",
             "criterios": criterios, "motivos_no_pasa": motivos_no, "vara_dsr": d["vara"],
-            "caida": inf.get("caida"), "frente_a_comprar_y_mantener": ref}
+            "caida": inf.get("caida"), "frente_a_comprar_y_mantener": ref,
+            # F3-09: el PBO se muestra y no decide (decisión de Lestard del 2026-12-02).
+            "informativo": {"pbo": round(pbo, 3) if pbo is not None else None}}
