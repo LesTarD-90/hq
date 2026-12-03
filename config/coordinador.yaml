@@ -1,0 +1,52 @@
+# Coordinador (F4-01). Programa de pasos fijos: las IAs no conversan entre ellas ni dan veredictos.
+# Decisiones de Lestard del 2026-12-02: tope de $1 por idea y $3 por día; "la noche" = día de Nueva
+# York; 5 intentos por conjunto y 15 en total por noche; máximo 3 variantes por hipótesis
+# (BIBLIA 1.2 §4). Cambiar estas cifras es decisión de Lestard.
+
+papeles:                       # quién hace cada paso (solo modelos con estado aprobado en precios.yaml)
+  fichas:          {proveedor: gemini,    modelo: gemini-4-hydrogen, max_salida: 8000}
+  ambiguedades:    {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 3000}
+  casos:           {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 6000}
+  codigo:          {proveedor: anthropic, modelo: claude-sonnet-5-5, max_salida: 8000}
+  critica_openai:  {proveedor: openai,    modelo: gpt-6.2-sol,       max_salida: 6000}
+  critica_gemini:  {proveedor: gemini,    modelo: gemini-4-hydrogen, max_salida: 6000}
+  resumen:         {proveedor: anthropic, modelo: claude-haiku-5-5,  max_salida: 1500}
+
+topes:
+  por_idea_usd: 1.00
+  por_dia_usd: 3.00
+  seguir_extra_usd: 1.00       # /seguir N sube una vez el tope de esa idea
+  aviso_fraccion: 0.8
+
+intentos:                      # por "noche" = día de Nueva York
+  por_conjunto: 5
+  total: 15
+  variantes_max: 3
+
+aprobacion:
+  modo_inicial: normal         # normal: idea de Lestard sigue sola, idea de IA espera /si.
+                               # confirmar_todas: además, toda idea espera /si antes de sellar.
+  espera_confirmacion_min: 15  # "así la entendí": /no la cancela, /si la lanza ya
+
+reintentos:
+  ia_esperas_s: [60, 600]      # si una IA no responde: dos reintentos
+  arreglos_codigo: 3
+  vueltas_fichas: 1            # vueltas al paso 1 por ambigüedades
+  vueltas_esquema: 1           # vueltas cuando la respuesta no cumple el esquema
+
+largos:
+  idea_max: 3500               # caracteres
+  fichas_curso_max: 12000
+  fichas_curso_resultados: 8
+
+casos:
+  minimo: 4
+  maximo: 8
+  barras_min: 10
+  barras_max: 200
+
+simulado:                      # datos simulados de las comprobaciones (no son datos reales)
+  sesiones_1Day: 1000
+  sesiones_5Min: 120
+  cortes_truncamiento: 20
+  semilla: 20261202

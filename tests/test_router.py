@@ -165,3 +165,33 @@ def test_cota_cubre_la_prueba_real_del_29_nov():
     real = precios.costo(p, Uso(entrada=14, cache_escritura=6664, salida=4))
     assert real == pytest.approx(0.016728, abs=1e-6)
     assert cota >= real
+
+
+def test_topes_extra_por_idea_y_por_dia(entorno, monkeypatch):
+    """F4-01: tope propio por grupo de tareas, en la misma transacción que el del mes."""
+    conn, _, kw = entorno
+    conn.execute("INSERT INTO llamadas (ts_utc, mes_ny, proveedor, modelo, tarea, estado, costo_usd) "
+                 "VALUES ('2026-12-02T10:00:00+00:00', ?, 'openai', 'm', 'coord:I0001:fichas:1', 'ok', 0.95)",
+                 (gasto.mes_ny(),))
+    conn.execute("INSERT INTO llamadas (ts_utc, mes_ny, proveedor, modelo, tarea, estado, costo_usd) "
+                 "VALUES ('2026-12-01T10:00:00+00:00', ?, 'openai', 'm', 'coord:I0002:fichas:1', 'ok', 2.5)",
+                 (gasto.mes_ny(),))
+    conn.commit()
+    llamado = []
+    monkeypatch.setitem(router.LLAMADORES, "openai", lambda *a: llamado.append(1))
+    idea = {"nombre": "idea I0001", "prefijo": "coord:I0001:", "tope": 1.0}
+    with pytest.raises(router.TopeTarea) as e:
+        router.pedir("coord:I0001:codigo:1", "openai", "gpt-6.2-sol", "x" * 2000, max_salida=8000,
+                     topes_extra=[idea], **kw)
+    assert e.value.nombre == "idea I0001" and llamado == []
+    assert isinstance(e.value, router.TopeAlcanzado)
+    # Otra idea cabe; el tope del día solo cuenta desde `desde_utc` (la de ayer no suma).
+    dia = {"nombre": "día", "prefijo": "coord:", "tope": 3.0, "desde_utc": "2026-12-02T05:00:00+00:00"}
+    monkeypatch.setitem(router.LLAMADORES, "openai", lambda *a: ("ok", Uso(entrada=10, salida=10)))
+    router.pedir("coord:I0003:fichas:1", "openai", "gpt-6.2-sol", "hola", max_salida=100,
+                 topes_extra=[{"nombre": "idea I0003", "prefijo": "coord:I0003:", "tope": 1.0}, dia], **kw)
+    dia["tope"] = 0.96
+    with pytest.raises(router.TopeTarea) as e:
+        router.pedir("coord:I0003:fichas:2", "openai", "gpt-6.2-sol", "hola", max_salida=2000,
+                     topes_extra=[dia], **kw)
+    assert e.value.nombre == "día"

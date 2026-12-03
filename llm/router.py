@@ -39,6 +39,14 @@ class TopeAlcanzado(Exception):
     pass
 
 
+class TopeTarea(TopeAlcanzado):
+    """Un tope propio de un grupo de llamadas (por idea o por día del Coordinador, F4-01)."""
+
+    def __init__(self, msg: str, nombre: str):
+        super().__init__(msg)
+        self.nombre = nombre
+
+
 class ErrorProveedor(Exception):
     pass
 
@@ -163,10 +171,13 @@ LLAMADORES: dict[str, Callable] = {"anthropic": _anthropic, "openai": _openai, "
 def pedir(tarea: str, proveedor: str, modelo: str, prompt: str, prefijo_fijo: str | None = None,
           max_salida: int = MAX_SALIDA_POR_DEFECTO, usar_reserva: bool = False,
           extra: dict | None = None, db=None, tabla_precios: dict | None = None, presupuesto: dict | None = None,
-          sec: dict | None = None) -> Respuesta:
+          sec: dict | None = None, topes_extra: list[dict] | None = None) -> Respuesta:
     """Hace una llamada a una IA respetando los topes.
     usar_reserva=True solo gasta lo que Lestard habilitó con /reserva para ese proveedor.
-    extra: argumentos adicionales para el SDK (p. ej. el esfuerzo de razonamiento)."""
+    extra: argumentos adicionales para el SDK (p. ej. el esfuerzo de razonamiento).
+    topes_extra (F4-01): [{"nombre", "prefijo", "tope", "desde_utc"?}]. Suma lo gastado y reservado por
+    las llamadas cuya `tarea` empieza por `prefijo` (desde `desde_utc`, si viene) y bloquea, en la misma
+    transacción que el tope del mes, si con el máximo de esta llamada pasaría `tope`."""
     if proveedor not in PROVEEDORES:
         raise ValueError(f"proveedor desconocido: {proveedor}")
     tabla_precios = tabla_precios or precios.leer()
@@ -186,7 +197,7 @@ def pedir(tarea: str, proveedor: str, modelo: str, prompt: str, prefijo_fijo: st
         bloqueo = gasto.modelos_bloqueados(conn).get((proveedor, modelo))
         if bloqueo:
             raise ValueError(f"{proveedor}/{modelo} está bloqueado: {bloqueo}")
-        id_llamada = _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto)
+        id_llamada = _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto, topes_extra)
         llave = (sec if sec is not None else secretos.leer(obligatorias=())).get(LLAVE[proveedor])
         if not llave:
             _cerrar_llamada(conn, id_llamada, "error", Uso(), 0.0, "falta la llave en secrets/.env")
@@ -211,7 +222,7 @@ def pedir_lote(*args, **kwargs):
     raise NotImplementedError("los lotes llegan en la fase 4")
 
 
-def _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto) -> int:
+def _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto, topes_extra=None) -> int:
     ahora = datetime.now(timezone.utc)
     mes = gasto.mes_ny(ahora)
     conn.execute("BEGIN IMMEDIATE")
@@ -224,6 +235,19 @@ def _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto) -
             usado = gasto.gasto_mes(conn, mes).get(proveedor, 0.0)
             tope, nombre = presupuesto["topes"][proveedor], proveedor
         bloqueada = usado + cota > tope
+        tope_extra = None
+        if not bloqueada:
+            for t in topes_extra or []:
+                q = "SELECT COALESCE(SUM(costo_usd), 0) FROM llamadas WHERE substr(tarea, 1, ?) = ?"
+                args = [len(t["prefijo"]), t["prefijo"]]
+                if t.get("desde_utc"):
+                    q += " AND ts_utc >= ?"
+                    args.append(t["desde_utc"])
+                usado_t = conn.execute(q, args).fetchone()[0]
+                if usado_t + cota > float(t["tope"]):
+                    bloqueada, tope_extra = True, t
+                    usado, tope, nombre = usado_t, float(t["tope"]), t["nombre"]
+                    break
         cur = conn.execute(
             "INSERT INTO llamadas (ts_utc, mes_ny, proveedor, modelo, tarea, estado, "
             "costo_estimado_usd, costo_usd, usa_reserva, detalle) VALUES (?,?,?,?,?,?,?,?,?,?)",
@@ -236,7 +260,10 @@ def _reservar(conn, tarea, proveedor, modelo, cota, usar_reserva, presupuesto) -
         conn.execute("ROLLBACK")
         raise
     if bloqueada:
-        raise TopeAlcanzado(f"{nombre}: ${usado:.4f} + estimado ${cota:.4f} pasaría el tope de ${tope:.2f}")
+        msg = f"{nombre}: ${usado:.4f} + estimado ${cota:.4f} pasaría el tope de ${tope:.2f}"
+        if tope_extra:
+            raise TopeTarea(msg, tope_extra["nombre"])
+        raise TopeAlcanzado(msg)
     return cur.lastrowid
 
 

@@ -63,6 +63,16 @@ CREATE TRIGGER IF NOT EXISTS corridas_hipotesis_sellada BEFORE INSERT ON corrida
 WHEN (SELECT COUNT(*) FROM hipotesis WHERE id = NEW.hipotesis_id) = 0
 BEGIN SELECT RAISE(ABORT, 'la hipótesis debe estar sellada antes de correr'); END;
 
+-- F4-01 (ajuste 6 de Claude): una variante de una hipótesis no puede tener más de una corrida
+-- terminada (ok o rechazada) ni en curso en el tramo de trabajo de un mismo conjunto, pase lo que
+-- pase con reinicios y reintentos. Una corrida que quedó en curso por una caída se cierra como
+-- 'error' (no cuenta como intento) y entonces se puede volver a correr.
+CREATE TRIGGER IF NOT EXISTS corridas_un_intento_por_variante BEFORE INSERT ON corridas
+WHEN NEW.tramo = 'trabajo' AND EXISTS (
+    SELECT 1 FROM corridas WHERE hipotesis_id = NEW.hipotesis_id AND conjunto = NEW.conjunto
+    AND tramo = 'trabajo' AND parametros = NEW.parametros AND estado IN ('ok', 'rechazada', 'en_curso'))
+BEGIN SELECT RAISE(ABORT, 'esta variante ya tiene una corrida en el tramo de trabajo'); END;
+
 CREATE TABLE IF NOT EXISTS aperturas (
     id INTEGER PRIMARY KEY,
     hipotesis_id TEXT NOT NULL UNIQUE REFERENCES hipotesis(id),
@@ -154,6 +164,30 @@ def cerrar(con, corrida_id: int, estado: str, resultado: dict, duracion_s: float
     with con:
         con.execute("UPDATE corridas SET estado=?, resultado=?, fin_utc=?, duracion_s=? WHERE id=?",
                     (estado, json.dumps(resultado, sort_keys=True, default=float), _ahora(), duracion_s, corrida_id))
+
+
+def cerrar_colgadas(con, hipotesis_id: str, motivo: str = "HQ se reinició a mitad de la corrida") -> list[int]:
+    """Cierra como 'error' las corridas que quedaron en curso (no cuentan como intentos)."""
+    ids = [r[0] for r in con.execute("SELECT id FROM corridas WHERE hipotesis_id=? AND estado='en_curso'",
+                                     (hipotesis_id,))]
+    for cid in ids:
+        cerrar(con, cid, "error", {"motivo": motivo}, 0.0)
+    return ids
+
+
+def corridas_de(con, hipotesis_id: str, tramo: str = "trabajo") -> list[dict]:
+    return [{"id": i, "parametros": json.loads(p), "estado": e, "conjunto": c, "inicio_utc": t,
+             "resultado": json.loads(r) if r else None}
+            for i, p, e, c, t, r in con.execute(
+                "SELECT id, parametros, estado, conjunto, inicio_utc, resultado FROM corridas"
+                " WHERE hipotesis_id=? AND tramo=? ORDER BY id", (hipotesis_id, tramo))]
+
+
+def intentos_desde(con, desde_utc: str, hasta_utc: str) -> dict[str, int]:
+    """Variantes empezadas en el tramo de trabajo en [desde, hasta), por conjunto (tope nocturno)."""
+    return {c: n for c, n in con.execute(
+        "SELECT conjunto, COUNT(*) FROM corridas WHERE tramo='trabajo' AND estado != 'error'"
+        " AND inicio_utc >= ? AND inicio_utc < ? GROUP BY conjunto", (desde_utc, hasta_utc))}
 
 
 def intentos(con, conjunto: str) -> int:

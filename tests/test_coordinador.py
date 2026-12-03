@@ -1,0 +1,463 @@
+"""Coordinador (F4-01) con IAs falsas: sin red, sin gasto y sin datos reales.
+
+El código "de IA" de estos tests es texto fijo escrito aquí, y corre con el ejecutor local solo
+porque los datos son simulados; en producción todo código de IA va a hq-caja.
+"""
+import json
+import sqlite3
+from dataclasses import replace
+from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
+from zoneinfo import ZoneInfo
+
+import numpy as np
+import pytest
+
+from coordinador import comprobaciones, esquemas, estado
+from coordinador.pasos import Coordinador, leer_config
+from llm import router
+from motor import corrida, registro, simulacion
+
+NY = ZoneInfo("America/New_York")
+DISP = {"1Day": {"SPY", "QQQ"}, "5Min": {"SPY"}}
+
+ESTRATEGIA = '''import numpy as np
+
+
+def posiciones(barras, params):
+    n = int(params.get("dias", 3))
+    c = np.asarray(barras.c, dtype=float)
+    w = np.zeros(len(c))
+    if len(c) >= n:
+        media = np.convolve(c, np.ones(n) / n, mode="valid")
+        w[n - 1:] = (c[n - 1:] > media).astype(float)
+    return w
+'''
+MALA = ESTRATEGIA.replace("> media", "< media")
+FUTURO = ESTRATEGIA.replace("return w", "return np.r_[w[1:], 0.0] if len(w) else w")
+
+SPEC = {"titulo": "Cierre sobre su media", "tipo": "ventaja", "instrumentos": ["SPY"], "marco": "1Day",
+        "indicadores": [{"nombre": "media simple", "parametros": {"dias": 3}}],
+        "reglas": {"entrada": ["Invertido si el cierre está sobre la media de 'dias' cierres."],
+                   "salida": ["Fuera si el cierre está en o bajo esa media."], "precisiones": []},
+        "variantes": [{"dias": 3}, {"dias": 5}], "posicion": {"minimo": 0, "maximo": 1},
+        "invariantes": [{"tipo": "binaria"}], "stop": False,
+        "cambios": ["Pasé de MES a SPY porque no hay datos de futuros."],
+        "horizonte": "días", "expectativa": "Sin ventaja después de costos.", "no_se_puede": None}
+
+
+def _fichas(spec=SPEC):
+    return ("=== FUENTE ===\n# Fuente\n1. Qué afirma: algo.\n=== HIPOTESIS ===\n# Hipótesis\n## Patrón\nx\n"
+            "=== SPEC ===\n" + json.dumps(spec))
+
+
+def _dias(n, desde="2021-03-01"):
+    out, d = [], datetime.fromisoformat(desde)
+    while len(out) < n:
+        if d.weekday() < 5:
+            out.append(datetime(d.year, d.month, d.day, tzinfo=NY).isoformat())
+        d += timedelta(days=1)
+    return out
+
+
+def _caso(nombre, regla, variante, cierres):
+    n = len(cierres)
+    k = SPEC["variantes"][variante]["dias"]
+    c = np.asarray(cierres, float)
+    media = np.convolve(c, np.ones(k) / k, mode="valid")
+    w = np.zeros(n)
+    w[k - 1:] = (c[k - 1:] > media).astype(float)
+    return {"nombre": nombre, "regla": regla, "variante": variante,
+            "barras": {"inicio": _dias(n), "o": list(c), "h": list(c + 1), "l": list(c - 1), "c": list(c),
+                       "v": [1000] * n},
+            "esperado": [{"barra": i, "posicion": float(w[i])} for i in range(k - 1, n)]}
+
+
+def _casos():
+    sube = list(np.linspace(100, 112, 13))
+    baja = list(np.linspace(112, 100, 13))
+    zz = [100, 103, 101, 104, 102, 106, 103, 108, 104, 109, 105, 110]
+    return {"casos": [_caso("sube", "entrada:1", 0, sube), _caso("baja", "salida:1", 0, baja),
+                      _caso("zigzag v0", "entrada:1", 0, zz), _caso("zigzag v1", "salida:1", 1, zz)]}
+
+
+CRITICA = json.dumps({"hallazgos": [{"archivo": "estrategia.py", "linea": 7, "que": "nada grave",
+                                     "por_que": "estilo", "afecta": "no afecta"}], "texto": "bien"})
+RESUMEN = "{{veredicto}}: la estrategia se probó en {{instrumento}}. Motivos: {{motivos}}. Sharpe {{sharpe_neto}}."
+
+
+class IAFalsa:
+    def __init__(self, **resp):
+        self.resp = {"fichas": [_fichas()], "ambiguedades": [json.dumps({"ambiguedades": [], "mira_el_futuro": [],
+                                                                          "avisos": []})],
+                     "casos": [json.dumps(_casos())], "codigo": ["```python\n" + ESTRATEGIA + "```"],
+                     "critica_openai": [CRITICA], "critica_gemini": [CRITICA], "resumen": [RESUMEN]}
+        self.resp.update(resp)
+        self.llamadas = []
+
+    def __call__(self, papel, prompt, prefijo, tarea, topes):
+        self.llamadas.append({"papel": papel, "prompt": prompt, "prefijo": prefijo, "tarea": tarea, "topes": topes})
+        lista = self.resp[papel]
+        r = lista.pop(0) if len(lista) > 1 else lista[0]
+        if isinstance(r, BaseException):
+            raise r
+        return SimpleNamespace(texto=r, costo_usd=0.01, id_llamada=len(self.llamadas))
+
+
+class Reloj:
+    def __init__(self):
+        self.t = datetime.now(timezone.utc)          # el registro anota sus horas con el reloj real
+
+    def __call__(self):
+        return self.t
+
+    def mas(self, **kw):
+        self.t += timedelta(**kw)
+
+
+def _cargar(simbolo, marco):
+    b = simulacion.barras_simuladas(marco, 400, 5, simbolo=simbolo)
+    return replace(b, fuente="lab_velas")
+
+
+@pytest.fixture
+def entorno(tmp_path, monkeypatch):
+    # Datos simulados y código fijo de este archivo: el ejecutor local hace de caja.
+    monkeypatch.setattr(corrida, "ejecutor_caja", corrida.ejecutor_local)
+    pr = tmp_path / "prompts"
+    pr.mkdir()
+    for n in ("comun", "fichas", "ambiguedades", "casos", "codigo", "critica", "resumen"):
+        (pr / f"{n}.md").write_text(f"Prompt de prueba: {n}.")
+    avisos = []
+    reloj = Reloj()
+
+    def hacer(ia, ejecutor=None, cfg=None):
+        ejecutor = ejecutor or corrida.ejecutor_local
+        return Coordinador(con=estado.abrir(tmp_path / "coord.db"), reg=registro.abrir(tmp_path / "reg.db"),
+                           ia=ia, ejecutor=ejecutor, avisar=avisos.append, cfg=cfg or leer_config(), prompts=pr,
+                           carpeta_ideas=tmp_path / "ideas", carpeta_hipotesis=tmp_path / "hipotesis",
+                           reg_ensayo=registro.abrir(tmp_path / "ensayo.db"), disponibles=DISP,
+                           cargar_barras=_cargar, buscar_fichas=lambda w, limite=8: [], reloj=reloj)
+    return SimpleNamespace(hacer=hacer, avisos=avisos, reloj=reloj, tmp=tmp_path)
+
+
+def _hasta_confirmar(e, c, iid):
+    i = c.correr_idea(iid)
+    assert i["estado"] == "esperando_confirmacion", i
+    assert any("así entendí" in a and "Pasé de MES a SPY" in a and "Gasta 2 intento(s)" in a for a in e.avisos)
+    return i
+
+
+def test_recorrido_completo_con_aviso_antes_de_gastar(entorno):
+    ia = IAFalsa()
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "Comprar SPY cuando cierra sobre su media de 3 días.")
+    _hasta_confirmar(entorno, c, iid)
+    assert registro.corridas_de(c.reg, "H0001") == []                 # nada sellado ni corrido todavía
+    c.correr_idea(iid)
+    assert estado.idea(c.con, iid)["estado"] == "esperando_confirmacion"   # no pasaron los 15 min
+    entorno.reloj.mas(minutes=16)
+    i = c.correr_idea(iid)
+    assert i["estado"] == "terminada" and i["hipotesis_id"] == "H0001" and not i["en_revision"]
+    cs = registro.corridas_de(c.reg, "H0001")
+    assert [x["estado"] for x in cs] == ["ok", "ok"] and {x["conjunto"].split(":")[-1] for x in cs} == {"SPY/1Day"}
+    sellado = c.reg.execute("SELECT texto, autor FROM hipotesis WHERE id='H0001'").fetchone()
+    assert '"variantes"' in sellado[0] and "sha256 de estrategia.py" in sellado[0]      # la spec va sellada
+    assert json.loads(c.con.execute("SELECT spec FROM hipotesis_spec").fetchone()[0])["variantes"] == SPEC["variantes"]
+    final = entorno.avisos[-1]
+    assert final.startswith("HQ · I0001 · H0001") and "Reglas del negocio que no cumple" in final
+    assert "mismo modelo" in final
+    assert (entorno.tmp / "hipotesis" / "H0001" / "resumen.md").exists()
+    # Los números del resumen los pone HQ, no la IA.
+    assert "{{" not in (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
+    # Qué vio cada IA: la que programa no ve resultados; las críticas no se ven entre sí.
+    pr = {l["papel"]: l["prompt"] for l in ia.llamadas}
+    assert "informe" not in pr["codigo"] and "Sharpe" not in pr["codigo"]
+    assert "critica-gemini" not in pr["critica_openai"] and "nada grave" not in pr["critica_gemini"]
+    assert all(l["tarea"].startswith(f"coord:{iid}:") for l in ia.llamadas)
+    assert {t["nombre"] for t in ia.llamadas[0]["topes"]} == {f"idea {iid}", "día del Coordinador"}
+    assert len({l["prefijo"] for l in ia.llamadas}) == 1                  # prefijo fijo para la caché
+    pasos = c.con.execute("SELECT paso FROM pasos WHERE idea_id=? AND estado='ok'", (iid,)).fetchall()
+    assert {p[0] for p in pasos} >= {"fichas", "casos", "codigo", "comprobaciones", "sello", "corrida", "salida"}
+
+
+def test_no_cancela_sin_gastar_y_si_lanza_ya(entorno):
+    c = entorno.hacer(IAFalsa())
+    a = estado.nueva_idea(c.con, "idea a")
+    _hasta_confirmar(entorno, c, a)
+    assert "cancelada" in c.cmd_no(["1"])
+    assert estado.idea(c.con, a)["estado"] == "cancelada" and registro.corridas_de(c.reg, "H0001") == []
+    b = estado.nueva_idea(c.con, "idea b")
+    c.correr_idea(b)
+    assert "sale ya" in c.cmd_si(["2"])
+    assert c.correr_idea(b)["estado"] == "terminada"
+
+
+def test_modo_confirmar_todas_espera_el_si(entorno):
+    c = entorno.hacer(IAFalsa())
+    assert "cambiado" in c.cmd_modo(["confirmar_todas"])
+    iid = estado.nueva_idea(c.con, "idea")
+    c.correr_idea(iid)
+    entorno.reloj.mas(hours=5)
+    assert c.correr_idea(iid)["estado"] == "esperando_confirmacion"
+    c.cmd_si([iid])
+    assert c.correr_idea(iid)["estado"] == "terminada"
+
+
+def test_idea_de_ia_espera_aprobacion(entorno):
+    c = entorno.hacer(IAFalsa())
+    iid = estado.nueva_idea(c.con, "propuesta", origen="ia")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "esperando_aprobacion" and i["paso"] == "aprobacion"
+    assert any("una IA propone" in a for a in entorno.avisos)
+    assert "aprobada" in c.cmd_si(["1"])
+    assert c.correr_idea(iid)["estado"] == "esperando_confirmacion"
+
+
+def test_codigo_que_no_pasa_los_casos_no_se_sella(entorno):
+    ia = IAFalsa(codigo=["```python\n" + MALA + "```"])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "fallo_tecnico" and i["arreglos"] == 3 and i["hipotesis_id"] is None
+    assert sum(l["papel"] == "codigo" for l in ia.llamadas) == 4          # 1 + 3 arreglos
+    assert "Tu código falló así" in [l for l in ia.llamadas if l["papel"] == "codigo"][-1]["prompt"]
+    assert "lectura de quien escribió los casos" in entorno.avisos[-1]
+    assert c.reg.execute("SELECT COUNT(*) FROM hipotesis").fetchone()[0] == 0
+
+
+def test_codigo_que_mira_el_futuro_vuelve_a_arreglo(entorno):
+    ia = IAFalsa(codigo=["```python\n" + FUTURO + "```", "```python\n" + ESTRATEGIA + "```"])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    assert c.correr_idea(iid)["estado"] == "esperando_confirmacion"
+    fallos = json.loads((entorno.tmp / "ideas" / iid / "fallos.json").read_text())
+    assert any(f.get("comprobacion") == "truncamiento" for f in fallos)
+
+
+def test_ambiguedades_una_vuelta_y_luego_lestard(entorno):
+    amb = json.dumps({"ambiguedades": [{"regla": "entrada", "pregunta": "¿y la última barra?",
+                                        "lecturas": ["entra", "no entra"]}], "mira_el_futuro": [], "avisos": []})
+    ia = IAFalsa(ambiguedades=[amb])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "necesita_lestard" and i["vueltas_fichas"] == 1
+    assert sum(l["papel"] == "fichas" for l in ia.llamadas) == 2
+    assert "ambiguedades_a_corregir" in [l for l in ia.llamadas if l["papel"] == "fichas"][1]["prompt"]
+    assert "¿y la última barra?" in entorno.avisos[-1]
+
+
+def test_fuera_de_esquema_una_vuelta(entorno):
+    ia = IAFalsa(fichas=["no sé", _fichas()])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    assert c.correr_idea(iid)["estado"] == "esperando_confirmacion"
+    assert "no cumplía el formato" in [l for l in ia.llamadas if l["papel"] == "fichas"][1]["prompt"]
+    ia2 = IAFalsa(fichas=["no sé"])
+    c2 = entorno.hacer(ia2)
+    j = estado.nueva_idea(c2.con, "otra")
+    assert c2.correr_idea(j)["estado"] == "necesita_lestard"
+
+
+def test_ia_que_no_responde(entorno):
+    ia = IAFalsa(casos=[router.ErrorProveedor("anthropic: Timeout"), json.dumps(_casos())])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "esperando_reintento" and i["paso"] == "casos"
+    entorno.reloj.mas(seconds=61)
+    assert c.correr_idea(iid)["estado"] == "esperando_confirmacion"
+    ia3 = IAFalsa(casos=[router.ErrorProveedor("caída")])
+    c3 = entorno.hacer(ia3)
+    j = estado.nueva_idea(c3.con, "otra")
+    for _ in range(3):
+        c3.correr_idea(j)
+        entorno.reloj.mas(seconds=601)
+    assert estado.idea(c3.con, j)["estado"] == "fallo_tecnico"
+
+
+def test_tope_de_la_idea_y_seguir(entorno):
+    ia = IAFalsa(codigo=[router.TopeTarea("idea I0001: pasaría $1.00", "idea I0001"),
+                         "```python\n" + ESTRATEGIA + "```"])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "detenida_por_gasto" and "/seguir 1" in entorno.avisos[-1]
+    assert "más de tope" in c.cmd_seguir(["1"])
+    assert estado.idea(c.con, iid)["tope_extra_usd"] == 1.0
+    assert c.correr_idea(iid)["estado"] == "esperando_confirmacion"
+
+
+def test_tope_del_mes(entorno):
+    ia = IAFalsa(fichas=[router.TopeAlcanzado("gemini: pasaría el tope de $12.00")])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "detenida_por_gasto" and i["motivo"].startswith("tope del mes")
+
+
+def test_sin_cupo_espera_al_dia_siguiente(entorno):
+    c = entorno.hacer(IAFalsa())
+    h = registro.sellar(c.reg, "otra", "t", "test")
+    conj = "lab_velas@" + __import__("motor").datos.leer_config()["sha256"][:8] + ":SPY/1Day"
+    for k in range(4):
+        registro.empezar(c.reg, h, parametros={"k": k}, datos={}, conjunto=conj, tramo="trabajo",
+                         commit_git="x", python="3", requisitos_sha256="x")
+    iid = estado.nueva_idea(c.con, "idea")
+    _hasta_confirmar(entorno, c, iid)
+    entorno.reloj.mas(minutes=16)
+    i = c.correr_idea(iid)
+    assert i["estado"] == "esperando_cupo" and i["hipotesis_id"] is None     # 4 + 2 > 5
+    assert "espera cupo" in entorno.avisos[-1]
+    entorno.reloj.mas(days=1)                                              # día siguiente en Nueva York
+    assert c.correr_idea(iid)["estado"] == "terminada"
+
+
+def test_un_intento_por_variante_aunque_se_caiga(entorno, monkeypatch):
+    """Ajuste 6 de Claude: lo impide el registro, no solo el Coordinador."""
+    con = entorno.hacer(IAFalsa()).reg
+    h = registro.sellar(con, "f", "t", "test")
+    kw = dict(datos={}, conjunto="c", tramo="trabajo", commit_git="x", python="3", requisitos_sha256="x")
+    cid = registro.empezar(con, h, parametros={"a": 1}, **kw)
+    # ...HQ se cae aquí, entre la corrida y el cierre...
+    with pytest.raises(sqlite3.IntegrityError):
+        registro.empezar(con, h, parametros={"a": 1}, **kw)
+    assert registro.cerrar_colgadas(con, h) == [cid]
+    cid2 = registro.empezar(con, h, parametros={"a": 1}, **kw)
+    registro.cerrar(con, cid2, "ok", {}, 1.0)
+    with pytest.raises(sqlite3.IntegrityError):
+        registro.empezar(con, h, parametros={"a": 1}, **kw)
+    registro.empezar(con, h, parametros={"a": 1}, **dict(kw, tramo="simulado"))    # simulado no cuenta
+
+
+def test_hq_se_cae_en_la_corrida_y_retoma(entorno, monkeypatch):
+    c = entorno.hacer(IAFalsa())
+    iid = estado.nueva_idea(c.con, "idea")
+    _hasta_confirmar(entorno, c, iid)
+    entorno.reloj.mas(minutes=16)
+    original = corrida.ejecutar
+
+    def cae(hid, ruta, barras, params, **kw):
+        registro.empezar(kw["con"], hid, parametros=params[0], datos={}, tramo=kw["tramo"], commit_git="x",
+                         python="3", requisitos_sha256="x",
+                         conjunto="lab_velas@" + __import__("motor").datos.leer_config()["sha256"][:8] + ":SPY/1Day")
+        raise KeyboardInterrupt("se fue la luz")
+
+    monkeypatch.setattr(corrida, "ejecutar", cae)
+    with pytest.raises(KeyboardInterrupt):
+        c.correr_idea(iid)
+    monkeypatch.setattr(corrida, "ejecutar", original)
+    c2 = entorno.hacer(IAFalsa())
+    c2.arrancar()
+    assert c2.correr_idea(iid)["estado"] == "terminada"
+    estados = [x["estado"] for x in registro.corridas_de(c2.reg, "H0001")]
+    assert estados == ["error", "ok", "ok"]                     # la colgada no cuenta como intento
+
+
+def test_ensayo_no_toca_el_registro_real(entorno):
+    c = entorno.hacer(IAFalsa())
+    iid = estado.nueva_idea(c.con, "idea de la M001", ensayo=True)
+    i = c.correr_idea(iid)
+    assert i["estado"] == "terminada" and i["conjunto"] == "simulado:SIM/1Day"
+    assert c.reg.execute("SELECT COUNT(*) FROM hipotesis").fetchone()[0] == 0
+    assert [x["estado"] for x in registro.corridas_de(c.reg_ensayo, i["hipotesis_id"], "simulado")] == ["ok", "ok"]
+    assert "ENSAYO" in entorno.avisos[-1]
+
+
+def test_critica_que_afecta_marca_en_revision(entorno):
+    mala = json.dumps({"hallazgos": [{"archivo": "estrategia.py", "linea": 5, "que": "usa el cierre de mañana",
+                                      "por_que": "x", "afecta": "afecta al resultado"}], "texto": "mal"})
+    c = entorno.hacer(IAFalsa(critica_gemini=[mala], critica_openai=["ilegible", "ilegible"]))
+    iid = estado.nueva_idea(c.con, "idea")
+    c.correr_idea(iid)
+    c.cmd_si(["1"])
+    i = c.correr_idea(iid)
+    assert i["estado"] == "terminada" and i["en_revision"] == 1
+    assert "EN REVISIÓN" in entorno.avisos[-1] and "usa el cierre de mañana" in entorno.avisos[-1]
+    assert "ilegible" in entorno.avisos[-1]
+
+
+def test_resumen_con_cifras_usa_la_plantilla(entorno):
+    c = entorno.hacer(IAFalsa(resumen=["{{veredicto}}: ganó 25 % al año."]))
+    iid = estado.nueva_idea(c.con, "idea")
+    c.correr_idea(iid)
+    c.cmd_si(["1"])
+    c.correr_idea(iid)
+    r = (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
+    assert "25 %" not in r and "Resumen de plantilla" in r
+
+
+def test_faltan_prompts(entorno):
+    c = entorno.hacer(IAFalsa())
+    (c.prompts / "casos.md").unlink()
+    iid = estado.nueva_idea(c.con, "idea")
+    i = c.correr_idea(iid)
+    assert i["estado"] == "fallo_tecnico" and "casos.md" in i["motivo"]
+
+
+def test_comandos_de_telegram(entorno):
+    c = entorno.hacer(IAFalsa())
+    assert "Recibida como I0001" in c.cmd_idea("comprar SPY")
+    assert "pasa de" in c.cmd_idea("x" * 4000)
+    assert "I0001 · fichas · en_curso" in c.cmd_ideas()
+    assert "Modo: normal" in c.cmd_modo([])
+    assert "modo desconocido" in c.cmd_modo(["siempre"])
+    assert c.cmd_si(["99"]).startswith("Uso")
+
+
+# ------------------------------------------------------------------ esquemas y comprobaciones
+
+def test_esquema_de_codigo():
+    assert esquemas.codigo("```python\n" + ESTRATEGIA + "```") == ESTRATEGIA
+    for malo in ("import os\n" + ESTRATEGIA, ESTRATEGIA + "\nopen('x')", "def posiciones(b):\n    return 0\n",
+                 ESTRATEGIA + "\nx = ().__class__"):
+        with pytest.raises(esquemas.FueraDeEsquema):
+            esquemas.codigo("```python\n" + malo + "```")
+
+
+def test_esquema_de_spec():
+    esquemas.spec(json.loads(json.dumps(SPEC)), DISP)
+    for cambio in ({"instrumentos": ["MES"]}, {"marco": "1Min"}, {"posicion": {"minimo": -1, "maximo": 1}},
+                   {"variantes": [{"dias": 3}] * 2}, {"variantes": [{"dias": i} for i in range(4)]},
+                   {"indicadores": [{"nombre": "a", "parametros": {}}] * 4},
+                   {"invariantes": [{"tipo": "inventada"}]}, {"expectativa": ""}):
+        with pytest.raises(esquemas.FueraDeEsquema):
+            esquemas.spec(dict(json.loads(json.dumps(SPEC)), **cambio), DISP)
+
+
+def test_esquema_de_casos_exige_cubrir_cada_regla():
+    cs = _casos()
+    assert len(esquemas.casos(json.dumps(cs), SPEC)) == 4
+    solo_entrada = {"casos": [x for x in cs["casos"] if x["regla"] == "entrada:1"] * 2}
+    with pytest.raises(esquemas.FueraDeEsquema, match="salida:1"):
+        esquemas.casos(json.dumps(solo_entrada), SPEC)
+    malo = json.loads(json.dumps(cs))
+    malo["casos"][0]["barras"]["inicio"][3] = "2021-03-06T00:00:00-05:00"   # sábado
+    with pytest.raises(esquemas.FueraDeEsquema):
+        esquemas.casos(json.dumps(malo), SPEC)
+
+
+def test_invariantes_y_reglas_de_operacion():
+    b = simulacion.barras_simuladas("5Min", 3, 1)
+    d = np.zeros(len(b))
+    d[10:20] = 1
+    d[30:40] = 1
+    d[50:60] = 1
+    d[70:78] = 1                                             # 4 entradas y termina con posición
+    inv = comprobaciones.invariantes(d, b, {"invariantes": [{"tipo": "plana_al_cierre"},
+                                                            {"tipo": "max_entradas_por_sesion", "n": 3}]})
+    assert {x["invariante"] for x in inv} == {"plana_al_cierre", "max_entradas_por_sesion"}
+    r = comprobaciones.reglas_operacion(dict(SPEC, marco="5Min"), {0: d}, b)
+    def est(regla, inicio):
+        return next(x["estado"] for x in r if x["regla"] == regla and x["que"].startswith(inicio))
+    assert est(9, "máximo 3 operaciones") == "no cumple" and est(8, "toda orden") == "no cumple"
+    assert est(5, "efectivo") == "no cumple" and est(3, "1 %") == "no comprobado"
+
+
+def test_barras_simuladas_tienen_forma_real():
+    b = simulacion.barras_simuladas("5Min", 300, 2)
+    assert b.inicio[0] == "2016-01-04T09:30:00-05:00" and len(set(b.fecha)) == 300
+    ultimas = comprobaciones._ultimas_de_sesion(b)
+    assert ultimas.sum() == 300                              # una última barra por sesión, también medias jornadas
+    assert np.all(b.h >= np.maximum(b.o, b.c)) and np.all(b.l <= np.minimum(b.o, b.c))

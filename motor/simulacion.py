@@ -49,3 +49,50 @@ def lognormal_simulado(w0: float, mu: float, sigma: float, anios: int, caminos: 
     return {"percentiles": dict(zip((10, 50, 90), np.percentile(final, [10, 50, 90]))),
             "p_perdida": float(np.mean(final < w0)), "media": float(final.mean()),
             "se_media": float(final.std(ddof=1) / math.sqrt(caminos))}
+
+
+def barras_simuladas(marco: str, sesiones: int, semilla: int = 0, desde: str = "2016-01-04",
+                     vol_diaria: float = 0.01, precio0: float = 100.0, simbolo: str = "SIM"):
+    """Barras simuladas sin ventaja con la forma de las reales (F4-01): días hábiles desde `desde`,
+    medias jornadas del calendario, 78 barras de 5 min por sesión normal (42 en media jornada),
+    volatilidad GARCH con colas t(5) y `cierre_min` igual que en `datos.cargar`. No son datos reales:
+    sirven para las comprobaciones del Coordinador y para el ensayo general."""
+    from datetime import date, datetime, timedelta
+    from zoneinfo import ZoneInfo
+
+    from . import datos
+    from .calibracion import garch_t
+
+    if marco not in datos.MARCOS:
+        raise ValueError(f"marco {marco!r}")
+    ny = ZoneInfo("America/New_York")
+    rng = np.random.default_rng(semilla)
+    cal = datos.leer_calendario()
+    dias, d = [], date.fromisoformat(desde)
+    while len(dias) < sesiones:
+        if d.weekday() < 5:
+            dias.append(d)
+        d += timedelta(days=1)
+    cierres = datos.cierre_programado([str(x) for x in dias], cal)
+    inicio = []
+    if marco == "1Day":
+        for x in dias:
+            inicio.append(datetime(x.year, x.month, x.day, tzinfo=ny).isoformat())
+        por_barra = vol_diaria
+    else:
+        for x, cm in zip(dias, cierres):
+            for m in range(9 * 60 + 30, int(cm), 5):
+                inicio.append(datetime(x.year, x.month, x.day, m // 60, m % 60, tzinfo=ny).isoformat())
+        por_barra = vol_diaria / math.sqrt(78)
+    n = len(inicio)
+    e = garch_t(rng, n, 1)[:, 0] * por_barra
+    c = precio0 * np.exp(np.cumsum(e))
+    o = np.r_[precio0, c[:-1]] * np.exp(rng.normal(0, por_barra / 4, n))
+    ancho = np.abs(rng.normal(0, por_barra / 2, n))
+    h = np.maximum(o, c) * np.exp(ancho)
+    l = np.minimum(o, c) * np.exp(-ancho)
+    v = np.round(rng.lognormal(13 if marco == "5Min" else 17, 0.4, n))
+    inicio = np.array(inicio)
+    b = datos.Barras(simbolo, marco, inicio, o, h, l, c, v, notas=("datos simulados",))
+    from dataclasses import replace
+    return replace(b, cierre_min=datos.cierre_programado(b.fecha, cal), fuente="simulado")

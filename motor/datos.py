@@ -227,6 +227,19 @@ def cargar(simbolo: str, marco: str, desde: str | None = None, hasta: str | None
         con.close()
 
 
+def disponibles(config: dict | None = None, base: Path | None = None) -> dict[str, set]:
+    """{marco: {símbolos}} de la base de siempre. Solo lee nombres, ningún precio (F4-01)."""
+    cfg = config or leer_config()
+    con = _conectar(base or (RAIZ / cfg["base"]))
+    try:
+        out: dict[str, set] = {}
+        for s, m in con.execute("SELECT DISTINCT simbolo, marco FROM velas"):
+            out.setdefault(m, set()).add(s)
+        return out
+    finally:
+        con.close()
+
+
 def _a_barras(simbolo, marco, filas) -> Barras:
     inicio = np.array([f[0] for f in filas])
     m = np.array([f[1:] for f in filas], dtype=float)
