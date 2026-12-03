@@ -323,7 +323,7 @@ class Coordinador:
         c = self.cfg["casos"]
         r = self.llamar(idea, "casos", prompt, lambda t: esquemas.casos(
             t, s, c["minimo"], c["maximo"], c["barras_min"], c["barras_max"]), pid, llamadas)
-        h = self.guardar(iid, "casos.json", r)
+        h = self.guardar(iid, "casos.json", {"casos": r})
         estado.actualizar(self.con, iid, paso="codigo")
         return h
 
