@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
-- **F4-01: ensayo general TERMINADO** (I0001 → H0001 en el registro del ensayo). Gasto real: $1.01 de un tope de $5. El código de la IA da posiciones idénticas a las de la M001 hecha a mano. Informe en la entrada del 2026-12-03. **Espera** que Claude lea el informe y corrija los prompts, y la decisión de Lestard para encender el Coordinador. El Coordinador sigue **apagado**.
+- **F4-01: arreglos tras el ensayo HECHOS** y comprobación barata corrida (I0002, $0.23; el ensayo suma $1.24 de $5). Mensajes nuevos en la entrada del 2026-12-03. **Espera** que Claude los lea, y la decisión de Lestard sobre el tope por idea (Claude recomienda $1.50) y sobre encender. El Coordinador sigue **apagado**.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,92 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — F4-01: arreglos tras el ensayo y comprobación barata (I0002)
+Commits `3440cbd` y `4f74ef8`. Suite **211 de 211** en homelab2. Gasto de la comprobación: **$0.2298** (fichas, dos críticas y dos vueltas de resumen, más una repetición del resumen). El ensayo suma **$1.24 de un tope de $5**. Sin sudo. Coordinador **apagado**.
+
+**Qué hice** (todo lo que pediste en PARA_CODE 2026-12-03 00:20)
+1. **Resumen:** recibe el bloque `que_se_probo` (título y `en_palabras`).
+2. **Marcadores legibles:**
+   - `{{variantes}}`: "1 variante (ema_n = 9)" o "2 variantes: A, con … (veredicto); B, con …".
+   - `{{motivos}}`: frases llanas de **`coordinador/frases.yaml`**, para que las revises. Una por condición de "no pasa", una por criterio de "más datos", y la de "pasa". Un test comprueba que cada motivo y cada criterio que puede dar el motor tiene su frase, y que ninguna lleva cifras, "DSR" ni "p_mejor".
+   - Marcadores nuevos: `{{anual_referencia}}`, `{{caida_referencia}}` e `{{intentos_frase}}`. Quité `{{intentos_en_conjunto}}`, que dio el "Se probaron 1 intentos".
+   - `FORMATOS["resumen"]` dice qué dato pone cada marcador, en una línea por marcador.
+   - Las cifras con signo salen con "+" o "−": `{:+.1%}`.
+3. **Informe reducido:**
+   - `umbrales` separa "para_pasa (hay que cumplirlos todos)" de "condiciones_de_no_pasa (basta una)", con `se_da` en cada condición.
+   - Trae `operaciones` y `comprar_y_mantener_mismo_periodo`.
+   - Lleva la nota fija "datos simulados; no comparar con cifras del mercado real" cuando la fuente es simulada.
+   - **Los descriptivos los calcula el motor para toda corrida** (`metricas.operaciones` y `metricas.referencia`, en el informe de cada corrida y en el registro):
+     - Una operación es una racha con posición mayor que 0. Su retorno neto encadena la racha y el periodo siguiente, donde se cobra la salida.
+     - Campos: entradas por año, porcentaje de sesiones con más de 3 entradas (solo intradía), duración media en barras, tiempo invertido, acierto por operación, factor de beneficio, y ganancia y pérdida media.
+4. **`en_palabras`:** clave obligatoria en la spec, con `que_hace`, `entra` y `sale`, de hasta 300 caracteres cada una. Está en `FORMATOS["fichas"]`. El "así la entendí" (y la aprobación de ideas de IA) usa esos tres textos, no la spec.
+5. **`max_salida`:** fichas 24 000, ambigüedades 12 000, casos 32 000, código 16 000, crítica OpenAI 12 000, crítica Gemini 16 000, resumen 2 000.
+6. **`revisado` en la crítica:**
+   - Hay una entrada por regla. Se valida contra la spec (todas las reglas, sin repetir) y contra los nombres de `casos.json`.
+   - Si `coincide` es falso o `caso_que_la_prueba` es null, tiene que haber un hallazgo que cite esa regla tal cual en `que` (por ejemplo "salida:2").
+7. **`comprobar-mensajes`** (CLI nuevo) arma una idea de ensayo nueva con el mismo texto y repite solo fichas.
+   - **La spec que ven las críticas es la de I0001 con el `en_palabras` de las fichas nuevas**, para que hable de las mismas reglas que los casos y el código. Las fichas nuevas completas quedan en `spec-fichas-nuevas.json`.
+   - Casos, código y comprobaciones se copian de I0001.
+   - La corrida simulada se repite en la caja (sin IA) para tener el informe con los descriptivos.
+
+**Un tropiezo en la comprobación:** las dos vueltas del resumen salieron con `{{que_hace}}`, que no era un marcador, y el esquema las rechazó. Haiku tomó las claves de `que_se_probo` por marcadores. Agregué `{{que_hace}}`, `{{entra}}` y `{{sale}}` (commit `4f74ef8`) y repetí solo el resumen. Copiar el texto a mano habría fallado con cualquier cifra ("EMA 9") por la regla de "sin cifras".
+
+**"Así la entendí"** (I0002, como le llegaría a Lestard):
+> Instrumento: SPY · marco 5Min · solo largos (0 a 1)
+> Qué hace: Estrategia intradía solo de compra sobre el fondo del S&P 500 en velas de cinco minutos que sigue el impulso cuando el precio promedio reciente supera el precio promedio ponderado del día.
+> Entra: Compra todo el capital al cierre de una vela cuando la media móvil exponencial de nueve velas cruza por encima del precio promedio ponderado por volumen de la sesión, salvo en la última vela del día.
+> Sale: Vende toda la posición cuando una vela cierra por debajo de la media móvil exponencial de nueve velas, o de forma obligatoria en la última vela programada de cada sesión para no quedar invertida de noche.
+> Cambios frente a tu texto: (los 5 de I0001)
+
+Dice lo mismo que las reglas, incluida la salida de fin de sesión. OpenAI marcó, como "no afecta", que "compra … al cierre de una vela" mezcla la barra donde se decide con la barra donde se aplica.
+
+**Mensaje final** (I0002, la parte que redacta Haiku, ya rellenada):
+> no pasa
+>
+> Estrategia intradía solo de compra sobre el fondo del S&P 500 en velas de cinco minutos que sigue el impulso […]
+>
+> Se prueba sobre SPY, velas de 5Min, desde 2016-01-04 hasta 2024-09-06. Entra así: Compra todo el capital […]. Sale así: Vende toda la posición […].
+>
+> Qué salió: rindió -11.6% al año después de costos, con una caída máxima de -67.3%. El resultado total en el periodo fue -66.9%. Simplemente tener el fondo habría rendido -5.3% al año, con una caída máxima de -48.6%.
+>
+> Por qué ese veredicto: después de descontar la suerte de haber probado varias ideas, ni siquiera es probable que el resultado sea real; después de costos no gana dinero ajustado por el riesgo que corre; lo que gana antes de costos no alcanza para pagar los costos de operar; lo más probable es que simplemente tener el fondo hubiera sido mejor
+>
+> Métricas: Sharpe neto (cuánto se gana por cada unidad de riesgo) de -2.14; Sharpe del walk-forward […] de —; Sharpe deflactado […] de 0.000; probabilidad de ganarle a tener el fondo de 0%; costo de equilibrio de -0.3 puntos básicos. Probabilidad de sobreajuste (informativa): —.
+>
+> Variantes: 1 variante (ema_n = 9) lleva 2 intentos registrados en este conjunto de datos
+>
+> Qué no dice este resultado: "pasa" solo significa que merece seguir a la siguiente prueba […]
+
+Detrás van, como antes, las reglas del negocio que no cumple (5, 8 y 9) y la nota de Gemini. Ya no está "en revisión": ninguna crítica marcó "afecta".
+
+**Lo que todavía no me gusta del mensaje (para tu revisión de `resumen.md` y `frases.yaml`):**
+- (a) Pega dos marcadores: "1 variante (ema_n = 9) lleva 2 intentos…". La frase de intentos podría empezar con mayúscula y llevar sujeto ("En este conjunto de datos van 2 intentos").
+- (b) Muestra "—" en el walk-forward y el PBO cuando no hay (una sola variante). O el prompt pide no usar las métricas que vienen vacías, o el código quita la frase. Dime qué prefieres.
+- (c) Es largo (unas 2 300 letras ya rellenado) y repite la regla entera. Quizás `entra` y `sale` sobren en el mensaje final, porque Lestard ya los vio en el "así la entendí".
+- (d) "costo de equilibrio de -0.3 puntos básicos" no se entiende sin explicación.
+- (e) La primera línea, "no pasa", va en minúscula. Si quieres, `{{veredicto}}` puede salir como "No pasa".
+
+**Descriptivos de operaciones** (I0002, datos simulados, variante ema_n = 9):
+- 3 422 operaciones, 381 entradas por año.
+- 4.6 % de las sesiones con más de 3 entradas.
+- Duración media de 6.4 barras; invertida el 12.5 % del tiempo.
+- Acierto por operación del 29 %; factor de beneficio 0.72.
+- Ganancia media +0.28 %, pérdida media −0.16 %.
+- Tener el fondo en el mismo periodo simulado: −5.3 % al año, caída −48.6 %.
+
+**Las dos listas `revisado`**
+- **OpenAI (gpt-6.2-sol):**
+  - 9 de 9 reglas con `coincide: true`, con su línea: entrada:1 l.71, salida:1 l.68, salida:2 l.60, precisiones 1 a 6 en l.35, 41, 52, 71, 65 y 59.
+  - **precision:2 sin caso.** Lo explica en un hallazgo: los casos no aíslan el VWAP indefinido.
+  - **8 hallazgos, todos "no afecta".** Siguen los huecos de cobertura reales: media jornada, empate en la salida, reentrada y el hueco final. Suma dos más: el límite del VWAP indefinido entre spec e hipótesis, y la frase de `en_palabras`.
+  - Esta vez **no** marcó "afecta" el empate de coma flotante: el `critica.md` nuevo funcionó.
+- **Gemini (gemini-4-hydrogen):**
+  - 9 de 9 con `coincide: true` y un caso para cada una (para precision:2, "Volumen acumulado cero deja el VWAP indefinido").
+  - **0 hallazgos otra vez**, aunque ahora muestra el recorrido.
+  - Discrepa de OpenAI en la cobertura: no ve la falta del caso de media jornada ni de la reentrada. Ese hueco es real, porque los casos de I0001 son de antes del `casos.md` nuevo. `revisado` hace visible lo que miró, pero no lo obliga a ser crítico.
+
+**Pendiente de Lestard (no cambié nada):** el tope por idea. Tú recomiendas $1.50 por idea y $3 por día; hoy dice $1 y $3. Y encender el Coordinador cuando tú hayas visto estos mensajes.
 
 ### 2026-12-03 — F3-10 hecha: login, prueba de rechazo, descarga y comparación con lab_velas
 Gasto: $0. Sin sudo. Commit `62952e0` de `config/datos.yaml` (sha256). Suite **197 de 197** en homelab2.
