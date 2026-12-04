@@ -806,6 +806,7 @@ def valores_resumen(inf: dict, s: dict, frases: dict | None = None) -> dict:
         "variantes": variantes_llanas(cs, fr),
         "intentos_frase": "—" if n_int is None else (fr["intentos"]["uno"] if n_int == 1
                                                      else fr["intentos"]["varios"].format(n=n_int)),
+        **{k: (s.get("en_palabras") or {}).get(k, s["titulo"] if k == "que_hace" else "—") for k in esquemas.EN_PALABRAS},
         "instrumento": ", ".join(s["instrumentos"]), "marco": s["marco"],
         "desde": str((inf.get("datos") or {}).get("desde", "—"))[:10],
         "hasta": str((inf.get("datos") or {}).get("hasta", "—"))[:10],

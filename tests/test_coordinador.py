@@ -799,7 +799,7 @@ def test_frases_cubren_cada_motivo_y_criterio():
 
 
 def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
-    resumen = ("{{veredicto}}. Se probó: {{variantes}}. {{motivos}}. Rindió {{anual_compuesto}} al año; tener el "
+    resumen = ("{{veredicto}}. {{que_hace}} {{entra}} {{sale}} Se probó: {{variantes}}. {{motivos}}. Rindió {{anual_compuesto}} al año; tener el "
                "fondo, {{anual_referencia}}. Peor caída {{caida_maxima}} frente a {{caida_referencia}}. {{intentos_frase}}.")
     ia = IAFalsa(resumen=[resumen])
     c = entorno.hacer(ia)
@@ -813,6 +813,7 @@ def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
     assert "para_pasa" in p and "condiciones_de_no_pasa" in p and "entradas_por_anio" in p
     r = (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
     assert "{{" not in r and "2 variantes: A, con dias = 3 (" in r and "B, con dias = 5" in r
+    assert SPEC["en_palabras"]["entra"] in r and SPEC["en_palabras"]["sale"] in r
     assert "{\"dias\"" not in r and "DSR" not in r and "intentos registrados en este conjunto" in r
     assert re.search(r"tener el fondo, [+-]\d+\.\d%\.", r)
 
