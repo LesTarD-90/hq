@@ -38,6 +38,10 @@ Es el texto que se sella antes de mirar ningún resultado y que después no camb
 
 Es la versión que lee el programa. Tiene que decir lo mismo que la hipótesis: mismas reglas, mismas variantes, mismos indicadores. En `invariantes` declara solo lo que las reglas garantizan de verdad (por ejemplo, `plana_al_cierre` si nunca queda comprada de un día para otro), porque HQ las comprueba contra el código y una invariante falsa tumba una estrategia bien programada. `stop` es verdadero solo si la regla incluye un stop de pérdida.
 
+## Las reglas en palabras llanas
+
+En la `spec`, el campo `en_palabras` lleva tres frases cortas para Lestard, que no es programador: qué hace la estrategia, cuándo entra y cuándo sale. Sin símbolos, sin índices como k o k−1 y sin nombres de variables; "cuando la media rápida cruza por encima del precio promedio del día", no "EMA[k] > VWAP[k]". Es lo que él lee en el teléfono para decidir si eso es lo que quería probar, así que tiene que decir lo mismo que las reglas exactas, incluidas todas las salidas (también la de fin de sesión, si la hay).
+
 ## Si la idea no cabe
 
 Si no se puede escribir dentro de los límites sin desfigurarla (por ejemplo, depende de opciones, de noticias o de varios activos a la vez), explica por qué en `no_se_puede`. Es mejor eso que una hipótesis que ya no se parece a la idea.

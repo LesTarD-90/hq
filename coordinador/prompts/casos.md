@@ -28,4 +28,13 @@ Un caso equivocado es peor que un caso ausente: hace fallar un código correcto 
 
 ## Cobertura
 
-Tiene que haber al menos un caso por cada regla de entrada, por cada regla de salida y por cada precisión de la `spec`. Si hay más de una variante, al menos un caso que distinga cada variante de las demás. Con eso, y sin pasar del máximo de casos, prioriza las reglas donde un error es más probable: bordes de sesión, simultaneidad y arranque de indicadores.
+Tiene que haber al menos un caso por cada regla de entrada y por cada regla de salida. Si hay más de una variante, al menos un caso que distinga cada variante de las demás.
+
+Con las precisiones, cubre todas las que puedas. Si son más que los casos que te quedan, elige en este orden, que es donde un programador se equivoca más:
+1. La última barra de la sesión, **en una media jornada real** si la hipótesis habla de cierre de sesión o de no quedar comprada de noche. Este caso es obligatorio en ese supuesto.
+2. Entrada y salida en la misma barra, y la barra de entrada (si la salida se evalúa en ella o desde la siguiente).
+3. Reentrada después de una salida.
+4. Empates en las comparaciones, en la entrada y en la salida.
+5. Arranque de los indicadores y datos imperfectos (barras que faltan, volumen cero).
+
+Un mismo caso puede cubrir dos precisiones si las barras clave no se estorban; declara en `regla` la principal.

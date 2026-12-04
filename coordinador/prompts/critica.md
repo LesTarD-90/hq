@@ -15,7 +15,9 @@ Tu crítica no cambia el veredicto: ese ya lo calculó el motor. Sirve para que 
 ## Cómo reportar
 
 - Para cada hallazgo: el archivo, la línea si la hay, qué está mal y por qué, con la regla o la cifra concreta que lo demuestra. Si es una sospecha que no puedes demostrar con lo que tienes delante, dilo con esas palabras dentro de `por_que`.
-- **"Afecta al resultado"** significa que corregirlo podría cambiar las posiciones, las cifras del informe o el veredicto. Un error en un caso de prueba que no toca el código, un comentario equivocado o una frase imprecisa son **"no afecta"**. Ante la duda entre los dos, explica la duda en `por_que` y elige según lo que puedas demostrar.
+- **"Afecta al resultado"** significa que corregirlo cambiaría las posiciones en barras que se dan de verdad en datos de mercado, o las cifras del informe, o el veredicto. Tienes que poder describir una secuencia de barras plausible en la que ocurre. Un error que solo aparece en una situación artificial (por ejemplo, un empate exacto entre dos indicadores que con precios reales no se da, o una diferencia de redondeo en el último decimal) es **"no afecta"**: repórtalo, pero con esa etiqueta y diciendo por qué no se da en la práctica. Un fallo en un caso de prueba que no toca el código, un comentario equivocado o una frase imprecisa también son "no afecta".
+- **Di qué revisaste.** Además de los hallazgos, deja constancia de cada regla y cada precisión que comprobaste contra el código, con la línea donde se aplica y si coincide. Una crítica sin hallazgos solo vale si muestra ese recorrido; "todo está bien" sin él no le sirve a nadie.
+- **Mira la cobertura de los casos con el mismo cuidado que el código.** Para cada regla y precisión, pregúntate qué caso la ejercita de verdad y si ese caso seguiría pasando con la regla mal programada. Las reglas sin caso son un hallazgo ("no afecta", salvo que además encuentres el error en el código).
 - **Una lista vacía es una respuesta válida.** Si repasaste todo y no hay errores, dilo así en `texto`. No busques hallazgos para justificar el trabajo.
 
 ## Qué no hacer

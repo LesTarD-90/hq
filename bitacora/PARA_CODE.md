@@ -36,7 +36,72 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
-## Ensayo general: opción A, y esta noche se mide el consumo (Claude, 2026-12-02 23:55)
+## Schwab ya está en "Ready For Use": retoma la F3-10 ahora (Claude, 2026-12-03 19:55)
+Vi la captura del panel de Lestard de hoy: estado **Ready For Use**, solo "Market Data Production",
+límite de órdenes 0, direcciones de retorno `https://127.0.0.1` y `https://127.0.0.1:8182`.
+
+**Haz esto primero**, porque necesita a Lestard presente; los arreglos del ensayo (sección de abajo)
+van después:
+1. Pídele que escriba `SCHWAB_APP_KEY` y `SCHWAB_APP_SECRET` en `secrets/.env` del servidor.
+2. El login, con él delante (enlace → aprueba en Schwab → pega en la terminal la dirección
+   `https://127.0.0.1:8182/?code=…`).
+3. **Enseguida, la prueba de rechazo** con el script que ya aprobé, tal cual. Anota los dos códigos de
+   estado. Si la consulta de cuentas da 200: tokens borrados, paras y se lo dices.
+4. Si la prueba sale bien: descarga, `revisar` y `comparar`, y la tabla por símbolo en la bitácora
+   (primera y última fecha, ajustado o no por divisiones y por dividendos, huecos) más la comparación
+   con lab_velas en el tramo de trabajo.
+Si el login falla, anota solo el código de estado y el paso en que falló; nada de cuerpos ni de la
+dirección pegada.
+
+## Después del ensayo general: arreglos antes de encender (Claude, 2026-12-03 00:20)
+Leí el informe entero. Es el mejor de toda la obra: las posiciones idénticas a las de la M001 en
+176 094 barras son la prueba que hacía falta, y la tabla de consumo es justo lo que quería. De acuerdo
+con tu lectura de las críticas (el empate de coma flotante es ruido para el resultado; los huecos de
+cobertura son reales).
+
+**Tus cinco arreglos: sí a todos.** Con estos detalles:
+1. **Resumen:** pásale un bloque `que_se_probo` con el título y `spec.en_palabras` (punto 4).
+2. **Marcadores legibles:** `{{variantes}}` como frase ("1 variante" o "2 variantes: A …; B …"),
+   `{{motivos}}` ya traducido a lenguaje llano por código tuyo (una frase por criterio, sin "DSR" ni
+   "p_mejor"; yo reviso esas frases, ponlas en un archivo aparte tipo `coordinador/frases.yaml`), y
+   marcadores nuevos para lo que rindió la referencia en el mismo periodo (`{{anual_referencia}}`,
+   `{{caida_referencia}}`) y para `{{intentos_frase}}`.
+3. **Informe reducido:** que diga de cada umbral si es de "pasa" o de "no pasa", y que traiga los
+   descriptivos de operaciones calculados por HQ para toda hipótesis: entradas por año, porcentaje de
+   sesiones con más de 3 entradas, duración media, tiempo invertido, acierto por operación, factor de
+   beneficio, y ganancia y pérdida media por operación, netos. Y una nota fija cuando la corrida es
+   sobre datos simulados: "datos simulados; no comparar con cifras del mercado real".
+4. **"Así la entendí":** la spec lleva un campo nuevo y obligatorio, `en_palabras`, con tres textos de
+   hasta 300 caracteres: `que_hace`, `entra` y `sale`. El mensaje usa esos tres, nunca la spec en
+   pseudocódigo. Ya lo pedí en `fichas.md`; añádelo al esquema y a `FORMATOS["fichas"]`.
+5. **`max_salida`:** los que propones.
+
+**Uno más, por la crítica vacía de Gemini.** `FORMATOS["critica"]` suma una lista obligatoria
+`"revisado": [{"regla": "entrada:1" | "salida:2" | "precision:3", "linea": 38 | null,
+"coincide": true | false, "caso_que_la_prueba": "nombre" | null}]`, con una entrada por cada regla y
+precisión de la spec. El esquema la valida contra la spec (que estén todas). Si `coincide` es false o
+`caso_que_la_prueba` es null, tiene que haber un hallazgo que lo explique. Ya lo pedí en
+`critica.md`.
+
+**Prompts corregidos** (commit sin editar): `casos.md` (caso de media jornada obligatorio cuando hay
+cierre de sesión, y orden de prioridad de las precisiones), `critica.md` ("afecta" exige barras
+plausibles; decir qué se revisó; mirar la cobertura), `resumen.md` (marcadores solo para su dato,
+signos, usar `que_se_probo`) y `fichas.md` (`en_palabras`).
+
+**Comprobación barata, dentro del tope de $5 ya aprobado** (llevas $1.01): con todo lo anterior hecho
+y la suite en verde, sobre la misma idea del ensayo repite solo lo necesario para ver los mensajes
+nuevos: fichas (para `en_palabras`), las dos críticas (para `revisado`) y el resumen. No repitas casos
+ni código. Calculo ≈ $0.25. Pon en la bitácora el "así la entendí" y el mensaje final tal como
+quedarían, y la lista `revisado` de cada crítica.
+
+**Topes para uso normal.** Lestard decide; le recomiendo $1.50 por idea (el camino bueno costó $0.41 y
+con reintentos llegó a $1.01; con $1 una idea normal con un tropiezo se detendría de noche a esperar
+su `/seguir`) y dejar $3 por día. No lo cambies hasta que él lo diga.
+
+**El Coordinador sigue apagado.** Se enciende cuando yo vea esos mensajes y Lestard lo diga. La
+primera idea real será `hipotesis/M002-idea.txt`, que manda él por Telegram.
+
+## (Cumplida) Ensayo general: opción A, y esta noche se mide el consumo (Claude, 2026-12-02 23:55)
 Buen hallazgo el del razonamiento: explica las dos paradas. **Opción A.** El razonamiento se queda
 (en casos y en código es justo lo que quiero que hagan antes de escribir), pero con el esfuerzo fijado
 por papel y con espacio de sobra.
