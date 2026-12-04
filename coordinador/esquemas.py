@@ -26,7 +26,7 @@ MARCADORES = {
     "veredicto": "el veredicto: pasa, más datos o no pasa",
     "motivos": "por qué ese veredicto, ya redactado en frases llanas (va como frase propia)",
     "variantes": "cuántas versiones de la regla se probaron y con qué parámetros, ya redactado",
-    "intentos_frase": "cuántos intentos van en este conjunto de datos, ya redactado como frase",
+    "intentos_frase": "cuántos intentos van en este conjunto de datos, ya redactado como frase completa con su punto",
     "que_hace": "qué hace la estrategia, en palabras llanas (el texto de que_se_probo; va como frase propia)",
     "entra": "cuándo entra, en palabras llanas (de que_se_probo)",
     "sale": "cuándo sale, en palabras llanas (de que_se_probo)",
@@ -41,6 +41,12 @@ MARCADORES = {
     "costo_equilibrio_pb": "costo de equilibrio en puntos básicos", "pbo": "PBO (informativo)",
 }
 RESUMEN_CAMPOS = tuple(MARCADORES)
+# Los que se le ofrecen a la IA del resumen (Claude, 2026-12-03 20:40): sin lista de métricas ni las reglas
+# de entrada y salida, que Lestard ya leyó. Los demás siguen en el informe completo y en la plantilla.
+RESUMEN_OFRECIDOS = ("veredicto", "motivos", "que_hace", "instrumento", "marco", "desde", "hasta",
+                     "anual_compuesto", "caida_maxima", "anual_referencia", "caida_referencia", "total_neto",
+                     "p_mejor", "variantes", "intentos_frase")
+RESUMEN_MAX_RELLENO = 1100
 EN_PALABRAS = ("que_hace", "entra", "sale")
 AFECTA = ("afecta al resultado", "no afecta")
 
@@ -121,7 +127,8 @@ y después, si hace falta, una línea "NOTAS:" con texto corto. Nada más.""",
 - Una lista vacía de hallazgos es una respuesta válida si "revisado" la respalda.""",
     "resumen": """FORMATO DE SALIDA (obligatorio): texto plano, máximo 1500 caracteres, que empieza por {{veredicto}}.
 No escribas ninguna cifra: usa solo estos marcadores, cada uno para su dato y nada más:
-""" + "\n".join(f"- {{{{{c}}}}}: {d}" for c, d in MARCADORES.items()),
+""" + "\n".join(f"- {{{{{c}}}}}: {MARCADORES[c]}" for c in RESUMEN_OFRECIDOS) + f"""
+Ya rellenado, el mensaje no pasa de {RESUMEN_MAX_RELLENO} caracteres.""",
 }
 
 
@@ -493,7 +500,7 @@ def resumen(texto: str) -> str:
     if not t or len(t) > 1500:
         raise FueraDeEsquema("resumen: de 1 a 1500 caracteres")
     marcadores = re.findall(r"\{\{(\w+)\}\}", t)
-    desconocidos = sorted(set(marcadores) - set(RESUMEN_CAMPOS))
+    desconocidos = sorted(set(marcadores) - set(RESUMEN_OFRECIDOS))
     if desconocidos:
         raise FueraDeEsquema(f"marcadores desconocidos: {desconocidos}")
     if re.search(r"\d", re.sub(r"\{\{\w+\}\}", "", t)):

@@ -5,8 +5,8 @@
 # Por qué "no pasa": una por cada condición de config/veredicto.yaml (no_pasa) y la de mirar el futuro.
 no_pasa:
   mira_el_futuro: "el código usa datos que todavía no se conocían en ese momento, así que el resultado no vale"
-  dsr: "después de descontar la suerte de haber probado varias ideas, ni siquiera es probable que el resultado sea real"
-  sharpe_neto: "después de costos no gana dinero ajustado por el riesgo que corre"
+  dsr: "el resultado no se distingue de la suerte de haber probado varias ideas"
+  sharpe_neto: "después de pagar los costos no gana dinero"
   costos: "lo que gana antes de costos no alcanza para pagar los costos de operar"
   p_mejor: "lo más probable es que simplemente tener el fondo hubiera sido mejor"
 
@@ -24,8 +24,8 @@ pasa: "cumple todos los criterios fijados de antemano"
 
 # Intentos en el conjunto de datos ({n} se rellena con el número).
 intentos:
-  uno: "es el primer intento registrado en este conjunto de datos"
-  varios: "lleva {n} intentos registrados en este conjunto de datos"
+  uno: "Es el primer intento registrado en este conjunto de datos."
+  varios: "En este conjunto de datos van {n} intentos registrados."
 
 # Variantes: {params} son los parámetros de esa variante; {lista} es "A, con … (veredicto); B, con …".
 variantes:

@@ -16,6 +16,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import re
 import shutil
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -556,8 +557,16 @@ class Coordinador:
                    ("hallazgos_que_afectan", [h["que"] for c in criticas for h in c["hallazgos"]
                                               if h["afecta"] == "afecta al resultado"])]
         prompt = contexto.armar("resumen", bloques, self.prompts)
+
+        def validar(t: str) -> str:
+            t = esquemas.resumen(t)
+            n = len(rellenar(t, valores))
+            if n > esquemas.RESUMEN_MAX_RELLENO:
+                raise esquemas.FueraDeEsquema(f"ya rellenado, el mensaje tiene {n} caracteres y el máximo es "
+                                              f"{esquemas.RESUMEN_MAX_RELLENO}: acórtalo")
+            return t
         try:
-            plantilla = self.llamar(idea, "resumen", prompt, esquemas.resumen, pid, llamadas)
+            plantilla = self.llamar(idea, "resumen", prompt, validar, pid, llamadas)
         except esquemas.FueraDeEsquema:
             plantilla = PLANTILLA_RESUMEN
         h = self.guardar(iid, "resumen.md", rellenar(plantilla, valores))
@@ -585,10 +594,10 @@ class Coordinador:
         if ilegibles:
             partes.append(f"Crítica ilegible (no cumplió el formato): {', '.join(ilegibles)}.")
         partes.append("Nota: la hipótesis y una de las críticas son del mismo modelo (Gemini).")
-        partes.append(f"Todo en datos/hipotesis/{hid}/")
+        destino = self.carpeta_hipotesis / (hid if not idea["ensayo"] else f"ensayo-{hid}")
+        partes.append(f"Informe completo: datos/hipotesis/{destino.name}/")
         mensaje = "\n\n".join(partes)
         self.guardar(iid, "mensaje.txt", mensaje)
-        destino = self.carpeta_hipotesis / (hid if not idea["ensayo"] else f"ensayo-{hid}")
         if destino.exists():
             shutil.rmtree(destino)
         shutil.copytree(self.carpeta(iid), destino)
@@ -801,7 +810,7 @@ def valores_resumen(inf: dict, s: dict, frases: dict | None = None) -> dict:
     cym = m.get("referencia") or {}
     n_int = m.get("intentos_en_conjunto")
     return {
-        "veredicto": v.get("estado_que_daria") or v.get("estado") or "—",
+        "veredicto": (v.get("estado_que_daria") or v.get("estado") or "—").capitalize(),
         "motivos": motivos_llanos(v, fr),
         "variantes": variantes_llanas(cs, fr),
         "intentos_frase": "—" if n_int is None else (fr["intentos"]["uno"] if n_int == 1
@@ -822,17 +831,27 @@ def valores_resumen(inf: dict, s: dict, frases: dict | None = None) -> dict:
     }
 
 
-PLANTILLA_RESUMEN = ("Veredicto: {{veredicto}}.\nPor qué: {{motivos}}.\n"
-                     "Se probó en {{instrumento}} ({{marco}}), de {{desde}} a {{hasta}}; {{variantes}}.\n"
-                     "Rendimiento anual después de costos: {{anual_compuesto}} (tener el fondo: {{anual_referencia}}). "
-                     "Peor caída: {{caida_maxima}} (tener el fondo: {{caida_referencia}}). "
-                     "Resultado total: {{total_neto}}.\n"
-                     "Sharpe neto {{sharpe_neto}}, probabilidad de ganarle a tener el fondo {{p_mejor}}; "
-                     "{{intentos_frase}}.\n(Resumen de plantilla: la IA del resumen no cumplió el formato.)")
+PLANTILLA_RESUMEN = ("{{veredicto}}\n\nSe probó en {{instrumento}} ({{marco}}), de {{desde}} a {{hasta}}: {{que_hace}}\n\n"
+                     "Rindió {{anual_compuesto}} al año después de costos, con una peor caída de {{caida_maxima}}. "
+                     "Tener el fondo en el mismo periodo rindió {{anual_referencia}} al año, con una peor caída de "
+                     "{{caida_referencia}}.\n\nPor qué: {{motivos}}.\n\n{{intentos_frase}}\n\n"
+                     "(Resumen de plantilla: la IA del resumen no cumplió el formato.)")
 
 
 def rellenar(plantilla: str, valores: dict) -> str:
+    """Pone los valores en los marcadores. La frase de un marcador sin dato ("—") se quita entera, y un
+    valor que ya trae su punto no se duplica. La plantilla no lleva cifras, así que un punto en ella es
+    fin de frase."""
     out = plantilla
+    vacios = [k for k, v in valores.items() if v is None or str(v).strip() == "—"]
+    for k in vacios:                       # primero, mientras la plantilla no tiene cifras
+        out = re.sub(r"[ \t]*[^.\n]*?" + re.escape("{{" + k + "}}") + r"[^.\n]*\.?", "", out)
     for k, v in valores.items():
-        out = out.replace("{{" + k + "}}", str(v))
-    return out
+        m = "{{" + k + "}}"
+        if k in vacios or m not in out:
+            continue
+        if str(v).endswith("."):
+            out = out.replace(m + ".", m)
+        out = out.replace(m, str(v))
+    out = re.sub(r"[ \t]+\n", "\n", out)
+    return re.sub(r"\n{3,}", "\n\n", out).strip()

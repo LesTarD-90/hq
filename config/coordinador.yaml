@@ -21,7 +21,7 @@ papeles:                       # quién hace cada paso (solo modelos con estado 
   resumen:         {proveedor: anthropic, modelo: claude-haiku-5-5,  esfuerzo: sin,   max_salida: 2000}
 
 topes:
-  por_idea_usd: 1.00
+  por_idea_usd: 1.50            # decisión de Lestard del 2026-12-03 (antes 1.00)
   por_dia_usd: 3.00
   seguir_extra_usd: 1.00       # /seguir N sube una vez el tope de esa idea
   aviso_fraccion: 0.8

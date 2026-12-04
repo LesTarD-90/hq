@@ -5,6 +5,7 @@
     venv/bin/python -m coordinador retomar-ensayo I0001 --tope-extra 0.25 --confirmo-gasto
     venv/bin/python -m coordinador comparar-ensayo I0001         # código de la IA contra el de la M001
     venv/bin/python -m coordinador comprobar-mensajes I0001 --confirmo-gasto   # fichas, críticas y resumen nuevos
+    venv/bin/python -m coordinador criticas                      # hallazgos de cada crítico por idea
 
 El ensayo usa datos simulados y un registro aparte (datos/ensayo/registro.db): no cuenta como intento
 ni toca el registro real. Todo código corre en hq-caja, también el de la M001 en la comparación.
@@ -160,6 +161,42 @@ def cmd_comprobar_mensajes(a) -> int:
     return 0 if out.get("estado") == "terminada" else 1
 
 
+def cuenta_criticas(con, carpeta: Path | None = None) -> dict:
+    """Hallazgos "afecta" y "no afecta" de cada crítico por idea (Claude, 2026-12-03: con 5 ideas reales se
+    decide si se cambia el crítico de Gemini). Las ideas de ensayo van aparte."""
+    carpeta = carpeta or estado.IDEAS
+    out = {"reales": {}, "ensayo": {}}
+    for i in estado.cola(con):
+        fila = {}
+        for n in ("openai", "gemini"):
+            f = carpeta / i["id"] / f"critica-{n}.json"
+            if not f.is_file():
+                continue
+            d = json.loads(f.read_text(encoding="utf-8"))
+            hs = d.get("hallazgos") or []
+            fila[n] = {"afecta": sum(h.get("afecta") == "afecta al resultado" for h in hs),
+                       "no_afecta": sum(h.get("afecta") == "no afecta" for h in hs),
+                       "ilegible": bool(d.get("ilegible"))}
+        if fila:
+            out["ensayo" if i["ensayo"] else "reales"][i["id"]] = fila
+    tot = {}
+    for iid, fila in out["reales"].items():
+        for n, c in fila.items():
+            t = tot.setdefault(n, {"ideas": 0, "afecta": 0, "no_afecta": 0, "sin_hallazgos": 0, "ilegible": 0})
+            t["ideas"] += 1
+            t["afecta"] += c["afecta"]
+            t["no_afecta"] += c["no_afecta"]
+            t["sin_hallazgos"] += int(c["afecta"] + c["no_afecta"] == 0)
+            t["ilegible"] += int(c["ilegible"])
+    out["total_reales"] = tot
+    return out
+
+
+def cmd_criticas(a) -> int:
+    print(json.dumps(cuenta_criticas(estado.abrir()), ensure_ascii=False, indent=1))
+    return 0
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m coordinador")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -179,6 +216,7 @@ def main(argv=None) -> int:
     m.add_argument("idea")
     m.add_argument("--confirmo-gasto", action="store_true")
     m.set_defaults(f=cmd_comprobar_mensajes)
+    sub.add_parser("criticas").set_defaults(f=cmd_criticas)
     a = p.parse_args(argv)
     return a.f(a)
 

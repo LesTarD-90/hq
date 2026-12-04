@@ -88,7 +88,7 @@ REVISADO = [{"regla": "entrada:1", "linea": 9, "coincide": True, "caso_que_la_pr
             {"regla": "salida:1", "linea": 9, "coincide": True, "caso_que_la_prueba": "baja"}]
 CRITICA = json.dumps({"revisado": REVISADO, "hallazgos": [{"archivo": "estrategia.py", "linea": 7, "que": "nada grave",
                                      "por_que": "estilo", "afecta": "no afecta"}], "texto": "bien"})
-RESUMEN = "{{veredicto}}: la estrategia se probó en {{instrumento}}. Motivos: {{motivos}}. Sharpe {{sharpe_neto}}."
+RESUMEN = "{{veredicto}}: la estrategia se probó en {{instrumento}}. Motivos: {{motivos}}. {{intentos_frase}}"
 
 
 class IAFalsa:
@@ -799,7 +799,7 @@ def test_frases_cubren_cada_motivo_y_criterio():
 
 
 def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
-    resumen = ("{{veredicto}}. {{que_hace}} {{entra}} {{sale}} Se probó: {{variantes}}. {{motivos}}. Rindió {{anual_compuesto}} al año; tener el "
+    resumen = ("{{veredicto}}\n{{que_hace}} Se probó: {{variantes}}. {{motivos}}. Rindió {{anual_compuesto}} al año; tener el "
                "fondo, {{anual_referencia}}. Peor caída {{caida_maxima}} frente a {{caida_referencia}}. {{intentos_frase}}.")
     ia = IAFalsa(resumen=[resumen])
     c = entorno.hacer(ia)
@@ -813,8 +813,9 @@ def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
     assert "para_pasa" in p and "condiciones_de_no_pasa" in p and "entradas_por_anio" in p
     r = (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
     assert "{{" not in r and "2 variantes: A, con dias = 3 (" in r and "B, con dias = 5" in r
-    assert SPEC["en_palabras"]["entra"] in r and SPEC["en_palabras"]["sale"] in r
-    assert "{\"dias\"" not in r and "DSR" not in r and "intentos registrados en este conjunto" in r
+    assert r.startswith("No pasa\n") or r.startswith("Más datos\n") or r.startswith("Pasa\n")
+    assert "{\"dias\"" not in r and "DSR" not in r and "En este conjunto de datos van" in r and ".." not in r
+    assert "Informe completo: datos/hipotesis/H0001/" in entorno.avisos[-1]
     assert re.search(r"tener el fondo, [+-]\d+\.\d%\.", r)
 
 
@@ -843,3 +844,47 @@ def test_comprobar_mensajes_repite_solo_fichas_criticas_y_resumen(entorno):
     assert "Qué hace: Compra SPY" in out["asi_la_entendi_usada"]
     assert (entorno.tmp / "ideas" / out["id"] / "casos.json").read_text() == \
         (entorno.tmp / "ideas" / base / "casos.json").read_text()
+
+
+def test_resumen_solo_marcadores_ofrecidos():
+    for m in ("sharpe_neto", "dsr", "pbo", "costo_equilibrio_pb", "sharpe_walk_forward", "entra", "sale"):
+        assert "{{" + m + "}}" not in esquemas.FORMATOS["resumen"]
+        with pytest.raises(esquemas.FueraDeEsquema, match="desconocidos"):
+            esquemas.resumen("{{veredicto}} y {{" + m + "}}.")
+    assert "{{que_hace}}" in esquemas.FORMATOS["resumen"] and "1100" in esquemas.FORMATOS["resumen"]
+
+
+def test_rellenar_quita_la_frase_de_un_marcador_vacio():
+    from coordinador.pasos import rellenar
+    t = "{{veredicto}}\nRindió {{anual_compuesto}} al año. El fondo rindió {{anual_referencia}}. {{intentos_frase}}."
+    r = rellenar(t, {"veredicto": "No pasa", "anual_compuesto": "-11.6%", "anual_referencia": "—",
+                     "intentos_frase": "Es el primer intento."})
+    assert r == "No pasa\nRindió -11.6% al año. Es el primer intento."
+
+
+def test_resumen_largo_pide_acortar_una_vez(entorno):
+    largo = "{{veredicto}}\n" + "Esta frase es larga y no dice nada nuevo. " * 28
+    ia = IAFalsa(resumen=[largo, RESUMEN])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    c.correr_idea(iid)
+    c.cmd_si(["1"])
+    c.correr_idea(iid)
+    ps = [x["prompt"] for x in ia.llamadas if x["papel"] == "resumen"]
+    assert len(ps) == 2 and "acórtalo" in ps[1]
+    assert "Resumen de plantilla" not in (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
+
+
+def test_cuenta_criticas_por_idea(entorno):
+    from coordinador.__main__ import cuenta_criticas
+    mala = json.dumps({"revisado": REVISADO, "hallazgos": [{"archivo": "estrategia.py", "linea": 5, "que": "x",
+                                                         "por_que": "y", "afecta": "afecta al resultado"}], "texto": "t"})
+    vacia = json.dumps({"revisado": REVISADO, "hallazgos": [], "texto": "bien"})
+    c = entorno.hacer(IAFalsa(critica_openai=[mala], critica_gemini=[vacia]))
+    iid = estado.nueva_idea(c.con, "idea")
+    c.correr_idea(iid)
+    c.cmd_si(["1"])
+    c.correr_idea(iid)
+    out = cuenta_criticas(c.con, entorno.tmp / "ideas")
+    assert out["reales"][iid]["openai"] == {"afecta": 1, "no_afecta": 0, "ilegible": False}
+    assert out["total_reales"]["gemini"] == {"ideas": 1, "afecta": 0, "no_afecta": 0, "sin_hallazgos": 1, "ilegible": 0}
