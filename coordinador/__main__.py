@@ -3,6 +3,7 @@
     venv/bin/python -m coordinador ideas
     venv/bin/python -m coordinador ensayo --confirmo-gasto      # ensayo general (llama a las API de IA)
     venv/bin/python -m coordinador ensayo --idea hipotesis/M002-idea.txt --confirmo-gasto   # otra idea, como ensayo
+    venv/bin/python -m coordinador ensayo --idea … --hasta ambiguedades --confirmo-gasto    # solo hasta ese paso
     venv/bin/python -m coordinador retomar-ensayo I0001 --tope-extra 0.25 --confirmo-gasto
     venv/bin/python -m coordinador comparar-ensayo I0001         # código de la IA contra el de la M001
     venv/bin/python -m coordinador comprobar-mensajes I0001 --confirmo-gasto   # fichas, críticas y resumen nuevos
@@ -55,10 +56,33 @@ def cmd_ensayo(a) -> int:
     texto = (RAIZ / a.idea).read_text(encoding="utf-8").strip() if a.idea else texto_m001()
     iid = estado.nueva_idea(c.con, texto, "lestard", ensayo=True)
     print(f"Ensayo: {iid}")
+    if a.hasta:
+        i = hasta_paso(c, iid, a.hasta)
+        print(json.dumps({k: i[k] for k in ("id", "paso", "estado", "gasto_usd", "motivo")}, ensure_ascii=False, indent=1))
+        return 0
     i = c.correr_idea(iid, maximo=80)
     print(json.dumps({k: i[k] for k in ("id", "paso", "estado", "hipotesis_id", "gasto_usd", "en_revision", "motivo")},
                      ensure_ascii=False, indent=1))
     return 0 if i["estado"] == "terminada" else 1
+
+
+PASOS = ("fichas", "ambiguedades", "aprobacion", "casos", "codigo", "comprobaciones", "confirmacion", "sello",
+         "corrida", "critica", "resumen", "salida")
+
+
+def hasta_paso(c: Coordinador, iid: str, ultimo: str) -> dict:
+    """Avanza una idea de ensayo hasta terminar el paso `ultimo` (incluido) y la deja detenida ahí."""
+    if ultimo not in PASOS:
+        raise SystemExit(f"--hasta: uno de {PASOS}")
+    for _ in range(20):
+        i = estado.idea(c.con, iid)
+        if i["estado"] != "en_curso" or PASOS.index(i["paso"]) > PASOS.index(ultimo):
+            break
+        c.avanzar(iid)
+    i = estado.idea(c.con, iid)
+    if i["estado"] == "en_curso":
+        estado.actualizar(c.con, iid, estado="necesita_lestard", motivo=f"ensayo detenido después de {ultimo}")
+    return estado.idea(c.con, iid)
 
 
 def retomar(c: Coordinador, iid: str, tope_extra: float) -> dict:
@@ -206,6 +230,7 @@ def main(argv=None) -> int:
     e = sub.add_parser("ensayo")
     e.add_argument("--confirmo-gasto", action="store_true")
     e.add_argument("--idea", help="archivo con el texto de la idea, relativo a la raíz (por defecto, la M001)")
+    e.add_argument("--hasta", help="último paso que se corre (por ejemplo ambiguedades); la idea queda detenida")
     e.set_defaults(f=cmd_ensayo)
     r = sub.add_parser("retomar-ensayo")
     r.add_argument("idea")

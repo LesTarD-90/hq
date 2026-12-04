@@ -984,3 +984,39 @@ def test_caso_diario_topes_de_barras():
                     esperado=[{"fecha": "2020-04-28", "posicion": 0}])
     with pytest.raises(esquemas.FueraDeEsquema, match="entre 10 y 600"):
         _valida_m(corto)
+
+
+# ------------------------------------------------------------------ idea original y cambios primero (PARA_CODE 2026-12-03 21:15)
+
+def test_ambiguedades_y_criticas_reciben_la_idea_y_el_resumen_no_las_criticas(entorno):
+    ia = IAFalsa()
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "TEXTO ORIGINAL DE LA IDEA con su ejemplo")
+    c.correr_idea(iid)
+    aviso = [a for a in entorno.avisos if "así entendí" in a][-1]
+    assert aviso.index("Ojo, cambié esto frente a tu texto:") < aviso.index("Qué hace:")
+    assert aviso.index("Pasé de MES a SPY") < aviso.index("Qué hace:") and "velas diarias" in aviso
+    c.cmd_si(["1"])
+    c.correr_idea(iid)
+    for papel in ("ambiguedades", "critica_openai", "critica_gemini"):
+        p = [x["prompt"] for x in ia.llamadas if x["papel"] == papel][0]
+        assert '<datos nombre="idea">\nTEXTO ORIGINAL DE LA IDEA' in p
+        assert p.index('nombre="idea"') < p.index('nombre="hipotesis')
+    r = [x["prompt"] for x in ia.llamadas if x["papel"] == "resumen"][0]
+    assert 'nombre="en_revision"' not in r and 'nombre="hallazgos_que_afectan"' not in r
+
+
+def test_asi_la_entendi_sin_cambios():
+    from coordinador.pasos import Coordinador
+    t = Coordinador._entendida(None, dict(SPEC, cambios=[]))
+    assert "Ojo" not in t and t.endswith("Cambios frente a tu texto: ninguno")
+
+
+def test_ensayo_hasta_ambiguedades(entorno):
+    from coordinador.__main__ import hasta_paso
+    ia = IAFalsa()
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea", ensayo=True)
+    i = hasta_paso(c, iid, "ambiguedades")
+    assert [x["papel"] for x in ia.llamadas] == ["fichas", "ambiguedades"]
+    assert i["estado"] == "necesita_lestard" and i["paso"] == "aprobacion"

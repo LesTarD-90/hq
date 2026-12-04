@@ -302,7 +302,7 @@ class Coordinador:
     # ------------------------------------------------------------------ paso 2: ambigüedades
     def paso_ambiguedades(self, idea, pid, llamadas, trabajos) -> str:
         iid = idea["id"]
-        prompt = contexto.armar("ambiguedades", [("hipotesis", self.leer(iid, "hipotesis.md")),
+        prompt = contexto.armar("ambiguedades", [("idea", idea["texto"]), ("hipotesis", self.leer(iid, "hipotesis.md")),
                                                  ("spec", self.leer(iid, "spec.json", True))], self.prompts)
         r = self.llamar(idea, "ambiguedades", prompt, esquemas.ambiguedades, pid, llamadas)
         h = self.guardar(iid, "ambiguedades.json", r)
@@ -412,12 +412,15 @@ class Coordinador:
         return iid[1:].lstrip("0") or "0"
 
     def _entendida(self, s: dict) -> str:
-        cambios = "\n".join(f"  · {c}" for c in s.get("cambios") or []) or "  · ninguno"
         p = s.get("en_palabras") or {}
-        return (f"Instrumento: {', '.join(s['instrumentos'])} · marco {s['marco']} · solo largos (0 a {s['posicion']['maximo']:g})\n"
+        # Si hay cambios, van primero: es lo que Lestard tiene que leer antes (Claude, 2026-12-03 21:15).
+        cambios = "".join(f"\n  · {c}" for c in s.get("cambios") or [])
+        ojo = f"Ojo, cambié esto frente a tu texto:{cambios}\n" if cambios else ""
+        return (f"{ojo}Instrumento: {', '.join(s['instrumentos'])} · {MARCO_LLANO.get(s['marco'], s['marco'])} · "
+                f"solo largos (0 a {s['posicion']['maximo']:g})\n"
                 f"Qué hace: {p.get('que_hace', '(sin descripción)')}\nEntra: {p.get('entra', '(sin descripción)')}\n"
-                f"Sale: {p.get('sale', '(sin descripción)')}\n"
-                f"Cambios frente a tu texto:\n{cambios}")
+                f"Sale: {p.get('sale', '(sin descripción)')}"
+                + ("" if cambios else "\nCambios frente a tu texto: ninguno"))
 
     def _conjunto(self, s: dict, ensayo: bool) -> str:
         if ensayo:
@@ -528,7 +531,7 @@ class Coordinador:
         src = self.leer(iid, "estrategia.py")
         s = self.leer(iid, "spec.json", True)
         nombres = {c["nombre"] for c in self.leer(iid, "casos.json", True)["casos"]}
-        bloques = [("hipotesis.md", self.leer(iid, "hipotesis.md")), ("spec", s),
+        bloques = [("idea", idea["texto"]), ("hipotesis.md", self.leer(iid, "hipotesis.md")), ("spec", s),
                    ("estrategia.py (con números de línea)", contexto.con_lineas(src)),
                    ("casos.json", self.leer(iid, "casos.json", True)),
                    ("informe.json (reducido)", reducir(self.leer(iid, "informe.json", True)))]
@@ -553,11 +556,9 @@ class Coordinador:
         inf = self.leer(iid, "informe.json", True)
         s = self.leer(iid, "spec.json", True)
         valores = valores_resumen(inf, s)
-        criticas = [self.leer(iid, a, True) for a in ("critica-openai.json", "critica-gemini.json")]
+        # "En revisión" y los hallazgos los pone paso_salida debajo, tal cual (Claude, 2026-12-03 21:15).
         bloques = [("que_se_probo", {"titulo": s["titulo"], **(s.get("en_palabras") or {})}),
-                   ("informe (reducido)", reducir(inf)), ("en_revision", bool(estado.idea(self.con, iid)["en_revision"])),
-                   ("hallazgos_que_afectan", [h["que"] for c in criticas for h in c["hallazgos"]
-                                              if h["afecta"] == "afecta al resultado"])]
+                   ("informe (reducido)", reducir(inf))]
         prompt = contexto.armar("resumen", bloques, self.prompts)
 
         def validar(t: str) -> str:
