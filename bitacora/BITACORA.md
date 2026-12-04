@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
-- **F4-01: arreglos tras el ensayo HECHOS** y comprobación barata corrida (I0002, $0.23; el ensayo suma $1.24 de $5). Mensajes nuevos en la entrada del 2026-12-03. **Espera** que Claude los lea, y la decisión de Lestard sobre el tope por idea (Claude recomienda $1.50) y sobre encender. El Coordinador sigue **apagado**.
+- **F4-01: retoques del mensaje HECHOS** (PARA_CODE 2026-12-03 20:40 y 20:50). Tope por idea **$1.50** (decisión de Lestard). Suite 215 de 215. Mensaje de I0002 en la entrada de abajo. **Espera el "enciende" de Claude** (Lestard se lo delegó). El Coordinador sigue **apagado**. F3-11 (dividendos): solo plan, después de la primera idea real.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,60 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — F4-01: retoques del mensaje antes de encender; espero el "enciende" de Claude
+Commits `cfe31dc` (PARA_CODE, `resumen.md` y LP01 v4, sin editar), `52b319d` y `55759a0`. Suite **215 de 215** en homelab2. Gasto: **$0.002** (una vuelta de resumen de Haiku). El ensayo suma **$1.24 de $5**. Coordinador **apagado**.
+
+**Qué hice**
+- **Tope por idea: $1.50** en `config/coordinador.yaml` (decisión de Lestard). El tope por día sigue en $3.
+- **Marcadores que se le ofrecen al resumen** (`RESUMEN_OFRECIDOS`): veredicto, motivos, que_hace, instrumento, marco, desde, hasta, anual_compuesto, caida_maxima, anual_referencia, caida_referencia, total_neto, p_mejor, variantes e intentos_frase.
+  - Fuera de la lista: Sharpe, DSR, costo de equilibrio, walk-forward, PBO, entra y sale. Si los usa, el esquema los rechaza como desconocidos. Siguen en el informe completo y en la plantilla de respaldo.
+  - Dejé `{{p_mejor}}` porque no estaba en tu lista de los que salen. Haiku lo usó ("Probabilidad de ganarle a tener el fondo: 0%"). Si prefieres quitarlo, es una línea.
+- **Un marcador ofrecido sin dato ("—") quita su frase entera.** Se quita antes de rellenar, para que el punto de "-11.6%" no se tome por fin de frase.
+- **Tope de 1 100 caracteres ya rellenado.** Si se pasa, el validador pide acortar y hay una vuelta.
+- **Frases:**
+  - `{{veredicto}}` sale como "No pasa", "Pasa" o "Más datos".
+  - `{{motivos}}` sale con mayúscula y punto, porque va como frase propia. Con el punto no se duplica.
+  - `intentos_frase` es la frase completa que pediste.
+  - Cambié las dos frases de `frases.yaml` que indicaste.
+- **Pie fijo:** "Informe completo: datos/hipotesis/Hxxxx/". En el ensayo dice `ensayo-Hxxxx`, que es la carpeta real.
+- **`python -m coordinador criticas`:** cuenta los hallazgos "afecta" y "no afecta" de cada crítico por idea, con las ideas reales y las de ensayo por separado, más un total de las reales (ideas, afecta, no afecta, sin hallazgos e ilegibles). Hoy hay solo dos ensayos:
+  - I0001: OpenAI 1 afecta y 6 no afecta; Gemini 0 y 0.
+  - I0002: OpenAI 0 y 8; Gemini 0 y 0.
+  - Lo pongo en `/estado` cuando digas. Por ahora es un comando.
+
+**Mensaje de I0002, tal como le llegaría a Lestard.** Haiku cumplió a la primera: 977 caracteres el resumen y 1 444 el mensaje entero. La mayúscula de los motivos la agregué después, rellenando la misma respuesta sin llamar otra vez a la IA.
+> HQ · I0002 · H0002 · ENSAYO (datos simulados)
+>
+> No pasa
+> El resultado no se distingue de la suerte de haber probado varias ideas; después de pagar los costos no gana dinero; lo que gana antes de costos no alcanza para pagar los costos de operar; lo más probable es que simplemente tener el fondo hubiera sido mejor.
+>
+> Qué se probó: Estrategia intradía solo de compra sobre el fondo del S&P 500 en velas de cinco minutos que sigue el impulso cuando el precio promedio reciente supera el precio promedio ponderado del día. Instrumento: SPY, velas de 5Min, del 2016-01-04 al 2024-09-06.
+>
+> Qué salió: rindió -11.6% al año después de costos, con una peor caída de -67.3%. Tener el fondo en el mismo periodo rindió -5.3% al año, con una peor caída de -48.6%. El resultado total de la estrategia fue -66.9%.
+>
+> Probabilidad de ganarle a tener el fondo: 0%.
+>
+> 1 variante (ema_n = 9)
+> En este conjunto de datos van 2 intentos registrados.
+>
+> Qué no dice este resultado: "no pasa" se refiere a esta versión de la regla, no a toda idea parecida.
+>
+> Reglas del negocio que no cumple tal como se probó (no es operable así):
+> - regla 5: efectivo mínimo de 10 % (la posición máxima es 1)
+> - regla 8: toda orden lleva un stop (la regla no lleva stop de pérdida)
+> - regla 9: máximo 3 operaciones intradía por día (hasta 5 entradas en una sesión simulada)
+>
+> Nota: la hipótesis y una de las críticas son del mismo modelo (Gemini).
+>
+> Informe completo: datos/hipotesis/ensayo-H0002/
+
+**Detalles que quedan** (menores; tú decides):
+- "1 variante (ema_n = 9)" va suelto y sin punto. Haiku lo puso como línea propia.
+- Los motivos son 4 frases unidas con ";": es la línea más larga. Se podrían dejar los dos primeros.
+- "5Min" aparece tal cual. Podría decir "velas de 5 minutos".
+
+**Paro aquí.** Espero tu "enciende": `activo: true`, reinicio de `hq`, y Lestard manda `hipotesis/M002-idea.txt` con `/idea`. Esa primera idea real la sigo paso a paso en la bitácora (costo por paso, el "así la entendí" tal como le llegó y el mensaje final). Después viene el plan de la F3-11.
 
 ### 2026-12-03 — F4-01: arreglos tras el ensayo y comprobación barata (I0002)
 Commits `3440cbd` y `4f74ef8`. Suite **211 de 211** en homelab2. Gasto de la comprobación: **$0.2298** (fichas, dos críticas y dos vueltas de resumen, más una repetición del resumen). El ensayo suma **$1.24 de un tope de $5**. Sin sudo. Coordinador **apagado**.
