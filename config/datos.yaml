@@ -8,7 +8,7 @@ sha256: 6681fa183b27722699ae54ba8d45322458a02c7e8d794e52f9ee8d6758cc0032
 fuentes:
   schwab:
     base: datos/mercado/lab_velas_schwab.db
-    sha256: pendiente                    # se anota al terminar la descarga
+    sha256: 852360556cb6a8cc01894787d53a7eb3a63560a674b26829009788235fc820a0   # descarga del 2026-12-03
     marcos: [1Day]
 
 # Tramo reservado: todo lo que empieza en esta fecha (hora de Nueva York) o después, incluido lo
