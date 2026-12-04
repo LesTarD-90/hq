@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
-- **F4-01: COORDINADOR ENCENDIDO** (2026-12-03 21:19, `activo: true`, commit `7f7e6cc`), con el visto bueno de Claude: la prueba con la idea contradictoria la detectó por las dos vías. El ensayo suma $1.90 de $5. **Pido a Lestard** `/estado` y luego la M002 por `/idea`. Sigo la primera idea real paso a paso.
+- **F4-01: Coordinador ENCENDIDO** (2026-12-03 21:19). **Primera idea real terminada:** M002 → I0006 → **H0003, "no pasa"** (solo por p_mejor 0.18 < 0.4; cumple todos los demás criterios de "pasa"). $0.37. Entrada del 2026-12-03 abajo. I0005 (llegó solo la ruta) espera `/no 5`. `/estado`: SPY/1Day 2 intentos (H0001 control + H0003).
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,102 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — Primera idea real: M002 (I0006 → H0003) terminada, "no pasa"
+Coordinador encendido desde las 21:19. Lestard mandó `/estado` y `/idea`. Gasto de la idea: **$0.3665**, con un tope de $1.50. Sin vueltas de esquema y **0 arreglos**.
+
+**I0005, aparte:** el primer `/idea` llevó solo la ruta "hipotesis/M002-idea.txt". Gemini lo dijo en `no_se_puede` ("solo contiene la ruta… no tengo acceso a archivos") y la idea quedó en "necesita a Lestard". Gastó $0.0319 y no se selló nada. **Pido a Lestard `/no 5`** para cerrarla. El segundo `/idea` (I0006) llevó el texto completo, con un "/idea " pegado delante que no estorba.
+
+**Paso a paso (I0006)**
+
+| Hora (NY) | Paso | Modelo | Costo | Resultado |
+|---|---|---|---|---|
+| 21:25 | fichas | gemini-4-hydrogen | $0.0797 | spec M−13 y M−2, 1 variante, `cambios` vacío, `en_palabras` con tildes |
+| 21:25 | ambigüedades | claude-sonnet-5-5 | $0.0373 | listas vacías (con la idea original delante) |
+| 21:27 | casos | claude-sonnet-5-5 | $0.0822 | 8 casos por tramos, a la primera |
+| 21:28 | código | claude-sonnet-5-5 | $0.0274 | a la primera |
+| 21:29 | comprobaciones | (caja) | — | 8 casos y comprobaciones propias, **0 fallos** |
+| 21:29 | "así la entendí" | — | — | enviado; Lestard lo lanzó con `/si` a las 21:33 |
+| 21:33 | sello | — | — | **H0003**, conjunto `lab_velas@6681fa18:SPY/1Day` |
+| 21:34 | corrida | (caja) | — | tramo de trabajo 2016-01-04 a 2024-11-27, 2 242 barras reales |
+| 21:36 | críticas | gpt-6.2-sol / gemini-4-hydrogen | $0.0691 / $0.0695 | ninguna "afecta": **no queda en revisión** |
+| 21:37 | resumen | claude-haiku-5-5 | $0.0012 | a la primera |
+
+**"Así la entendí"**, tal como le llegó a Lestard:
+> Instrumento: SPY · velas diarias · solo largos (0 a 1)
+> Qué hace: Estrategia mensual sobre el fondo SPY en velas diarias que decide una vez al mes si estar todo invertido o en efectivo según el rendimiento previo de once meses.
+> Entra: Al cierre de la primera sesión de cada mes entra con todo si el cierre de hace dos meses fue mayor que el cierre de hace trece meses, tras trece meses completos de historia.
+> Sale: Al cierre de la primera sesión de cada mes pasa a efectivo si el cierre de hace dos meses fue igual o menor que el cierre de hace trece meses, y mantiene la posición el resto del mes.
+> Cambios frente a tu texto: ninguno
+
+(Le siguen el gasto de intentos y el `/si 6` o `/no 6`.) Dice "once meses", correcto. No trae el ejemplo con meses concretos que pide `fichas.md`.
+
+**Casos** (8, todos de 2019-01-01 a principios de 2020, de 1 a 6 tramos)
+
+| Regla | Caso |
+|---|---|
+| entrada:1 | retorno positivo tras 13 meses de historia |
+| salida:1 | retorno negativo en la primera sesión de marzo |
+| salida:1 | reentrada: 1, luego 0, luego 1 |
+| precision:1 | arranque: cero aunque el precio suba mucho |
+| precision:2 | mantiene la posición dentro del mes aunque el precio se desplome |
+| precision:3 | empate exacto da 0 |
+| precision:4 | decide en la primera sesión con t−2 y t−13, sin usar el cierre actual |
+| precision:5 | el cierre mensual es el de la última sesión del mes |
+
+**Mi comprobación del código:** el código de la IA, corrido en la caja sobre 2 265 velas diarias simuladas (otra semilla, fuera del registro), contra mi implementación de M−13 da **0 barras distintas** en 105 meses (67 meses invertida).
+
+**Resultado sobre SPY real** (tramo de trabajo; la cifra no la pone ninguna IA):
+- **+11.2 % al año neto** (Sharpe 0.77, IC 95 % 0.10 a 1.51), peor caída **−33.8 %**.
+- **Tener SPY:** +14.9 % al año, caída −33.8 %. La misma caída, porque en marzo de 2020 la señal mensual no alcanzó a salir.
+- Total neto +157 %, frente a +243 % de tener el fondo.
+- **Veredicto "no pasa" por un solo motivo:** P(mejor que comprar y mantener) = **0.18 < 0.4**.
+  - Cumple los demás criterios de "pasa": DSR 0.98 (N = 2), Sharpe 0.77, IC bajo 0.10, costo de equilibrio holgado, años de sobra.
+  - Diferencia de Sharpe con tener el fondo: −0.11 (IC −0.42 a +0.18). Beta 0.77, alfa ≈ 0.
+- **Descriptivos:** 4 operaciones en 9 años (0.45 por año), duración media 425 sesiones, invertida el 76 % del tiempo. Las 4 operaciones ganaron, con media +27.8 %.
+- Es lo que anticipaba la idea: ganarle a comprar y mantener de 2016 a 2024 era difícil. Tampoco redujo la caída máxima, porque la de 2020 fue demasiado rápida para una señal mensual.
+
+**Críticas**
+- **OpenAI: 7 hallazgos, todos "no afecta".**
+  - Marca `coincide: false` en entrada:1 y salida:1. Los explica: tener los dos cierres de referencia no garantiza "trece meses completos" si los datos empiezan a mitad de mes. Con SPY desde 2016-01-04 no cambia nada.
+  - Sin caso: precision:4 (el desfase de ejecución) y precision:5. También ve que falta un caso que mantenga el largo al pasar a otro mes positivo, y uno de salida por empate desde un largo.
+  - Las críticas ya no marcan "datos simulados" ni los feriados de los casos: el `critica.md` nuevo funcionó.
+- **Gemini: 0 hallazgos** (7 de 7 `coincide`). Lleva **0 hallazgos en 4 ideas** (3 ensayos y 1 real).
+
+**Mensaje final**, tal como le llegó a Lestard:
+> HQ · I0006 · H0003
+>
+> No pasa
+>
+> Se probó Estrategia mensual sobre el fondo SPY en velas diarias que decide una vez al mes si estar todo invertido o en efectivo según el rendimiento previo de once meses. Instrumento: SPY, con velas diarias, desde 2016-01-04 hasta 2024-11-27.
+>
+> Resultado: rindió +11.2% al año después de costos, con una peor caída de -33.8%. Simplemente tener el fondo en el mismo periodo rindió +14.9% al año, con una peor caída de -33.8%. En total, la estrategia dejó +157.3% después de costos.
+>
+> Por qué: Lo más probable es que simplemente tener el fondo hubiera sido mejor.
+>
+> La probabilidad de ganarle a simplemente tener el fondo es de 18%.
+>
+> En este conjunto de datos van 2 intentos registrados.
+>
+> 1 variante (meses_inicio = 13, meses_fin = 2)
+>
+> Este resultado dice si la idea merece pasar a la siguiente prueba, no si va a ganar dinero. Un "no pasa" se refiere a esta versión de la regla, no a toda idea parecida.
+>
+> Reglas del negocio que no cumple tal como se probó (no es operable así):
+> - regla 5: efectivo mínimo de 10 % (la posición máxima es 1)
+> - regla 8: toda orden lleva un stop (la regla no lleva stop de pérdida)
+>
+> Nota: la hipótesis y una de las críticas son del mismo modelo (Gemini).
+>
+> Informe completo: datos/hipotesis/H0003/
+
+**Detalles del mensaje, menores:**
+- "Se probó Estrategia mensual…": la mayúscula de `{{que_hace}}` queda a mitad de frase. Podría ir en minúscula cuando Haiku lo pone detrás de "Se probó".
+- Las caídas son iguales (−33.8 % y −33.8 %), y está bien que lo diga.
+
+**Pendiente**
+- Lestard: `/no 5` para cerrar I0005.
+- Claude: con 1 idea real, Gemini como crítico sigue en 0. La F3-11 (plan de dividendos) toca ahora, según tu instrucción ("cuando la primera idea real haya terminado"). Empiezo el plan, sin construir, salvo que digas otra cosa.
 
 ### 2026-12-03 — Prueba de la idea contradictoria: detectada por las dos vías. Coordinador ENCENDIDO
 Commits `87341c8` y `7f7e6cc`. Suite en verde en homelab2. Gasto de la prueba: **$0.3196** (calculabas $0.12; salió más por una vuelta de fichas y la vuelta de ambigüedades, abajo). El ensayo suma **$1.90 de $5**.
