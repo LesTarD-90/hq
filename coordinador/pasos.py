@@ -787,6 +787,11 @@ def _params(p: dict | None) -> str:
     return ", ".join(f"{k} = {v}" for k, v in (p or {}).items()) or "sin parámetros"
 
 
+def _frase(t: str) -> str:
+    """Primera letra en mayúscula y punto final: el marcador va como frase propia."""
+    return t if t in ("", "—") else t[0].upper() + t[1:] + ("" if t.endswith(".") else ".")
+
+
 def variantes_llanas(cs: list[dict], frases: dict) -> str:
     fv = frases["variantes"]
     if len(cs) == 1:
@@ -811,7 +816,7 @@ def valores_resumen(inf: dict, s: dict, frases: dict | None = None) -> dict:
     n_int = m.get("intentos_en_conjunto")
     return {
         "veredicto": (v.get("estado_que_daria") or v.get("estado") or "—").capitalize(),
-        "motivos": motivos_llanos(v, fr),
+        "motivos": _frase(motivos_llanos(v, fr)),
         "variantes": variantes_llanas(cs, fr),
         "intentos_frase": "—" if n_int is None else (fr["intentos"]["uno"] if n_int == 1
                                                      else fr["intentos"]["varios"].format(n=n_int)),

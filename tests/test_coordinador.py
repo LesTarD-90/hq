@@ -813,6 +813,7 @@ def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
     assert "para_pasa" in p and "condiciones_de_no_pasa" in p and "entradas_por_anio" in p
     r = (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
     assert "{{" not in r and "2 variantes: A, con dias = 3 (" in r and "B, con dias = 5" in r
+    assert re.search(r"\. [A-ZÁÉÍÓÚ][^.]*\. Rindió", r)          # motivos: mayúscula y un solo punto
     assert r.startswith("No pasa\n") or r.startswith("Más datos\n") or r.startswith("Pasa\n")
     assert "{\"dias\"" not in r and "DSR" not in r and "En este conjunto de datos van" in r and ".." not in r
     assert "Informe completo: datos/hipotesis/H0001/" in entorno.avisos[-1]
@@ -860,6 +861,8 @@ def test_rellenar_quita_la_frase_de_un_marcador_vacio():
     r = rellenar(t, {"veredicto": "No pasa", "anual_compuesto": "-11.6%", "anual_referencia": "—",
                      "intentos_frase": "Es el primer intento."})
     assert r == "No pasa\nRindió -11.6% al año. Es el primer intento."
+    from coordinador.pasos import _frase
+    assert _frase("lo más probable es x") == "Lo más probable es x." and _frase("—") == "—"
 
 
 def test_resumen_largo_pide_acortar_una_vez(entorno):
