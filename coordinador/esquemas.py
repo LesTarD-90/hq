@@ -250,7 +250,7 @@ def spec(s: dict, disponibles: dict[str, set], variantes_max: int = 3) -> dict:
         elif set(inv) != {"tipo"}:
             raise FueraDeEsquema(f"invariantes[{j}]: solo 'tipo'")
     for j, t in enumerate(_lista(s["cambios"], "cambios", 0, 10)):
-        _texto(t, f"cambios[{j}]", 500)
+        _texto(t, f"cambios[{j}]", 800)          # una contradicción de la idea lleva sus dos lecturas
     if not isinstance(s["stop"], bool):
         raise FueraDeEsquema("stop: true o false")
     _texto(s["horizonte"], "horizonte", 1000)

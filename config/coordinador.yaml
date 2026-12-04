@@ -5,7 +5,7 @@
 
 # Interruptor: con false, /idea no acepta ideas y el hilo no avanza nada. Se enciende después del
 # ensayo general, con los prompts de Claude en coordinador/prompts/ y el visto bueno de Lestard.
-activo: false
+activo: true                   # encendido el 2026-12-03 con el visto bueno de Claude (delegado por Lestard)
 intervalo_s: 30                # cada cuánto avanza el hilo del Coordinador
 
 papeles:                       # quién hace cada paso (solo modelos con estado aprobado en precios.yaml)
