@@ -1,0 +1,33 @@
+# Frases en lenguaje llano para el mensaje de Telegram (F4-01, pedido de Claude del 2026-12-03).
+# Las escribe Claude Code y las revisa Claude; el código solo las elige y las une. Sin cifras ni
+# siglas: las cifras van en otros marcadores. Cambiar una frase no cambia ningún veredicto.
+
+# Por qué "no pasa": una por cada condición de config/veredicto.yaml (no_pasa) y la de mirar el futuro.
+no_pasa:
+  mira_el_futuro: "el código usa datos que todavía no se conocían en ese momento, así que el resultado no vale"
+  dsr: "después de descontar la suerte de haber probado varias ideas, ni siquiera es probable que el resultado sea real"
+  sharpe_neto: "después de costos no gana dinero ajustado por el riesgo que corre"
+  costos: "lo que gana antes de costos no alcanza para pagar los costos de operar"
+  p_mejor: "lo más probable es que simplemente tener el fondo hubiera sido mejor"
+
+# Qué le falta para "pasa" (estado "más datos"): una por cada criterio de config/veredicto.yaml.
+falta_para_pasar:
+  truncamiento: "el código usa datos que todavía no se conocían en ese momento"
+  dsr: "el resultado todavía puede deberse a la suerte de haber probado varias ideas"
+  sharpe_neto: "lo que gana ajustado por el riesgo todavía es poco"
+  ic95_sharpe_bajo: "con la historia disponible no se descarta que en realidad no gane nada"
+  costo_equilibrio: "el margen frente a los costos de operar es estrecho"
+  anios: "hacen falta más años de datos para fiarse del resultado"
+  p_mejor_que_comprar_y_mantener: "no está claro que le gane a simplemente tener el fondo"
+
+pasa: "cumple todos los criterios fijados de antemano"
+
+# Intentos en el conjunto de datos ({n} se rellena con el número).
+intentos:
+  uno: "es el primer intento registrado en este conjunto de datos"
+  varios: "lleva {n} intentos registrados en este conjunto de datos"
+
+# Variantes: {params} son los parámetros de esa variante; {lista} es "A, con … (veredicto); B, con …".
+variantes:
+  una: "1 variante ({params})"
+  varias: "{n} variantes: {lista}"

@@ -323,6 +323,46 @@ def _alfa_beta(r, ref) -> tuple[float, float]:
     return float(np.mean(r) - beta * np.mean(ref)), beta
 
 
+def operaciones(posicion, neto, periodos_por_anio: float = DIAS_ANIO, grupos=None) -> dict:
+    """Descriptivos de operaciones (F4-01, pedido de Claude del 2026-12-03). Sin intervalos: describen.
+
+    `posicion`: la mantenida en cada periodo (Resultado.posicion); `neto`: retorno neto de cada
+    periodo; `grupos`: sesión de cada periodo (intradía) o None (diario: cada periodo es una sesión).
+    Una operación es una racha de periodos con posición > 0. Su retorno neto encadena esos periodos y
+    el siguiente, donde se cobra el costo de salida (o la liquidación final)."""
+    w = np.asarray(posicion, dtype=float)
+    r = np.asarray(neto, dtype=float)
+    n = len(w)
+    dentro = w > 0
+    ini = np.flatnonzero(dentro & ~np.r_[False, dentro[:-1]]) if n else np.zeros(0, int)
+    fin = np.flatnonzero(dentro & ~np.r_[dentro[1:], False]) if n else np.zeros(0, int)
+    rets = np.array([float(np.prod(1 + r[a:min(b + 2, n)]) - 1) for a, b in zip(ini, fin)])
+    anios = n / periodos_por_anio if n else float("nan")
+    g = np.arange(n) if grupos is None else np.asarray(grupos)
+    sesiones = len(np.unique(g)) if n else 0
+    por_sesion = np.bincount(np.unique(g, return_inverse=True)[1][ini], minlength=sesiones) if len(ini) else np.zeros(sesiones, int)
+    gan, per = rets[rets > 0], rets[rets <= 0]
+    return {
+        "operaciones": int(len(ini)),
+        "entradas_por_anio": float(len(ini) / anios) if n else None,
+        "sesiones_con_mas_de_3_entradas": float(np.mean(por_sesion > 3)) if grupos is not None and sesiones else None,
+        "duracion_media_periodos": float(np.mean(fin - ini + 1)) if len(ini) else None,
+        "tiempo_invertido": float(np.mean(dentro)) if n else None,
+        "acierto_por_operacion": float(np.mean(rets > 0)) if len(rets) else None,
+        "factor_beneficio": float(np.sum(gan) / -np.sum(per)) if len(per) and np.sum(per) < 0 else None,
+        "ganancia_media": float(np.mean(gan)) if len(gan) else None,
+        "perdida_media": float(np.mean(per)) if len(per) else None,
+        "nota": "netos de costos; una operación es una racha con posición > 0",
+    }
+
+
+def referencia(ref, periodos_por_anio: float = DIAS_ANIO) -> dict:
+    """Lo que rindió comprar y mantener el mismo símbolo en los mismos periodos."""
+    ref = np.asarray(ref, dtype=float)
+    return {"anual_compuesto": anual_compuesto(ref, periodos_por_anio), "caida_maxima": caida_maxima(ref),
+            "total": float(np.prod(1 + ref) - 1)}
+
+
 def frente_a_referencia(r, ref, periodos_por_anio: float = DIAS_ANIO, B: int = 2000, semilla: int = 0,
                         grupos=None) -> dict:
     """Comparación PAREADA con comprar-y-mantener: el bootstrap de bloques toma las mismas fechas en

@@ -4,6 +4,7 @@ El código "de IA" de estos tests es texto fijo escrito aquí, y corre con el ej
 porque los datos son simulados; en producción todo código de IA va a hq-caja.
 """
 import json
+import re
 import sqlite3
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone
@@ -43,7 +44,10 @@ SPEC = {"titulo": "Cierre sobre su media", "tipo": "ventaja", "instrumentos": ["
         "variantes": [{"dias": 3}, {"dias": 5}], "posicion": {"minimo": 0, "maximo": 1},
         "invariantes": [{"tipo": "binaria"}], "stop": False,
         "cambios": ["Pasé de MES a SPY porque no hay datos de futuros."],
-        "horizonte": "días", "expectativa": "Sin ventaja después de costos.", "no_se_puede": None}
+        "horizonte": "días", "expectativa": "Sin ventaja después de costos.", "no_se_puede": None,
+        "en_palabras": {"que_hace": "Compra SPY cuando el cierre del día queda por encima de su promedio reciente.",
+                        "entra": "Cuando el cierre supera el promedio de los últimos días.",
+                        "sale": "Cuando el cierre vuelve a quedar en el promedio o por debajo."}}
 
 
 def _fichas(spec=SPEC):
@@ -80,7 +84,9 @@ def _casos():
                       _caso("zigzag v0", "entrada:1", 0, zz), _caso("zigzag v1", "salida:1", 1, zz)]}
 
 
-CRITICA = json.dumps({"hallazgos": [{"archivo": "estrategia.py", "linea": 7, "que": "nada grave",
+REVISADO = [{"regla": "entrada:1", "linea": 9, "coincide": True, "caso_que_la_prueba": "sube"},
+            {"regla": "salida:1", "linea": 9, "coincide": True, "caso_que_la_prueba": "baja"}]
+CRITICA = json.dumps({"revisado": REVISADO, "hallazgos": [{"archivo": "estrategia.py", "linea": 7, "que": "nada grave",
                                      "por_que": "estilo", "afecta": "no afecta"}], "texto": "bien"})
 RESUMEN = "{{veredicto}}: la estrategia se probó en {{instrumento}}. Motivos: {{motivos}}. Sharpe {{sharpe_neto}}."
 
@@ -370,7 +376,7 @@ def test_ensayo_no_toca_el_registro_real(entorno):
 
 
 def test_critica_que_afecta_marca_en_revision(entorno):
-    mala = json.dumps({"hallazgos": [{"archivo": "estrategia.py", "linea": 5, "que": "usa el cierre de mañana",
+    mala = json.dumps({"revisado": REVISADO, "hallazgos": [{"archivo": "estrategia.py", "linea": 5, "que": "usa el cierre de mañana",
                                       "por_que": "x", "afecta": "afecta al resultado"}], "texto": "mal"})
     c = entorno.hacer(IAFalsa(critica_gemini=[mala], critica_openai=["ilegible", "ilegible"]))
     iid = estado.nueva_idea(c.con, "idea")
@@ -707,3 +713,132 @@ def test_el_ensayo_no_usa_el_tope_por_dia(entorno):
     iid = estado.nueva_idea(c.con, "idea de la M001", ensayo=True)
     c.correr_idea(iid)
     assert {t["nombre"] for t in ia.llamadas[0]["topes"]} == {f"idea {iid}"}
+
+
+# ------------------------------------------------------------------ arreglos tras el ensayo (PARA_CODE 2026-12-03)
+
+def test_spec_exige_en_palabras():
+    s = {k: v for k, v in SPEC.items() if k != "en_palabras"}
+    with pytest.raises(esquemas.FueraDeEsquema, match="en_palabras"):
+        esquemas.spec(json.loads(json.dumps(s)), DISP)
+    malo = json.loads(json.dumps(SPEC))
+    malo["en_palabras"]["sale"] = "x" * 301
+    with pytest.raises(esquemas.FueraDeEsquema, match="en_palabras.sale"):
+        esquemas.spec(malo, DISP)
+    malo["en_palabras"] = {"que_hace": "a", "entra": "b"}
+    with pytest.raises(esquemas.FueraDeEsquema, match="en_palabras"):
+        esquemas.spec(malo, DISP)
+    assert "en_palabras" in esquemas.FORMATOS["fichas"]
+
+
+def _critica(revisado, hallazgos=()):
+    return json.dumps({"revisado": revisado, "hallazgos": list(hallazgos), "texto": "t"})
+
+
+@pytest.mark.parametrize("revisado,hallazgos,msg", [
+    (REVISADO[:1], [], "faltan"),
+    (REVISADO + REVISADO[:1], [], "sin repetir"),
+    ([dict(REVISADO[0], regla="precision:1"), REVISADO[1]], [], "revisado\\[0\\].regla"),
+    ([dict(REVISADO[0], caso_que_la_prueba="no existe"), REVISADO[1]], [], "caso_que_la_prueba"),
+    ([dict(REVISADO[0], coincide="sí"), REVISADO[1]], [], "coincide"),
+    ([REVISADO[0], dict(REVISADO[1], caso_que_la_prueba=None)], [], "ningún hallazgo la cita"),
+    ([REVISADO[0], dict(REVISADO[1], coincide=False)],
+     [{"archivo": "estrategia.py", "linea": 9, "que": "entrada:1 usa >", "por_que": "x", "afecta": "no afecta"}],
+     "ningún hallazgo la cita"),
+])
+def test_critica_exige_revisado(revisado, hallazgos, msg):
+    nombres = {c["nombre"] for c in _casos()["casos"]}
+    with pytest.raises(esquemas.FueraDeEsquema, match=msg):
+        esquemas.critica(_critica(revisado, hallazgos), SPEC, nombres)
+
+
+def test_critica_revisado_valido_con_hallazgo_que_lo_explica():
+    nombres = {c["nombre"] for c in _casos()["casos"]}
+    assert esquemas.critica(CRITICA, SPEC, nombres)["revisado"] == REVISADO
+    h = {"archivo": "casos.json", "linea": None, "que": "salida:1 sin caso que la pruebe", "por_que": "x",
+         "afecta": "no afecta"}
+    d = esquemas.critica(_critica([REVISADO[0], dict(REVISADO[1], caso_que_la_prueba=None)], [h]), SPEC, nombres)
+    assert len(d["hallazgos"]) == 1
+
+
+def test_operaciones_descriptivas():
+    from motor import metricas
+    #           periodo: 0  1  2  3  4  5  6  7  8  9
+    pos = np.array([0, 1, 1, 0, 0, 1, 0, 1, 1, 1], float)
+    neto = np.array([0, .01, .02, -.001, 0, -.03, -.001, .01, .01, -.002])
+    g = np.array([0, 0, 0, 0, 1, 1, 1, 1, 1, 1])
+    o = metricas.operaciones(pos, neto, 10, g)
+    assert o["operaciones"] == 3 and o["entradas_por_anio"] == pytest.approx(3.0)
+    assert o["duracion_media_periodos"] == pytest.approx(2.0) and o["tiempo_invertido"] == pytest.approx(0.6)
+    r1 = 1.01 * 1.02 * 0.999 - 1               # incluye el periodo de salida (costo)
+    r2 = 0.97 * 0.999 - 1
+    r3 = 1.01 * 1.01 * 0.998 - 1               # la última se liquida en el último periodo
+    assert o["acierto_por_operacion"] == pytest.approx(2 / 3)
+    assert o["ganancia_media"] == pytest.approx((r1 + r3) / 2) and o["perdida_media"] == pytest.approx(r2)
+    assert o["factor_beneficio"] == pytest.approx((r1 + r3) / -r2)
+    assert o["sesiones_con_mas_de_3_entradas"] == 0.0
+    assert metricas.operaciones(pos, neto, 10)["sesiones_con_mas_de_3_entradas"] is None
+    v = metricas.operaciones(np.zeros(5), np.zeros(5), 10)
+    assert v["operaciones"] == 0 and v["acierto_por_operacion"] is None and v["factor_beneficio"] is None
+
+
+def test_frases_cubren_cada_motivo_y_criterio():
+    from coordinador import pasos
+    from motor import veredicto
+    fr = pasos.leer_frases()
+    for m in ("mira el futuro", "DSR 0.000 < 0.5", "Sharpe neto <= 0", "pierde con los costos estimados",
+              "P(mejor que comprar y mantener) 0.00 < 0.4"):
+        assert pasos._clave_motivo(m) in fr["no_pasa"]
+    inf = {"truncamiento": {"pasa": True}, "resumen": {"periodos": 2000, "anios": 8.0,
+           "sharpe": {"valor": 0.1, "ic95": [-0.5, 0.7]}}, "costos": {"costo_equilibrio": 0.01},
+           "frente_a_comprar_y_mantener": {"p_mejor": 0.5}, "colas": {"asimetria": 0, "curtosis": 3}}
+    criterios = [c["criterio"] for c in veredicto.evaluar(inf, n_intentos=1, sd_sharpes=None, costo_unidad=1e-4)["criterios"]]
+    assert set(criterios) <= set(fr["falta_para_pasar"])
+    for frase in list(fr["no_pasa"].values()) + list(fr["falta_para_pasar"].values()) + [fr["pasa"]]:
+        assert not any(ch.isdigit() for ch in frase) and "DSR" not in frase and "p_mejor" not in frase
+
+
+def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
+    resumen = ("{{veredicto}}. Se probó: {{variantes}}. {{motivos}}. Rindió {{anual_compuesto}} al año; tener el "
+               "fondo, {{anual_referencia}}. Peor caída {{caida_maxima}} frente a {{caida_referencia}}. {{intentos_frase}}.")
+    ia = IAFalsa(resumen=[resumen])
+    c = entorno.hacer(ia)
+    iid = estado.nueva_idea(c.con, "idea")
+    c.correr_idea(iid)
+    assert "Qué hace: Compra SPY cuando" in entorno.avisos[-1] and "Entra: Cuando el cierre supera" in entorno.avisos[-1]
+    c.cmd_si(["1"])
+    c.correr_idea(iid)
+    p = [x["prompt"] for x in ia.llamadas if x["papel"] == "resumen"][0]
+    assert 'nombre="que_se_probo"' in p and "Compra SPY cuando" in p
+    assert "para_pasa" in p and "condiciones_de_no_pasa" in p and "entradas_por_anio" in p
+    r = (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
+    assert "{{" not in r and "2 variantes: A, con dias = 3 (" in r and "B, con dias = 5" in r
+    assert "{\"dias\"" not in r and "DSR" not in r and "intentos registrados en este conjunto" in r
+    assert re.search(r"tener el fondo, [+-]\d+\.\d%\.", r)
+
+
+def test_reducido_marca_datos_simulados():
+    from coordinador.pasos import reducir
+    assert reducir({"datos": {"fuente": "simulado"}, "corridas": []})["nota"].startswith("datos simulados")
+    assert "nota" not in reducir({"datos": {"fuente": "lab_velas"}, "corridas": []})
+
+
+def test_comprobar_mensajes_repite_solo_fichas_criticas_y_resumen(entorno):
+    from coordinador.__main__ import comprobar_mensajes
+    viejo = dict(SPEC)
+    viejo.pop("en_palabras")
+    ia = IAFalsa()
+    c = entorno.hacer(ia)
+    base = estado.nueva_idea(c.con, "idea de la M001", ensayo=True)
+    assert c.correr_idea(base)["estado"] == "terminada"
+    (entorno.tmp / "ideas" / base / "spec.json").write_text(json.dumps(viejo))     # como la del ensayo real
+    antes = len(ia.llamadas)
+    out = comprobar_mensajes(c, base)
+    papeles = [x["papel"] for x in ia.llamadas[antes:]]
+    assert out["estado"] == "terminada" and out["id"] != base
+    assert papeles == ["fichas", "critica_openai", "critica_gemini", "resumen"]
+    nueva = json.loads((entorno.tmp / "ideas" / out["id"] / "spec.json").read_text())
+    assert nueva["en_palabras"] == SPEC["en_palabras"] and nueva["reglas"] == viejo["reglas"]
+    assert "Qué hace: Compra SPY" in out["asi_la_entendi_usada"]
+    assert (entorno.tmp / "ideas" / out["id"] / "casos.json").read_text() == \
+        (entorno.tmp / "ideas" / base / "casos.json").read_text()

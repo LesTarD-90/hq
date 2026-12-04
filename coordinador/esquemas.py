@@ -21,9 +21,24 @@ IMPORTS_PERMITIDOS = {"numpy", "math", "statistics", "collections", "itertools",
                       "datetime", "dataclasses", "typing"}
 NOMBRES_PROHIBIDOS = {"open", "exec", "eval", "compile", "__import__", "globals", "locals", "vars",
                       "getattr", "setattr", "delattr", "input", "breakpoint", "memoryview"}
-RESUMEN_CAMPOS = ("veredicto", "motivos", "sharpe_neto", "sharpe_walk_forward", "dsr", "p_mejor",
-                  "anual_compuesto", "caida_maxima", "total_neto", "costo_equilibrio_pb",
-                  "intentos_en_conjunto", "pbo", "variantes", "instrumento", "marco", "desde", "hasta")
+# Marcadores del resumen y qué dato pone cada uno (el texto va en FORMATOS["resumen"]).
+MARCADORES = {
+    "veredicto": "el veredicto: pasa, más datos o no pasa",
+    "motivos": "por qué ese veredicto, ya redactado en frases llanas (va como frase propia)",
+    "variantes": "cuántas versiones de la regla se probaron y con qué parámetros, ya redactado",
+    "intentos_frase": "cuántos intentos van en este conjunto de datos, ya redactado como frase",
+    "instrumento": "el instrumento", "marco": "el marco de las velas", "desde": "primera fecha", "hasta": "última fecha",
+    "anual_compuesto": "rendimiento anual de la estrategia después de costos, con signo",
+    "caida_maxima": "peor caída de la estrategia, con signo",
+    "total_neto": "resultado total de la estrategia en todo el periodo, después de costos, con signo",
+    "anual_referencia": "rendimiento anual de simplemente tener el fondo en el mismo periodo, con signo",
+    "caida_referencia": "peor caída de simplemente tener el fondo en el mismo periodo, con signo",
+    "sharpe_neto": "Sharpe neto anual", "sharpe_walk_forward": "Sharpe del walk-forward",
+    "dsr": "Sharpe deflactado", "p_mejor": "probabilidad de ganarle a tener el fondo",
+    "costo_equilibrio_pb": "costo de equilibrio en puntos básicos", "pbo": "PBO (informativo)",
+}
+RESUMEN_CAMPOS = tuple(MARCADORES)
+EN_PALABRAS = ("que_hace", "entra", "sale")
 AFECTA = ("afecta al resultado", "no afecta")
 
 
@@ -49,6 +64,8 @@ FORMATOS = {
  "invariantes": [{"tipo": "plana_al_cierre"} | {"tipo": "binaria"} | {"tipo": "max_entradas_por_sesion", "n": 3}],
  "stop": false,                                                     (true solo si la regla lleva un stop de pérdida)
  "cambios": ["qué cambiaste frente al texto de la idea y por qué", ...],   (lista vacía si nada)
+ "en_palabras": {"que_hace": "...", "entra": "...", "sale": "..."},   (para Lestard: frases llanas de hasta 300
+                caracteres cada una, sin símbolos ni nombres de variables; "sale" nombra todas las salidas)
  "horizonte": "...", "expectativa": "...", "no_se_puede": null}
 Si la idea no se puede escribir dentro de los límites, pon el motivo en "no_se_puede" y deja el resto lo más completo que puedas.""",
     "ambiguedades": """FORMATO DE SALIDA (obligatorio): un único objeto JSON, sin nada más:
@@ -86,13 +103,22 @@ escribas fechas en el código.
 FORMATO DE SALIDA (obligatorio): un único bloque ```python con el archivo completo de la estrategia,
 y después, si hace falta, una línea "NOTAS:" con texto corto. Nada más.""",
     "critica": """FORMATO DE SALIDA (obligatorio): un único objeto JSON, sin nada más:
-{"hallazgos": [{"archivo": "estrategia.py" | "hipotesis.md" | "casos.json" | "informe.json",
+{"revisado": [{"regla": "entrada:1" | "salida:2" | "precision:3", "linea": 38 | null,
+               "coincide": true | false, "caso_que_la_prueba": "nombre del caso" | null}],
+ "hallazgos": [{"archivo": "estrategia.py" | "hipotesis.md" | "casos.json" | "informe.json",
                 "linea": 12 | null, "que": "...", "por_que": "...",
                 "afecta": "afecta al resultado" | "no afecta"}],
  "texto": "resumen corto"}
-Una lista vacía de hallazgos es una respuesta válida.""",
-    "resumen": """FORMATO DE SALIDA (obligatorio): texto plano, máximo 1500 caracteres. No escribas ninguna cifra:
-usa solo estos marcadores donde vaya cada número o dato: """ + ", ".join("{{" + c + "}}" for c in RESUMEN_CAMPOS) + ".",
+- "revisado" lleva una entrada por cada regla de entrada, de salida y de precisión de la spec (tipo:número,
+  contando desde 1), con la línea de estrategia.py donde se aplica (null si no se aplica en ninguna), si el
+  código coincide con la regla, y el nombre exacto del caso de casos.json que la ejercita de verdad (null si
+  ninguno).
+- Si una regla tiene "coincide": false o "caso_que_la_prueba": null, tiene que haber un hallazgo que lo
+  explique y que cite esa regla tal cual (por ejemplo "salida:2") en "que".
+- Una lista vacía de hallazgos es una respuesta válida si "revisado" la respalda.""",
+    "resumen": """FORMATO DE SALIDA (obligatorio): texto plano, máximo 1500 caracteres, que empieza por {{veredicto}}.
+No escribas ninguna cifra: usa solo estos marcadores, cada uno para su dato y nada más:
+""" + "\n".join(f"- {{{{{c}}}}}: {d}" for c, d in MARCADORES.items()),
 }
 
 
@@ -148,7 +174,7 @@ def fichas(texto: str, disponibles: dict[str, set], variantes_max: int = 3) -> d
 
 def spec(s: dict, disponibles: dict[str, set], variantes_max: int = 3) -> dict:
     esperadas = {"titulo", "tipo", "instrumentos", "marco", "indicadores", "reglas", "variantes", "posicion",
-                 "invariantes", "stop", "cambios", "horizonte", "expectativa", "no_se_puede"}
+                 "invariantes", "stop", "cambios", "horizonte", "expectativa", "no_se_puede", "en_palabras"}
     if set(s) != esperadas:
         raise FueraDeEsquema(f"spec: claves esperadas {sorted(esperadas)}; sobran {sorted(set(s) - esperadas)}, "
                              f"faltan {sorted(esperadas - set(s))}")
@@ -199,6 +225,11 @@ def spec(s: dict, disponibles: dict[str, set], variantes_max: int = 3) -> dict:
         raise FueraDeEsquema("stop: true o false")
     _texto(s["horizonte"], "horizonte", 1000)
     _texto(s["expectativa"], "expectativa", 2000)
+    p = s["en_palabras"]
+    if not isinstance(p, dict) or set(p) != set(EN_PALABRAS):
+        raise FueraDeEsquema(f"en_palabras: {{{', '.join(EN_PALABRAS)}}}")
+    for k in EN_PALABRAS:
+        _texto(p[k], f"en_palabras.{k}", 300)
     return s
 
 
@@ -407,10 +438,16 @@ def codigo(texto: str) -> str:
 
 # ------------------------------------------------------------------ paso 7: crítica
 
-def critica(texto: str) -> dict:
+def reglas_de(s: dict) -> list[str]:
+    """Las reglas de una spec como 'entrada:1', 'salida:2', 'precision:3'."""
+    return [f"{t}:{i + 1}" for t, k in (("entrada", "entrada"), ("salida", "salida"), ("precision", "precisiones"))
+            for i in range(len(s["reglas"][k]))]
+
+
+def critica(texto: str, s: dict, nombres_casos: set[str] | list[str]) -> dict:
     d = extraer_json(texto)
-    if set(d) != {"hallazgos", "texto"}:
-        raise FueraDeEsquema("claves: hallazgos, texto")
+    if set(d) != {"revisado", "hallazgos", "texto"}:
+        raise FueraDeEsquema("claves: revisado, hallazgos, texto")
     _texto(d["texto"], "texto", 4000, vacio=True)
     for j, h in enumerate(_lista(d["hallazgos"], "hallazgos", 0, 40)):
         if not isinstance(h, dict) or set(h) != {"archivo", "linea", "que", "por_que", "afecta"}:
@@ -421,6 +458,28 @@ def critica(texto: str) -> dict:
             raise FueraDeEsquema(f"hallazgos[{j}].linea: entero o null")
         for k in ("archivo", "que", "por_que"):
             _texto(h[k], f"hallazgos[{j}].{k}", 2000)
+    reglas, nombres = reglas_de(s), set(nombres_casos)
+    vistas = []
+    for j, r in enumerate(_lista(d["revisado"], "revisado", 1, 60)):
+        n = f"revisado[{j}]"
+        if not isinstance(r, dict) or set(r) != {"regla", "linea", "coincide", "caso_que_la_prueba"}:
+            raise FueraDeEsquema(f"{n}: {{regla, linea, coincide, caso_que_la_prueba}}")
+        if r["regla"] not in reglas:
+            raise FueraDeEsquema(f"{n}.regla: una de {reglas}")
+        if r["linea"] is not None and (not isinstance(r["linea"], int) or isinstance(r["linea"], bool)):
+            raise FueraDeEsquema(f"{n}.linea: entero o null")
+        if not isinstance(r["coincide"], bool):
+            raise FueraDeEsquema(f"{n}.coincide: true o false")
+        if r["caso_que_la_prueba"] is not None and r["caso_que_la_prueba"] not in nombres:
+            raise FueraDeEsquema(f"{n}.caso_que_la_prueba: nombre exacto de un caso de casos.json, o null")
+        vistas.append(r["regla"])
+        if not r["coincide"] or r["caso_que_la_prueba"] is None:
+            if not any(re.search(rf"(?<![\w:]){re.escape(r['regla'])}(?!\d)", h["que"]) for h in d["hallazgos"]):
+                raise FueraDeEsquema(f"{n}: {r['regla']} no coincide o no tiene caso, y ningún hallazgo la cita en "
+                                     "'que'")
+    faltan = [x for x in reglas if x not in vistas]
+    if faltan or len(vistas) != len(set(vistas)):
+        raise FueraDeEsquema(f"revisado: una entrada por regla, sin repetir; faltan {faltan}")
     return d
 
 

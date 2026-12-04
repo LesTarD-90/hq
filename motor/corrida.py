@@ -258,7 +258,10 @@ def informe(res, ppa: float, est: dict, n_intentos: int, ref=None, grupos=None) 
         "intentos_en_conjunto": n_intentos,
         "psr_0": metricas.psr(sr_p, 0.0, len(neto), asim, curt) if np.std(neto) > 0 else None,
         "notas": res.notas,
+        "operaciones": metricas.operaciones(res.posicion, neto, ppa, grupos),
     }
+    if ref is not None:
+        out["referencia"] = metricas.referencia(ref, ppa)
     out["p"] = metricas.p_dos_lados(out["t"])
     out["nota_t_p"] = "aproximados: t y p analíticos, sin corregir autocorrelación"
     if np.std(neto) > 0:

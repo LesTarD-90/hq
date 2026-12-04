@@ -4,6 +4,7 @@
     venv/bin/python -m coordinador ensayo --confirmo-gasto      # ensayo general (llama a las API de IA)
     venv/bin/python -m coordinador retomar-ensayo I0001 --tope-extra 0.25 --confirmo-gasto
     venv/bin/python -m coordinador comparar-ensayo I0001         # código de la IA contra el de la M001
+    venv/bin/python -m coordinador comprobar-mensajes I0001 --confirmo-gasto   # fichas, críticas y resumen nuevos
 
 El ensayo usa datos simulados y un registro aparte (datos/ensayo/registro.db): no cuenta como intento
 ni toca el registro real. Todo código corre en hq-caja, también el de la M001 en la comparación.
@@ -114,6 +115,51 @@ def cmd_comparar(a) -> int:
     return 0
 
 
+REUSADOS = ("hipotesis.md", "fuente.md", "ambiguedades.json", "casos.json", "estrategia.py", "comprobaciones.json",
+            "reglas_operacion.json")
+
+
+def comprobar_mensajes(c: Coordinador, base: str) -> dict:
+    """Comprobación barata tras los arreglos del ensayo (PARA_CODE 2026-12-03): una idea de ensayo nueva con
+    el mismo texto, que repite solo fichas (para `en_palabras`), las dos críticas (para `revisado`) y el
+    resumen. Casos y código se toman de `base` sin llamar a la IA; la spec es la de `base` con el
+    `en_palabras` de las fichas nuevas, para que críticas y casos hablen de las mismas reglas. La corrida
+    (datos simulados, hq-caja) se repite para tener el informe con los descriptivos nuevos."""
+    import shutil
+    b = estado.idea(c.con, base)
+    if not b or not b["ensayo"] or b["estado"] != "terminada":
+        raise SystemExit(f"{base}: hace falta una idea de ensayo terminada")
+    iid = estado.nueva_idea(c.con, b["texto"], "lestard", ensayo=True)
+    c.avanzar(iid)                                                  # fichas (Gemini)
+    i = estado.idea(c.con, iid)
+    if i["paso"] != "ambiguedades" or not c.existe(iid, "spec.json"):
+        return {"id": iid, "error": f"las fichas no terminaron: {i['estado']} {i['motivo']}"}
+    nueva = c.leer(iid, "spec.json", True)
+    c.guardar(iid, "spec-fichas-nuevas.json", nueva)
+    for n in ("hipotesis.md", "fuente.md"):
+        c.guardar(iid, f"{n.split('.')[0]}-fichas-nuevas.{n.split('.')[1]}", c.leer(iid, n))
+    origen = c.carpeta(base)
+    for n in REUSADOS:
+        shutil.copy2(origen / n, c.carpeta(iid) / n)
+    spec = c.leer(base, "spec.json", True)
+    spec["en_palabras"] = nueva["en_palabras"]
+    c.guardar(iid, "spec.json", spec)
+    estado.actualizar(c.con, iid, paso="confirmacion")
+    i = c.correr_idea(iid, maximo=20)
+    return {"id": iid, "base": base, "estado": i["estado"], "paso": i["paso"], "gasto_usd": i["gasto_usd"],
+            "hipotesis_id": i["hipotesis_id"], "en_revision": i["en_revision"], "motivo": i["motivo"],
+            "asi_la_entendi_fichas_nuevas": c._entendida(nueva), "asi_la_entendi_usada": c._entendida(spec)}
+
+
+def cmd_comprobar_mensajes(a) -> int:
+    if not a.confirmo_gasto:
+        print("Llama a las API de IA (fichas, dos críticas y resumen, ≈ $0.25). Repite con --confirmo-gasto.")
+        return 2
+    out = comprobar_mensajes(_coordinador(), a.idea)
+    print(json.dumps(out, ensure_ascii=False, indent=1))
+    return 0 if out.get("estado") == "terminada" else 1
+
+
 def main(argv=None) -> int:
     p = argparse.ArgumentParser(prog="python -m coordinador")
     sub = p.add_subparsers(dest="cmd", required=True)
@@ -129,6 +175,10 @@ def main(argv=None) -> int:
     c = sub.add_parser("comparar-ensayo")
     c.add_argument("idea")
     c.set_defaults(f=cmd_comparar)
+    m = sub.add_parser("comprobar-mensajes")
+    m.add_argument("idea")
+    m.add_argument("--confirmo-gasto", action="store_true")
+    m.set_defaults(f=cmd_comprobar_mensajes)
     a = p.parse_args(argv)
     return a.f(a)
 

@@ -409,10 +409,11 @@ class Coordinador:
         return iid[1:].lstrip("0") or "0"
 
     def _entendida(self, s: dict) -> str:
-        r = s["reglas"]
         cambios = "\n".join(f"  · {c}" for c in s.get("cambios") or []) or "  · ninguno"
+        p = s.get("en_palabras") or {}
         return (f"Instrumento: {', '.join(s['instrumentos'])} · marco {s['marco']} · solo largos (0 a {s['posicion']['maximo']:g})\n"
-                f"Entra: {r['entrada'][0][:200]}\nSale: {r['salida'][0][:200]}\n"
+                f"Qué hace: {p.get('que_hace', '(sin descripción)')}\nEntra: {p.get('entra', '(sin descripción)')}\n"
+                f"Sale: {p.get('sale', '(sin descripción)')}\n"
                 f"Cambios frente a tu texto:\n{cambios}")
 
     def _conjunto(self, s: dict, ensayo: bool) -> str:
@@ -522,7 +523,9 @@ class Coordinador:
     def paso_critica(self, idea, pid, llamadas, trabajos) -> str:
         iid = idea["id"]
         src = self.leer(iid, "estrategia.py")
-        bloques = [("hipotesis.md", self.leer(iid, "hipotesis.md")), ("spec", self.leer(iid, "spec.json", True)),
+        s = self.leer(iid, "spec.json", True)
+        nombres = {c["nombre"] for c in self.leer(iid, "casos.json", True)["casos"]}
+        bloques = [("hipotesis.md", self.leer(iid, "hipotesis.md")), ("spec", s),
                    ("estrategia.py (con números de línea)", contexto.con_lineas(src)),
                    ("casos.json", self.leer(iid, "casos.json", True)),
                    ("informe.json (reducido)", reducir(self.leer(iid, "informe.json", True)))]
@@ -533,7 +536,7 @@ class Coordinador:
             else:
                 prompt = contexto.armar(papel, bloques, self.prompts)
                 try:
-                    c = self.llamar(idea, papel, prompt, esquemas.critica, pid, llamadas)
+                    c = self.llamar(idea, papel, prompt, lambda t: esquemas.critica(t, s, nombres), pid, llamadas)
                 except esquemas.FueraDeEsquema as e:
                     c = {"ilegible": True, "error": str(e), "hallazgos": [], "texto": ""}
                 self.guardar(iid, archivo, c)
@@ -545,9 +548,11 @@ class Coordinador:
     def paso_resumen(self, idea, pid, llamadas, trabajos) -> str:
         iid = idea["id"]
         inf = self.leer(iid, "informe.json", True)
-        valores = valores_resumen(inf, self.leer(iid, "spec.json", True))
+        s = self.leer(iid, "spec.json", True)
+        valores = valores_resumen(inf, s)
         criticas = [self.leer(iid, a, True) for a in ("critica-openai.json", "critica-gemini.json")]
-        bloques = [("informe (reducido)", reducir(inf)), ("en_revision", bool(estado.idea(self.con, iid)["en_revision"])),
+        bloques = [("que_se_probo", {"titulo": s["titulo"], **(s.get("en_palabras") or {})}),
+                   ("informe (reducido)", reducir(inf)), ("en_revision", bool(estado.idea(self.con, iid)["en_revision"])),
                    ("hallazgos_que_afectan", [h["que"] for c in criticas for h in c["hallazgos"]
                                               if h["afecta"] == "afecta al resultado"])]
         prompt = contexto.armar("resumen", bloques, self.prompts)
@@ -685,18 +690,76 @@ def _mejor(corridas: list[dict]) -> dict:
                                         -c["resumen"]["sharpe"]["valor"]))
 
 
+def _clave_motivo(m: str) -> str | None:
+    """Motivo de motor.veredicto -> clave de frases.yaml (no_pasa)."""
+    for prefijo, clave in (("mira el futuro", "mira_el_futuro"), ("DSR", "dsr"), ("Sharpe neto", "sharpe_neto"),
+                           ("pierde con los costos", "costos"), ("P(mejor", "p_mejor")):
+        if m.startswith(prefijo):
+            return clave
+    return None
+
+
+def leer_frases(ruta: Path = RAIZ / "coordinador" / "frases.yaml") -> dict:
+    return yaml.safe_load(ruta.read_text(encoding="utf-8"))
+
+
+def motivos_llanos(v: dict, frases: dict | None = None) -> str:
+    """Por qué ese veredicto, en frases llanas (frases.yaml). Una por motivo, unidas con "; "."""
+    fr = frases or leer_frases()
+    estado_ = v.get("estado_que_daria") or v.get("estado")
+    if estado_ == "no pasa":
+        out = []
+        for m in v.get("motivos_no_pasa") or []:
+            k = _clave_motivo(m)
+            out.append(fr["no_pasa"][k] if k else m)
+        return "; ".join(out) or "—"
+    if estado_ == "más datos":
+        return "; ".join(fr["falta_para_pasar"].get(c["criterio"], c["criterio"])
+                         for c in v.get("criterios", []) if not c["cumple"]) or "—"
+    if estado_ == "pasa":
+        return fr["pasa"]
+    return "—"
+
+
+def _no_pasa(v: dict) -> list[dict]:
+    """Condiciones de "no pasa" de config/veredicto.yaml y si se dan en esta variante."""
+    from motor import veredicto as mv
+    c = mv.leer()["no_pasa"]
+    dadas = {_clave_motivo(m) for m in v.get("motivos_no_pasa") or []}
+    out = [{"condicion": "mira el futuro (prueba de truncamiento)", "se_da": "mira_el_futuro" in dadas},
+           {"condicion": f"DSR < {c['dsr_menor_que']}", "se_da": "dsr" in dadas}]
+    if c.get("sharpe_neto_no_positivo"):
+        out.append({"condicion": "Sharpe neto <= 0", "se_da": "sharpe_neto" in dadas})
+    if c.get("costo_equilibrio_menor_que_costo"):
+        out.append({"condicion": "costo de equilibrio < costo estimado por unidad", "se_da": "costos" in dadas})
+    out.append({"condicion": f"P(mejor que comprar y mantener) < {c['p_mejor_que_referencia_menor_que']}",
+                "se_da": "p_mejor" in dadas})
+    return out
+
+
 def reducir(inf: dict) -> dict:
-    """Lo que ven las críticas y el resumen: cifras y veredicto, sin series."""
+    """Lo que ven las críticas y el resumen: cifras y veredicto, sin series.
+
+    Cada umbral dice de qué estado es: "para_pasa" son los criterios que hay que cumplir TODOS para
+    "pasa"; "condiciones_de_no_pasa" basta con que se dé una. Los descriptivos de operaciones los
+    calcula HQ para toda hipótesis."""
     out = {"variantes": []}
+    simulado = (inf.get("datos") or {}).get("fuente") == "simulado"
+    if simulado:
+        out["nota"] = "datos simulados; no comparar con cifras del mercado real"
     for c in inf.get("corridas", []):
         r, v = c.get("resumen", {}), c.get("veredicto") or {}
         out["variantes"].append({
             "parametros": c.get("parametros"), "estado": c.get("estado"),
-            "veredicto": v.get("estado_que_daria"), "motivos_no_pasa": v.get("motivos_no_pasa"),
-            "criterios": v.get("criterios"), "informativo": v.get("informativo"),
+            "veredicto": v.get("estado_que_daria"),
+            "umbrales": {"para_pasa (hay que cumplirlos todos)": v.get("criterios"),
+                         "condiciones_de_no_pasa (basta una)": _no_pasa(v) if v.get("criterios") else None},
+            "informativo": v.get("informativo"),
             "sharpe_neto": r.get("sharpe"), "anual_compuesto": r.get("anual_compuesto"),
             "caida_maxima": r.get("caida_maxima"), "anios": r.get("anios"), "total_neto": c.get("total"),
             "total_bruto": c.get("total_bruto"), "costos": c.get("costos"),
+            "operaciones": c.get("operaciones"),
+            "comprar_y_mantener_mismo_periodo": c.get("referencia"),
             "frente_a_comprar_y_mantener": c.get("frente_a_comprar_y_mantener"),
             "truncamiento": c.get("truncamiento"), "intentos_en_conjunto": c.get("intentos_en_conjunto"),
             "notas": c.get("notas")})
@@ -711,40 +774,60 @@ def _f(x, fmt="{:.2f}") -> str:
     return "—" if x is None else fmt.format(x)
 
 
-def valores_resumen(inf: dict, s: dict) -> dict:
+def _params(p: dict | None) -> str:
+    return ", ".join(f"{k} = {v}" for k, v in (p or {}).items()) or "sin parámetros"
+
+
+def variantes_llanas(cs: list[dict], frases: dict) -> str:
+    fv = frases["variantes"]
+    if len(cs) == 1:
+        return fv["una"].format(params=_params(cs[0].get("parametros")))
+    lista = "; ".join(f"{chr(65 + i)}, con {_params(c.get('parametros'))} "
+                      f"({(c.get('veredicto') or {}).get('estado_que_daria', '—')})" for i, c in enumerate(cs))
+    return fv["varias"].format(n=len(cs), lista=lista)
+
+
+def valores_resumen(inf: dict, s: dict, frases: dict | None = None) -> dict:
     cs = inf.get("corridas") or []
     if not cs:
         return {k: "—" for k in esquemas.RESUMEN_CAMPOS}
+    fr = frases or leer_frases()
     m = _mejor(cs)
     v, r = m.get("veredicto") or {}, m["resumen"]
     crit = {c["criterio"]: c["valor"] for c in v.get("criterios", [])}
     lote = m.get("lote") or {}
     wf = lote.get("walk_forward") or {}
     ref = m.get("frente_a_comprar_y_mantener") or {}
+    cym = m.get("referencia") or {}
+    n_int = m.get("intentos_en_conjunto")
     return {
         "veredicto": v.get("estado_que_daria") or v.get("estado") or "—",
-        "motivos": "; ".join(v.get("motivos_no_pasa") or []) or "ninguno",
-        "sharpe_neto": _f(r["sharpe"]["valor"]), "sharpe_walk_forward": _f(wf.get("sharpe")),
-        "dsr": _f(crit.get("dsr"), "{:.3f}"), "p_mejor": _f(ref.get("p_mejor"), "{:.0%}"),
-        "anual_compuesto": _f((r.get("anual_compuesto") or {}).get("valor"), "{:.1%}"),
-        "caida_maxima": _f((r.get("caida_maxima") or {}).get("valor"), "{:.1%}"),
-        "total_neto": _f(m.get("total"), "{:.1%}"),
-        "costo_equilibrio_pb": _f(1e4 * m["costos"]["costo_equilibrio"] if m.get("costos") else None, "{:.1f}"),
-        "intentos_en_conjunto": str(m.get("intentos_en_conjunto", "—")),
-        "pbo": _f((lote.get("pbo") or {}).get("pbo")),
-        "variantes": "; ".join(f"{json.dumps(c.get('parametros'), ensure_ascii=False)}: "
-                               f"{(c.get('veredicto') or {}).get('estado_que_daria', '—')}" for c in cs),
+        "motivos": motivos_llanos(v, fr),
+        "variantes": variantes_llanas(cs, fr),
+        "intentos_frase": "—" if n_int is None else (fr["intentos"]["uno"] if n_int == 1
+                                                     else fr["intentos"]["varios"].format(n=n_int)),
         "instrumento": ", ".join(s["instrumentos"]), "marco": s["marco"],
         "desde": str((inf.get("datos") or {}).get("desde", "—"))[:10],
         "hasta": str((inf.get("datos") or {}).get("hasta", "—"))[:10],
+        "anual_compuesto": _f((r.get("anual_compuesto") or {}).get("valor"), "{:+.1%}"),
+        "caida_maxima": _f((r.get("caida_maxima") or {}).get("valor"), "{:.1%}"),
+        "total_neto": _f(m.get("total"), "{:+.1%}"),
+        "anual_referencia": _f(cym.get("anual_compuesto"), "{:+.1%}"),
+        "caida_referencia": _f(cym.get("caida_maxima"), "{:.1%}"),
+        "sharpe_neto": _f(r["sharpe"]["valor"]), "sharpe_walk_forward": _f(wf.get("sharpe")),
+        "dsr": _f(crit.get("dsr"), "{:.3f}"), "p_mejor": _f(ref.get("p_mejor"), "{:.0%}"),
+        "costo_equilibrio_pb": _f(1e4 * m["costos"]["costo_equilibrio"] if m.get("costos") else None, "{:.1f}"),
+        "pbo": _f((lote.get("pbo") or {}).get("pbo")),
     }
 
 
-PLANTILLA_RESUMEN = ("Veredicto: {{veredicto}}.\nMotivos: {{motivos}}.\n"
-                     "Sharpe neto {{sharpe_neto}} (walk-forward {{sharpe_walk_forward}}), DSR {{dsr}}, "
-                     "probabilidad de ganarle a tener el fondo {{p_mejor}}.\n"
-                     "Rendimiento anual {{anual_compuesto}}, caída máxima {{caida_maxima}}, total neto {{total_neto}}.\n"
-                     "Variantes: {{variantes}}.\n(Resumen de plantilla: la IA del resumen no cumplió el formato.)")
+PLANTILLA_RESUMEN = ("Veredicto: {{veredicto}}.\nPor qué: {{motivos}}.\n"
+                     "Se probó en {{instrumento}} ({{marco}}), de {{desde}} a {{hasta}}; {{variantes}}.\n"
+                     "Rendimiento anual después de costos: {{anual_compuesto}} (tener el fondo: {{anual_referencia}}). "
+                     "Peor caída: {{caida_maxima}} (tener el fondo: {{caida_referencia}}). "
+                     "Resultado total: {{total_neto}}.\n"
+                     "Sharpe neto {{sharpe_neto}}, probabilidad de ganarle a tener el fondo {{p_mejor}}; "
+                     "{{intentos_frase}}.\n(Resumen de plantilla: la IA del resumen no cumplió el formato.)")
 
 
 def rellenar(plantilla: str, valores: dict) -> str:

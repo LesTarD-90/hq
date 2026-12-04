@@ -10,14 +10,15 @@ intervalo_s: 30                # cada cuánto avanza el hilo del Coordinador
 
 papeles:                       # quién hace cada paso (solo modelos con estado aprobado en precios.yaml)
   # esfuerzo: cuánto razona el modelo (bajo, medio, alto; "sin" solo donde la API lo admite). max_salida
-  # cuenta razonamiento MÁS respuesta. Valores del ensayo general, generosos para medir (Claude, 2026-12-02).
+  # cuenta razonamiento MÁS respuesta: unas 2 veces lo medido en el ensayo general (bitácora 2026-12-03),
+  # aprobados por Claude el 2026-12-03. Fichas y ambigüedades sin medición con esfuerzo medio: quedan igual.
   fichas:          {proveedor: gemini,    modelo: gemini-4-hydrogen, esfuerzo: medio, max_salida: 24000}
   ambiguedades:    {proveedor: anthropic, modelo: claude-sonnet-5-5, esfuerzo: medio, max_salida: 12000}
   casos:           {proveedor: anthropic, modelo: claude-sonnet-5-5, esfuerzo: medio, max_salida: 32000}
-  codigo:          {proveedor: anthropic, modelo: claude-sonnet-5-5, esfuerzo: medio, max_salida: 32000}
-  critica_openai:  {proveedor: openai,    modelo: gpt-6.2-sol,       esfuerzo: medio, max_salida: 24000}
-  critica_gemini:  {proveedor: gemini,    modelo: gemini-4-hydrogen, esfuerzo: medio, max_salida: 24000}
-  resumen:         {proveedor: anthropic, modelo: claude-haiku-5-5,  esfuerzo: sin,   max_salida: 3000}
+  codigo:          {proveedor: anthropic, modelo: claude-sonnet-5-5, esfuerzo: medio, max_salida: 16000}
+  critica_openai:  {proveedor: openai,    modelo: gpt-6.2-sol,       esfuerzo: medio, max_salida: 12000}
+  critica_gemini:  {proveedor: gemini,    modelo: gemini-4-hydrogen, esfuerzo: medio, max_salida: 16000}
+  resumen:         {proveedor: anthropic, modelo: claude-haiku-5-5,  esfuerzo: sin,   max_salida: 2000}
 
 topes:
   por_idea_usd: 1.00
