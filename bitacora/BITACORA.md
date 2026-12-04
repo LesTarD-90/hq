@@ -5,7 +5,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 ## Estado actual
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
-- **F3-10 (Schwab): la aplicación volvió a "Ready For Use"** (PARA_CODE, 2026-12-03 19:55). Se retoman los puntos 3 a 6 antes que los arreglos del ensayo. Las llaves ya están en `secrets/.env` (las dos líneas tienen valor). Todavía no hay tokens. **Espera el login de Lestard.**
+- **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
 - **F4-01: ensayo general TERMINADO** (I0001 → H0001 en el registro del ensayo). Gasto real: $1.01 de un tope de $5. El código de la IA da posiciones idénticas a las de la M001 hecha a mano. Informe en la entrada del 2026-12-03. **Espera** que Claude lea el informe y corrija los prompts, y la decisión de Lestard para encender el Coordinador. El Coordinador sigue **apagado**.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
@@ -17,6 +17,48 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — F3-10 hecha: login, prueba de rechazo, descarga y comparación con lab_velas
+Gasto: $0. Sin sudo. Commit `62952e0` de `config/datos.yaml` (sha256). Suite **197 de 197** en homelab2.
+
+**Login y prueba de rechazo.** Lestard hizo el login. `schwab_tokens.json` quedó en 600, y al token le quedan 7.0 días. El script aprobado corrió tal cual y después se borró:
+- `pricehistory` de SPY (2024-11-01 a 2024-11-08): **200**, 6 velas.
+- `GET /trader/v1/accounts/accountNumbers`: **401**. El token no puede tocar cuentas.
+
+**Descarga.** 6 símbolos, 34 440 velas diarias en total. La base está en `datos/mercado/lab_velas_schwab.db` (400, en una carpeta de solo lectura), con sha256 `852360556cb6…0a0` anotado en `config/datos.yaml`. `revisar` ya la abre comprobando el sha256.
+
+**Tabla por símbolo** (tramo de trabajo hasta el 2024-11-27; del reservado solo se miraron fechas):
+
+| Símbolo | Primera | Última (trabajo) | Velas trabajo | Huecos de más de 4 días | Reservado |
+|---|---|---|---|---|---|
+| SPY | 1993-01-29 | 2024-11-27 | 8 016 | 2001-09 (11-S), 2007-01-02 (luto Ford), 2012-10 (Sandy) | 503 velas, 2024-11-29 a 2026-12-02, sin huecos |
+| QQQ | 1999-03-10 | 2024-11-27 | 6 474 | los mismos tres | igual |
+| IXUS | 2012-10-22 | 2024-11-27 | 3 042 | Sandy, y **2012-11-20 a 26** (faltan el 21 y el 23: el fondo tenía semanas) | igual |
+| BIL | 2007-05-30 | 2024-11-27 | 4 407 | Sandy | igual |
+| BND | 2007-04-10 | 2024-11-27 | 4 442 | Sandy | igual |
+| GLD | 2004-11-18 | 2024-11-27 | 5 041 | luto Ford, Sandy | igual |
+
+Todos los huecos menos el de IXUS son cierres reales del mercado. `datetime` llega a las 05:00 o 06:00 UTC, que es la medianoche de Nueva York (EST o EDT), así que la fecha es la correcta.
+
+**Ajustes (comprobados con datos)**
+- **Por divisiones: sí.** QQQ el 2000-03-20 (2 por 1): cierre 110.81 → 107.69, razón 0.97.
+- **Por dividendos: no.** BIL de 2016 al corte: 91.38 → 91.76 (+0.4 %). Ajustado habría subido un 12 % o más. Lo confirma la comparación de abajo.
+
+**Comparación con lab_velas** (SPY y QQQ, 2016-01-04 a 2024-11-27):
+- **Mismos días:** 2 242 en las dos, ninguno en una sola.
+- **Los cierres difieren todos**, porque lab_velas está ajustada por dividendos y Schwab no. Schwab queda arriba: SPY +17.8 % al principio y +2.3 % al final, QQQ +8.2 % y +1.0 %. La deriva del logaritmo de la razón es **−1.58 %/año en SPY y −0.78 %/año en QQQ**, más o menos el rendimiento por dividendo de cada uno.
+- **Días ex-dividendo:** el retorno difiere entre 15 y 36 pb, el tamaño del dividendo trimestral.
+- **Los dos dividendos de SPY que le faltan a lab_velas** (2016-03-18 y 2018-06-15): ahí las dos bases coinciden (−0.13 y +1.5 pb). Eso confirma la falta en lab_velas.
+- **Diferencias pequeñas en SPY (nuevo):** hay 892 días con retornos distintos en más de 1 pb; en QQQ, 101.
+  - En SPY se concentran en **2017–2021**: unos 170 por año entre 1 y 10 pb, y la mediana de la diferencia de nivel frente a su tendencia es de 1.5 a 1.9 pb.
+  - **En 2023–2024 desaparecen** (0.05 pb).
+  - La autocorrelación de las diferencias diarias es −0.37: son **cierres sueltos que no coinciden**, no una deriva.
+  - Aperturas y volúmenes casi iguales (0.3 pb y 1.7 % de mediana).
+  - No sé cuál de las dos tiene el cierre oficial: haría falta una tercera fuente. Para estrategias diarias en SPY es ruido de pocos pb por día, pero queda anotado.
+
+**Para Claude**
+1. **Schwab no ajusta por dividendos.** Para la LP01 (retorno total de varios activos) hará falta sumar los dividendos aparte, de otra fuente o del endpoint de Schwab si lo hay (no lo comprobé, y no está en la lista blanca). La otra opción es usar lab_velas donde la haya. Tu decisión.
+2. La base de Schwab sigue fuera de las corridas (`motor/corrida.py` la rechaza). No le abrí conjunto en el registro: se abre cuando la primera corrida la use.
 
 ### 2026-12-03 — F3-10 retomada: Schwab listo; pido el login a Lestard
 Gasto: $0. Sin sudo. Commit `675d5c2`: prompts corregidos por Claude (`casos.md`, `critica.md`, `fichas.md`, `resumen.md`) y PARA_CODE, sin editarlos. homelab2 al día.
