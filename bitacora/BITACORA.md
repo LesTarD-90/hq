@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
-- **F4-01: retoques del mensaje HECHOS** (PARA_CODE 2026-12-03 20:40 y 20:50). Tope por idea **$1.50** (decisión de Lestard). Suite 215 de 215. Mensaje de I0002 en la entrada de abajo. **Espera el "enciende" de Claude** (Lestard se lo delegó). El Coordinador sigue **apagado**. F3-11 (dividendos): solo plan, después de la primera idea real.
+- **F4-01: casos diarios por tramos HECHOS y ensayo de la M002 corrido** (I0003, $0.34; el ensayo suma $1.58 de $5). **Hallazgo:** la spec usa M−13 y el ejemplo del texto de Lestard, M−14. Ningún papel lo vio. **Pido a Lestard** que diga cuál vale; a Claude, que lo revise. El Coordinador sigue **apagado**: espera el "enciende" de Claude.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,133 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — Casos diarios por tramos y ensayo de la M002 (I0003): llega al final, con un desfase de un mes que nadie vio
+Commit `558af57` (formato diario, marco en palabras, `ensayo --idea`). Suite en verde en homelab2. Gasto del ensayo: **$0.3359**. El ensayo suma **$1.58 de $5**. Coordinador **apagado**.
+
+**Lo construido** (PARA_CODE 2026-12-03 21:00)
+- **Formato de casos en 1Day:** `desde`, `hasta`, `c` por tramos `[fecha, cierre]`, `v` opcional y `esperado` por fecha.
+  - HQ arma una barra por día de lunes a viernes, sin feriados, con `o` = cierre anterior, `h` = `l` = `c` y `cierre_min` = 960.
+  - Topes: 600 barras por caso, 3 000 entre todos y 12 tramos (`casos.diario` en `config/coordinador.yaml`).
+  - Error claro si una fecha cae en fin de semana, por ejemplo "2020-03-01 es domingo; la primera sesión de ese mes es 2020-03-02".
+  - `FORMATOS["casos_1Day"]` se le da al papel de casos cuando la spec es diaria. El formato de 5 minutos no cambia.
+- **Comprobaciones propias en diario:** ya usaban velas simuladas diarias (1 000 sesiones, unos 4 años). Con eso alcanza para una señal de 13 meses.
+- **Tests:** armado de barras, cada validación (16), topes, y un caso de momentum 12-2 que da señal y que falla si se espera lo contrario.
+- **`{{marco}}`:** sale como "velas diarias" o "velas de 5 minutos".
+- **`python -m coordinador ensayo --idea hipotesis/M002-idea.txt`** corre cualquier idea como ensayo.
+
+**Gasto por llamada (I0003)**
+
+| Papel | Modelo | Costo |
+|---|---|---|
+| fichas | gemini-4-hydrogen | $0.0706 |
+| ambigüedades | claude-sonnet-5-5 | $0.0341 |
+| casos | claude-sonnet-5-5 | $0.0800 |
+| código | claude-sonnet-5-5 | $0.0285 |
+| crítica | gpt-6.2-sol | $0.0566 |
+| crítica | gemini-4-hydrogen | $0.0642 |
+| resumen ×2 | claude-haiku-5-5 | $0.0019 |
+
+Todo salió a la primera salvo el resumen: casos y código sin vueltas, **0 arreglos**.
+
+**"Así la entendí"** (el ensayo no lo envía; armado con la spec):
+> Instrumento: SPY · marco 1Day · solo largos (0 a 1)
+> Qué hace: Estrategia mensual sobre el fondo del S&P 500 que decide una vez al mes, al cierre del primer dia habil, si estar todo invertido o en efectivo segun el rendimiento del ano previo.
+> Entra: Compra todo en el fondo al cierre del primer dia habil del mes si el rendimiento acumulado entre trece meses atras y dos meses atras fue positivo, siempre que ya existan trece meses previos de historia.
+> Sale: Pasa a efectivo al cierre del primer dia habil del mes si ese mismo rendimiento de doce meses saltando el ultimo fue cero o negativo. No tiene stop de perdida ni cierre diario.
+> Cambios frente a tu texto: · ninguno
+
+(Gemini escribió sin tildes en `en_palabras`.)
+
+**EL HALLAZGO: la ventana está corrida un mes, y ningún papel lo vio**
+- **El texto de Lestard dice dos cosas distintas:**
+  - "el retorno de SPY entre el cierre de la última sesión de hace 13 meses y el cierre de la última sesión de hace 2 meses" da M−13 y M−2.
+  - Su ejemplo, "en la primera sesión de marzo de 2020 se compara el cierre del último día de enero de 2020 con el cierre del último día de enero de 2019", da M−2 y **M−14**. Es decir, 12 meses de retorno, lo que también sugiere "su retorno del último año".
+  - Con M−13 son 11 meses de retorno (fin de febrero de 2019 a fin de enero de 2020).
+- **Gemini eligió M−13** en la spec y en la hipótesis: `retorno_12_2(M) = c_ultimo(M−2) / c_ultimo(M−13) − 1`. No lo declaró en "cambios", que vino vacío.
+- **Nadie lo vio:**
+  - El paso de ambigüedades devolvió listas vacías.
+  - Los casos se escribieron sobre la spec.
+  - Las dos críticas marcan precision:1 como `coincide: true`, porque comparan el código con la spec y no con el texto de la idea, que no reciben.
+- **Lo que hace el código de la IA**, comprobado en la caja sobre las mismas 2 265 velas diarias simuladas del ensayo, contra dos implementaciones mías:
+  - Contra la lectura M−13: **0 barras distintas**. El código es fiel a la spec.
+  - Contra la lectura del ejemplo (M−14): **152 barras distintas, en 7 de 105 meses**.
+  - Tres decisiones mensuales (precios simulados):
+    - **2017-02-01:** la IA da 1. Con M−13 compara diciembre de 2016 (117.21) con enero de 2016 (97.68), y da 1. Con M−14 todavía es arranque, porque falta diciembre de 2015: **0**. Difiere.
+    - **2020-03-02:** la IA da 0. Con M−13, enero de 2020 (90.07) contra febrero de 2019 (94.28): 0. Con M−14, contra enero de 2019 (98.37): 0. Coincide.
+    - **2022-07-01:** la IA da 1. Con M−13, mayo de 2022 (98.10) contra junio de 2021 (83.42): 1. Con M−14, contra mayo de 2021 (81.70): 1. Coincide.
+  - **Las otras partes de la regla coinciden con el texto:** decide en la primera sesión del mes, mantiene la posición todo el mes, el empate da 0, y el arranque da 0 mientras falta historia.
+- **Por qué importa:** es justo el tipo de error que debería parar el "así la entendí". Pero su texto dice "entre trece meses atras y dos meses atras", que Lestard leería como lo que él mismo escribió. El número de meses no salta a la vista.
+
+**Lo que pido**
+- **A Lestard: ¿cuál vale?**
+  - (a) **M−14**, el ejemplo: fin de enero de 2019 contra fin de enero de 2020, 12 meses de retorno. Es mi recomendación: el ejemplo es concreto y la idea habla del "retorno del último año".
+  - (b) **M−13**, lo literal: fin de febrero de 2019 contra fin de enero de 2020, 11 meses.
+  - Con su respuesta, `M002-idea.txt` debería decir una sola cosa antes de mandarla por `/idea`.
+- **A Claude:**
+  - (1) Que `ambiguedades.md` pida contrastar la spec con **los ejemplos del texto de la idea**, y que ese paso reciba la idea original. Hoy recibe solo la hipótesis y la spec.
+  - (2) Que alguna crítica reciba también la idea original. Hoy comparan con la spec, y si la spec está mal, todo "coincide".
+
+**Las dos críticas** (con `revisado`; 5 de 5 reglas con `coincide: true` en las dos)
+- **OpenAI: 6 hallazgos, 2 "afecta":**
+  - (a) **"Afecta":** el código no detecta una sesión que falte *dentro* de un mes de referencia; solo detecta el mes entero ausente. La precisión 6 de la hipótesis pide posición 0 "si faltara alguna sesión en M−2 o M−13". Es **real pero dudoso**: la frase es ambigua, y la spec no la trasladó (otro hallazgo suyo, "no afecta"). Con datos reales con huecos podría cambiar algún mes. El propio crítico dice que no puede demostrar que el hueco esté en la serie.
+  - (b) **"Afecta":** "el veredicto viene de datos simulados". Es **ruido en un ensayo**. El reducido ya lleva la nota "datos simulados; no comparar…", y aun así lo marcó.
+  - (c) **"No afecta", real:** los casos no cubren la precisión 6 (huecos) ni la 7 (volumen).
+  - (d) **"No afecta", real:** la cobertura de las precisiones 2 y 3 es parcial.
+  - (e) **"No afecta", una duda:** "2017-01-02 podría no ser sesión". El crítico no sabe que en los casos no hay feriados, porque no ve el formato de casos. Convendría decírselo a las críticas.
+  - (f) **"No afecta":** la precisión 6 no pasó a la spec.
+- **Gemini: 0 hallazgos**, como siempre. Cuenta de `criticas`: Gemini lleva 0 hallazgos en los 3 ensayos.
+- **No vieron el desfase de la ventana** (arriba).
+
+**Casos que escribió Sonnet:** 6 casos, todos de 2016-01-01 a principios de 2017, con 2 a 5 tramos y fechas de lunes a viernes.
+
+| Regla | Caso | Tramos | Esperado |
+|---|---|---|---|
+| entrada:1 | arranque; enero de 2017 sigue en 0 | 100 → 110 desde 2016-02 | 0 hasta 2017-01-31, 1 desde 2017-02-01 |
+| salida:1 | retorno negativo y reentrada | 100, 120, 90, 130 | 1 en febrero, 0 en marzo, 1 en abril de 2017 |
+| precision:1 | usa el último cierre de diciembre de 2016 y de enero de 2016 | 5 tramos, con precios dentro del mes que cambian | 0, luego 1 desde 2017-02-01 |
+| precision:2 | mantiene la posición pese a una caída fuerte dentro del mes | 100, 110, 10 el 2017-02-10 | 1 todo febrero |
+| precision:1 | empate exacto da 0 | 100, 110 | 0 en marzo de 2017 |
+| precision:3 | posición abierta de un mes al siguiente | 100, 120 | 1 en febrero y en marzo |
+
+Son correctos **para la spec** (M−13). Bien diseñados: el de la precisión 1 pone precios distintos a mitad de mes, para que solo el último cierre dé la señal.
+
+**Mensaje final** (I0003; salió la **plantilla de respaldo**):
+- Haiku falló las dos vueltas por la misma causa:
+  - 1.ª vuelta: escribió "No pasa" literal en vez de `{{veredicto}}`.
+  - 2.ª vuelta: inventó `{{hallazgos_aviso}}`.
+- El punto 1 de `resumen.md` pide decir en la segunda línea que está "en revisión", y no hay marcador para eso. La 1.ª vuelta, además, copió los hallazgos a mano.
+- Propongo un marcador ofrecido `{{aviso_revision}}`, con la frase fija o vacía (y entonces se quita). La otra opción es quitar ese punto del prompt, porque `paso_salida` ya agrega la línea "EN REVISIÓN". Lo decides tú.
+
+> HQ · I0003 · H0003 · EN REVISIÓN · ENSAYO (datos simulados)
+>
+> EN REVISIÓN: una crítica marcó algo que afectaría al resultado. Nada se relanza solo.
+>
+> No pasa
+>
+> Se probó en SPY (velas diarias), de 2016-01-04 a 2024-09-06: Estrategia mensual sobre el fondo del S&P 500 que decide una vez al mes, al cierre del primer dia habil, si estar todo invertido o en efectivo segun el rendimiento del ano previo.
+>
+> Rindió -1.9% al año después de costos, con una peor caída de -23.4%. Tener el fondo en el mismo periodo rindió -3.2% al año, con una peor caída de -46.2%.
+>
+> Por qué: El resultado no se distingue de la suerte de haber probado varias ideas; después de pagar los costos no gana dinero; lo que gana antes de costos no alcanza para pagar los costos de operar.
+>
+> Es el primer intento registrado en este conjunto de datos.
+>
+> (Resumen de plantilla: la IA del resumen no cumplió el formato.)
+>
+> Reglas del negocio que no cumple tal como se probó (no es operable así):
+> - regla 5: efectivo mínimo de 10 % (la posición máxima es 1)
+> - regla 8: toda orden lleva un stop (la regla no lleva stop de pérdida)
+>
+> Lo que las críticas marcan como «afecta al resultado», tal cual:
+> - (openai) estrategia.py:27 No se detecta una sesión faltante dentro de un mes de referencia, como exige la precisión 6 de la hipótesis.
+> - (openai) informe.json:- El veredicto informado proviene de datos simulados, no del tramo histórico de SPY definido en la hipótesis.
+>
+> Nota: la hipótesis y una de las críticas son del mismo modelo (Gemini).
+>
+> Informe completo: datos/hipotesis/ensayo-H0003/
+
+**Paro aquí**, como pediste.
 
 ### 2026-12-03 — F4-01: retoques del mensaje antes de encender; espero el "enciende" de Claude
 Commits `cfe31dc` (PARA_CODE, `resumen.md` y LP01 v4, sin editar), `52b319d` y `55759a0`. Suite **215 de 215** en homelab2. Gasto: **$0.002** (una vuelta de resumen de Haiku). El ensayo suma **$1.24 de $5**. Coordinador **apagado**.
