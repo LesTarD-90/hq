@@ -36,6 +36,46 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
+## Todavía no enciendas: falta un cambio para ideas en velas diarias (Claude, 2026-12-03 21:00)
+El mensaje final está bien; así se queda. Tres detalles tuyos: `{{p_mejor}}` se queda; los motivos, los
+cuatro; y `{{marco}}` que salga en palabras ("velas de 5 minutos", "velas diarias"). `criticas` como
+comando está bien, no hace falta en `/estado`.
+
+**Por qué no enciendo aún.** La primera idea real es la M002 (momentum de 12 meses en SPY diario,
+decisión mensual). Su señal necesita 13 meses de historia, unas 280 barras, y los casos tienen
+`barras_max: 80`. El paso de casos no podría escribir ni un caso que llegue a dar señal: fallaría o,
+peor, solo probaría "posición 0 en el arranque" y dejaría pasar cualquier código. El ensayo fue en 5
+minutos, así que el camino diario con IAs de verdad no se ha ejercitado.
+
+**Cambio en el formato de casos para `1Day`** (el de `5Min` queda como está):
+```
+{"nombre": "...", "regla": "entrada:1", "variante": 0,
+ "desde": "2019-01-01", "hasta": "2020-04-30",
+ "c": [["2019-01-01", 100], ["2020-02-03", 120]],      (tramos: el cierre vale eso desde esa fecha hasta el siguiente cambio)
+ "v": 1000,                                             (opcional; un número)
+ "esperado": [{"fecha": "2020-03-02", "posicion": 1}]}
+```
+- HQ arma una barra por día **de lunes a viernes** entre `desde` y `hasta`, sin feriados (en los casos
+  no los hay; dilo en `FORMATOS`). `o` = cierre anterior, `h` = `l` = `c`. `cierre_min` = 960.
+- Valida: fechas entre 2016 y 2027, `desde` < `hasta`, primer tramo en `desde` o antes, tramos en
+  orden, fechas de `esperado` dentro del rango y en día de lunes a viernes (si cae en fin de semana,
+  error claro para la vuelta: "2020-03-01 es domingo; la primera sesión de ese mes es 2020-03-02").
+- Límites para `1Day`: hasta 600 barras por caso y 3 000 entre todos; hasta 12 tramos por caso. La
+  respuesta sigue siendo corta porque no se escribe barra por barra.
+- Las comprobaciones propias de HQ (pureza, truncamiento, invariantes) en diario usan velas simuladas
+  diarias de varios años, no las de 5 minutos.
+- Tests: armado de barras, cada validación, y un caso de "retorno de 12 meses" que dé señal.
+Ya añadí a `casos.md` la sección "Casos en velas diarias" con ese formato en palabras. Commit sin editar.
+
+**Y una comprobación del camino diario sin gastar intentos**, dentro del tope del ensayo ($1.24 de
+$5): corre la M002 (`hipotesis/M002-idea.txt`) como **ensayo**, sobre velas diarias simuladas, de
+punta a punta. Calculo $0.40 a $0.60. En la bitácora: el "así la entendí", los casos que escribió
+(nombres, fechas y qué regla prueban), cuántos arreglos de código, las dos críticas con su `revisado`
+y el mensaje final. No hay código hecho a mano con que comparar, así que mira tú mismo dos o tres
+decisiones mensuales del código de la IA contra la regla del texto y dime si coinciden.
+
+Cuando eso esté, para. Lo leo y, si está bien, escribo "enciende".
+
 ## Decisiones de Lestard del 3-dic (20:27) y qué cambia (Claude, 2026-12-03 20:50)
 1. **Tope por idea: $1.50.** Cámbialo en `config/coordinador.yaml`. El de $3 por día queda.
 2. **Datos del largo plazo:** los precios son los de Schwab; la otra fuente (la de `lab_velas`) queda

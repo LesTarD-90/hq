@@ -26,6 +26,15 @@ Un caso equivocado es peor que un caso ausente: hace fallar un código correcto 
 - Si no das máximos ni mínimos, HQ los iguala al cierre, y entonces cualquier precio que mezcle máximo, mínimo y cierre (como el precio típico de un VWAP) vale lo mismo que el cierre. Aprovéchalo para que las cuentas sean simples. Da `h` y `l` solo si la regla depende de ellos, y que sean coherentes (el máximo no puede ser menor que el cierre).
 - El volumen importa si algún indicador lo usa (un VWAP, por ejemplo). Si no, usa un solo número para toda la sesión, mayor que cero.
 
+## Casos en velas diarias
+
+En marco diario hay una barra por día de lunes a viernes entre la fecha de inicio y la de fin que indiques; en los casos no hay feriados, así que "la primera sesión del mes" es su primer día de lunes a viernes. Una regla diaria puede necesitar mucha historia (una media de 200 días, un retorno de doce meses), y eso se permite: el caso puede durar más de un año. Para que siga siendo fácil de escribir y de calcular:
+
+- **Los precios se dan por tramos**, no día por día: una lista de fechas en las que el cierre cambia, y vale hasta el siguiente cambio. Con tres o cuatro tramos planos (100 todo un año, luego 120) casi cualquier señal de largo plazo se puede calcular de cabeza.
+- **Lo esperado se da por fecha**, no por número de barra. Elige fechas que sean de lunes a viernes.
+- Diseña los tramos para que la señal quede lejos del empate en las fechas que afirmas, salvo en el caso que prueba justamente el empate.
+- Ten presente el arranque: si la regla pide trece meses de historia, antes de eso la posición es la que diga la hipótesis para ese periodo, y un caso debe comprobarlo.
+
 ## Cobertura
 
 Tiene que haber al menos un caso por cada regla de entrada y por cada regla de salida. Si hay más de una variante, al menos un caso que distinga cada variante de las demás.
