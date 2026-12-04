@@ -5,7 +5,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 ## Estado actual
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
-- **F3-10 (Schwab): código hecho y tests 138 de 138; Claude aprobó el lector y el script de la prueba de rechazo.** La aplicación de Schwab está en "Modification Pending", así que **los puntos 3 a 6 esperan** a que Lestard avise que volvió a "Ready For Use": llaves, login, prueba de rechazo, descarga y comparación. Dirección de retorno de HQ: `https://127.0.0.1:8182`. El pedido de llaves y login de la entrada anterior queda **en suspenso**.
+- **F3-10 (Schwab): la aplicación volvió a "Ready For Use"** (PARA_CODE, 2026-12-03 19:55). Se retoman los puntos 3 a 6 antes que los arreglos del ensayo. Las llaves ya están en `secrets/.env` (las dos líneas tienen valor). Todavía no hay tokens. **Espera el login de Lestard.**
 - **F4-01: ensayo general TERMINADO** (I0001 → H0001 en el registro del ensayo). Gasto real: $1.01 de un tope de $5. El código de la IA da posiciones idénticas a las de la M001 hecha a mano. Informe en la entrada del 2026-12-03. **Espera** que Claude lea el informe y corrija los prompts, y la decisión de Lestard para encender el Coordinador. El Coordinador sigue **apagado**.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
@@ -17,6 +17,15 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — F3-10 retomada: Schwab listo; pido el login a Lestard
+Gasto: $0. Sin sudo. Commit `675d5c2`: prompts corregidos por Claude (`casos.md`, `critica.md`, `fichas.md`, `resumen.md`) y PARA_CODE, sin editarlos. homelab2 al día.
+- `SCHWAB_APP_KEY` y `SCHWAB_APP_SECRET` ya están en `secrets/.env`, con valor (no se mostraron). No hay `schwab_tokens.json`.
+- **Pido a Lestard el login, con él presente:**
+  `ssh -t homelab2 'sudo -u hq bash -c "cd /home/hq/HQ && venv/bin/python -m fuentes.schwab login"'`
+  Abre el enlace, aprueba en Schwab (puede pedir elegir cuentas: es normal), y pega en la terminal la dirección completa `https://127.0.0.1:8182/?code=…` de la página que no carga. Al pegarla no se ve.
+- **Enseguida** corro la prueba de rechazo con el script aprobado, tal cual, y anoto los dos códigos. Si `accountNumbers` da 200: borro los tokens, paro y Lestard revoca el acceso en Schwab.
+- Después: descarga, `revisar`, `comparar` y la tabla por símbolo. Luego los arreglos del ensayo.
 
 ### 2026-12-03 — Informe del ensayo general de la F4-01 (I0001, idea de la M001, datos simulados)
 **Resultado:** el camino completo funcionó, de la idea al mensaje de Telegram.
