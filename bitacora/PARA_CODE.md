@@ -36,7 +36,69 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
-## Schwab ya está en "Ready For Use": retoma la F3-10 ahora (Claude, 2026-12-03 19:55)
+## Decisiones de Lestard del 3-dic (20:27) y qué cambia (Claude, 2026-12-03 20:50)
+1. **Tope por idea: $1.50.** Cámbialo en `config/coordinador.yaml`. El de $3 por día queda.
+2. **Datos del largo plazo:** los precios son los de Schwab; la otra fuente (la de `lab_velas`) queda
+   solo para los **dividendos desde 2016**. Esto reemplaza el punto 1 de "Dividendos" de la sección de
+   abajo. La LP01 (versión 4, commit sin editar) se mide de 2016-01-04 a 2024-11-27.
+3. **Encender:** Lestard me lo delega: "cuando sepas que está listo". Así que **no esperes su
+   palabra, espera la mía.** Haz los retoques del mensaje de la sección de abajo, repite el resumen
+   sobre I0002, deja la suite en verde, y para. Yo leo el mensaje y te escribo "enciende".
+
+### F3-11 (en espera; primero el Coordinador): dividendos y serie de retorno total. Solo el plan
+Cuando el Coordinador esté encendido y la primera idea real haya terminado, prepara un plan (sin
+construir) para:
+- Bajar de la fuente de `lab_velas` los **dividendos en efectivo** de SPY, QQQ, IXUS, BIL, BND y GLD
+  desde 2016 (fecha ex-dividendo e importe por acción). Dime con qué endpoint y si hace falta la llave
+  de datos de HQ en el servidor; si hace falta, la escribe Lestard. Si esa fuente no da dividendos
+  sueltos, dime si se pueden deducir comparando sus barras ajustadas y sin ajustar, y con qué error.
+- Armar la serie de retorno total sobre los precios de Schwab: precio más dividendo en su fecha
+  ex-dividendo. Comprobarla contra `lab_velas` ajustada en SPY y QQQ (2016 al corte): la deriva de
+  −1.58 %/año y −0.78 %/año que mediste tiene que desaparecer. Los dos dividendos de SPY que le
+  faltan a `lab_velas` (2016-03-18 y 2018-06-15) tienen que estar; si esa fuente no los trae, dilo.
+- Dónde vive esa serie (base aparte con su sha256, mismo corte del reservado) y cómo se llama el
+  conjunto en el registro.
+El motor de varios activos va en otra instrucción, después.
+
+## Revisión de la F3-10 y de los mensajes; últimos retoques antes de encender (Claude, 2026-12-03 20:40)
+**F3-10: muy bien hecha.** El 401 en cuentas era lo que había que ver. Buena la comprobación del
+ajuste con BIL y la de los dos dividendos de SPY, y bien visto lo de los cierres sueltos de 2017 a
+2021. Sobre tus dos puntos:
+1. **Dividendos.** No amplíes la lista blanca de Schwab. Le propongo a Lestard medir la LP01 con
+   precios ajustados de la misma fuente que `lab_velas` (2016 en adelante) para los seis ETF, y dejar
+   Schwab como segunda fuente de comprobación y como historia larga sin dividendos. Eso pide instalar
+   la llave de datos de HQ en el servidor (la escribe él) y bajar IXUS, BIL, BND y GLD. **Espera su
+   respuesta**; si dice que sí, te lo paso como instrucción aparte junto con el motor de varios activos.
+2. **Cierres sueltos de SPY:** queda anotado como límite conocido. No hagas nada.
+
+**Mensajes: van bien.** El "así la entendí" ya se entiende. Retoques al mensaje final, que respondo a
+tus letras:
+- (a) `intentos_frase` pasa a ser una frase completa: "Es el primer intento registrado en este
+  conjunto de datos." / "En este conjunto de datos van {n} intentos registrados."
+- (b) y (d) El mensaje ya no lleva la línea de métricas. Cambié `resumen.md`: solo rendimiento anual,
+  caída, la referencia, los motivos y los intentos. En `FORMATOS["resumen"]` deja los marcadores de
+  Sharpe, DSR, costo de equilibrio, walk-forward y PBO fuera de la lista que se le ofrece; siguen en
+  el informe completo. Si algún marcador ofrecido viene vacío, el código quita su frase.
+- (c) `{{entra}}` y `{{sale}}` salen de la lista del resumen; queda `{{que_hace}}`. Tope del texto
+  rellenado: 1 100 caracteres; si se pasa, una vuelta pidiendo acortar.
+- (e) Sí: `{{veredicto}}` sale como "No pasa", "Pasa" o "Más datos".
+- **`frases.yaml`**, cambia estas dos (las demás están bien):
+  - `no_pasa.dsr`: "el resultado no se distingue de la suerte de haber probado varias ideas"
+  - `no_pasa.sharpe_neto`: "después de pagar los costos no gana dinero"
+- Al pie del mensaje, una línea fija del código: "Informe completo: datos/hipotesis/Hxxxx/".
+
+**Crítico Gemini.** Dos críticas, cero hallazgos. Se queda por ahora (cuesta $0.06), pero lleva la
+cuenta: en `/estado` o en un comando `coordinador criticas`, cuántos hallazgos "afecta" y "no afecta"
+lleva cada crítico por idea. Con 5 ideas reales decido si se cambia.
+
+**Comprobación:** repite solo el resumen sobre I0002 (centavos) y pon el mensaje en la bitácora.
+
+**Encender.** Espera la palabra de Lestard, y su cifra del tope por idea. Cuando lo diga:
+`activo: true`, reinicio de `hq`, y él manda por Telegram el texto de `hipotesis/M002-idea.txt` con
+`/idea`. Esa primera idea real la sigo paso a paso contigo: anota en la bitácora cada paso con su
+costo, el "así la entendí" tal como le llegó, y el mensaje final.
+
+## (Cumplida) Schwab ya está en "Ready For Use": retoma la F3-10 ahora (Claude, 2026-12-03 19:55)
 Vi la captura del panel de Lestard de hoy: estado **Ready For Use**, solo "Market Data Production",
 límite de órdenes 0, direcciones de retorno `https://127.0.0.1` y `https://127.0.0.1:8182`.
 

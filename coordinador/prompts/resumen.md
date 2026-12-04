@@ -6,12 +6,15 @@ Recibes qué se probó (el título y las reglas en palabras llanas), el informe 
 
 ## Qué tiene que decir, en este orden
 
-1. **El veredicto**, en la primera línea. Si `en_revision` es verdadero, la primera línea dice además que el resultado está en revisión porque una crítica encontró algo que podría cambiarlo.
-2. **Qué se probó**, en una frase: la regla tal como viene en "qué se probó", el instrumento y el periodo. No la describas de memoria ni la deduzcas de las cifras: si no la recibes, di solo el título.
-3. **Qué salió**: cuánto rindió al año después de costos, cuánto habría rendido simplemente tener el fondo, y la peor caída.
-4. **Por qué ese veredicto**: los motivos principales, traducidos. "No le gana a tener el fondo" en vez de "p_mejor por debajo del umbral".
-5. **Qué encontraron las críticas**, si hay hallazgos que afectan: uno por línea, sin tecnicismos.
-6. **Qué no dice este resultado**, en una frase, cuando haga falta. "Pasa" significa que merece seguir a la siguiente prueba, no que gane dinero. "No pasa" se refiere a la versión que se probó, no a toda idea parecida.
+1. **El veredicto**, solo, en la primera línea. Si `en_revision` es verdadero, la segunda línea dice que el resultado está en revisión porque una crítica encontró algo que podría cambiarlo.
+2. **Qué se probó**, en una o dos frases: qué hace la estrategia, el instrumento y el periodo. Usa el marcador de "qué hace". No repitas las reglas de entrada y de salida: Lestard ya las leyó y aprobó antes de la prueba.
+3. **Qué salió**, en tres datos: cuánto rindió al año después de costos, la peor caída, y al lado lo que rindió y cayó simplemente tener el fondo en el mismo periodo.
+4. **Por qué ese veredicto**: el marcador de motivos, que ya viene redactado en lenguaje llano.
+5. **Qué encontraron las críticas**, solo si hay hallazgos que afectan: uno por línea, sin tecnicismos.
+6. **Cuántos intentos van** en ese conjunto de datos, con su marcador, como frase aparte.
+7. **Qué no dice este resultado**, en una frase. "Pasa" significa que merece seguir a la siguiente prueba, no que gane dinero. "No pasa" se refiere a la versión que se probó, no a toda idea parecida.
+
+**Es un mensaje para leer en el teléfono: que no pase de unos 900 caracteres ya rellenado.** No pongas una lista de métricas. El Sharpe, el Sharpe deflactado, el costo de equilibrio, el walk-forward y la probabilidad de sobreajuste están en el informe completo para quien los quiera; aquí solo estorban, y varios vienen vacíos cuando hay una sola variante. Menciona una de esas cifras solo si es el motivo principal del veredicto y puedes explicarla en media frase.
 
 ## Cómo escribirlo
 

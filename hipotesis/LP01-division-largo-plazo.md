@@ -1,8 +1,8 @@
 # LP01 — División de largo plazo: comparar repartos entre seis ETF
 
 Escrita el 2-dic-2026 por Claude (claude.ai), antes de correr nada. Claude Code hace commit y no la edita.
-Estado: **versión 3 (2-dic-2026, 23:30), con las decisiones de Lestard incorporadas.** Falta solo su
-"sí" final para medir, cuando se pueda. No se puede correr todavía: faltan los datos (F3-10, Schwab) y un motor
+Estado: **versión 4 (3-dic-2026), con las decisiones de Lestard incorporadas, incluida la de los datos.** Falta solo su
+"sí" final para medir, cuando se pueda. No se puede correr todavía: faltan los dividendos (F3-11) y un motor
 que maneje varios activos. Intentos gastados: 0.
 
 ## 1. Qué es y qué no es
@@ -55,10 +55,16 @@ De dónde sale cada uno:
    la limita.
 
 ## 4. Cómo se mide
-- **Datos:** precios diarios ajustados por dividendos y divisiones. Si la fuente no ajusta por
-  dividendos, no se corre hasta resolverlo: en BIL y BND casi todo el rendimiento son los pagos.
-- **Periodo:** desde la primera fecha en que los seis ETF tienen datos (IXUS es el más nuevo, de
-  octubre de 2012) hasta el 27 de noviembre de 2024. El tramo reservado no se toca.
+- **Datos (decisión de Lestard, 3-dic-2026):** los precios son los de Schwab, que vienen ajustados por
+  divisiones pero no por dividendos. Los dividendos salen de la otra fuente de HQ (la de `lab_velas`),
+  que los tiene desde 2016. Con los dos se arma la serie de retorno total de cada ETF: precio de Schwab
+  más cada dividendo en su fecha. Sin dividendos no se mide: en BIL y BND casi todo el rendimiento son
+  los pagos.
+- **Periodo:** del 4 de enero de 2016 al 27 de noviembre de 2024, unos 9 años, porque antes de 2016 no
+  hay dividendos. El tramo reservado no se toca.
+- **Contexto anterior a 2016 (solo informativo, no es parte de la medición):** con los precios de
+  Schwab sin dividendos se puede mostrar cuánto cayó cada ETF en 2008 y en otras crisis. Sirve para
+  ver la profundidad de una caída grande, no para comparar rendimientos.
 - **Rebalanceo (decisión de Lestard):** se revisa cada 3 meses, al cierre de la primera sesión de
   enero, abril, julio y octubre. Solo se rebalancea si algún ETF está lejos de su peso del reparto.
   "Lejos" queda definido así, a falta de que Lestard diga otra cifra: **5 puntos porcentuales o más**
@@ -105,10 +111,11 @@ ser una hipótesis de ventaja: elegir un reparto después de ver cuál salió me
 entre intentos (principio 3 de la Biblia).
 
 ## 6. Lo que esta medición no puede decir
-- **Son unos 12 años y un solo tipo de mercado**: tasas bajas casi todo el tiempo, una caída rápida
+- **Son unos 9 años y un solo tipo de mercado**: tasas bajas casi todo el tiempo, una caída rápida
   (2020) y un año en que acciones y bonos cayeron juntos (2022). No hay una crisis larga como la de 2008.
-  Con datos más antiguos se podría ver para SPY, BND y GLD, pero no para IXUS.
-- **El rendimiento de BIL depende de las tasas de interés** de cada momento. El de 2012 a 2021, casi
+  El contexto de precios anterior a 2016 la muestra para SPY, QQQ, BND, BIL y GLD, sin dividendos; IXUS
+  empieza en 2012.
+- **El rendimiento de BIL depende de las tasas de interés** de cada momento. El de 2016 a 2021, casi
   cero, no es el de hoy.
 - **El pasado de las correlaciones no es una promesa.** La de acciones y bonos cambió de signo en 2022.
 - **Que un reparto haya rendido más no lo hace mejor.** R2 y R4 casi seguro rindieron más en este
@@ -172,7 +179,9 @@ datos más. Como dato informativo, y sin que sea un reparto a elegir, el informe
 cae cada uno de los cuatro en el plano de riesgo y rendimiento.
 
 ## 9. Qué hace falta para correrla
-1. **Datos** de IXUS, BIL, BND y GLD (y SPY y QQQ de la misma fuente): F3-10, en espera de Schwab.
+1. **Datos:** los precios de los seis ya están (F3-10, Schwab). Faltan los dividendos desde 2016 y
+   armar con ellos la serie de retorno total (F3-11). Lestard tiene que escribir en el servidor la llave
+   de datos de HQ.
 2. **Motor de varios activos:** cargar series alineadas por fecha, posiciones como una tabla de pesos
    que suman 1, costos por activo, rebalanceo y las medidas de la sección 4. Instrucción aparte.
 3. **La aprobación de Lestard** a esta ficha.
