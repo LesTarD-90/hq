@@ -64,21 +64,23 @@ def _dias(n, desde="2021-03-01"):
     return out
 
 
-def _caso(nombre, regla, variante, cierres):
+def _caso(nombre, regla, variante, cierres, desde="2021-03-01"):
+    """Caso diario por tramos: un tramo por día (como mucho 12)."""
     n = len(cierres)
+    fechas = [x[:10] for x in _dias(n, desde)]
     k = SPEC["variantes"][variante]["dias"]
     c = np.asarray(cierres, float)
     media = np.convolve(c, np.ones(k) / k, mode="valid")
     w = np.zeros(n)
     w[k - 1:] = (c[k - 1:] > media).astype(float)
-    return {"nombre": nombre, "regla": regla, "variante": variante,
-            "sesiones": [{"fecha": "2021-03-01", "c": [float(x) for x in c], "v": 1000}],
-            "esperado": [{"sesion": 0, "barra": i, "posicion": float(w[i])} for i in range(k - 1, n)]}
+    return {"nombre": nombre, "regla": regla, "variante": variante, "desde": fechas[0], "hasta": fechas[-1],
+            "c": [[f, float(x)] for f, x in zip(fechas, c)], "v": 1000,
+            "esperado": [{"fecha": fechas[i], "posicion": float(w[i])} for i in range(k - 1, n)]}
 
 
 def _casos():
-    sube = list(np.linspace(100, 112, 13))
-    baja = list(np.linspace(112, 100, 13))
+    sube = list(np.linspace(100, 111, 12))
+    baja = list(np.linspace(111, 100, 12))
     zz = [100, 103, 101, 104, 102, 106, 103, 108, 104, 109, 105, 110]
     return {"casos": [_caso("sube", "entrada:1", 0, sube), _caso("baja", "salida:1", 0, baja),
                       _caso("zigzag v0", "entrada:1", 0, zz), _caso("zigzag v1", "salida:1", 1, zz)]}
@@ -443,8 +445,8 @@ def test_esquema_de_casos_exige_cubrir_cada_regla():
     with pytest.raises(esquemas.FueraDeEsquema, match="salida:1"):
         esquemas.casos(json.dumps(solo_entrada), SPEC)
     malo = json.loads(json.dumps(cs))
-    malo["casos"][0]["sesiones"][0]["fecha"] = "2021-03-06"   # sábado
-    with pytest.raises(esquemas.FueraDeEsquema, match="fin de semana"):
+    malo["casos"][0]["esperado"][0]["fecha"] = "2021-03-06"   # sábado
+    with pytest.raises(esquemas.FueraDeEsquema, match="es sábado; la sesión anterior es 2021-03-05"):
         esquemas.casos(json.dumps(malo), SPEC)
 
 
@@ -632,27 +634,13 @@ def test_caso_compacto_topes_de_barras():
                        barras_max=80)
 
 
-def test_caso_compacto_1day():
-    caso = {"nombre": "x", "regla": "entrada:1", "variante": 0,
-            "sesiones": [{"fecha": "2021-03-04", "c": [100.0] * 3, "v": 1},
-                         {"fecha": "2021-03-10", "c": [101.0] * 2, "v": 1}], "esperado": [{"sesion": 1, "barra": 1,
-                                                                                            "posicion": 0}]}
-    b = esquemas.armar_barras(caso, "1Day")
-    assert [x[:10] for x in b["inicio"]] == ["2021-03-04", "2021-03-05", "2021-03-08", "2021-03-10", "2021-03-11"]
-    solapada = json.loads(json.dumps(caso))
-    solapada["sesiones"][1]["fecha"] = "2021-03-08"                      # dentro de la racha anterior
-    with pytest.raises(esquemas.FueraDeEsquema, match="en orden"):
-        esquemas.armar_barras(solapada, "1Day")
-    con_desde = json.loads(json.dumps(caso))
-    con_desde["sesiones"][0]["desde"] = "09:30"
-    with pytest.raises(esquemas.FueraDeEsquema, match="1Day no hay desde"):
-        esquemas.armar_barras(con_desde, "1Day")
-
-
 def test_formato_de_casos_lleva_los_topes_de_la_config():
     t = contexto.formato("casos")
     assert "{" + "barras_" not in t and "{" + "casos_" not in t
     assert "de 4 a 8 casos; cada caso, de 10 a 80 barras" in t and "400 barras entre todos" in t
+    d = contexto.formato("casos", marco="1Day")
+    assert "{" + "tramos_max" not in d and "como mucho hay 12 por caso" in d
+    assert "de 10 a 600 barras" in d and "3000 barras entre todos" in d and "NO hay feriados" in d
 
 
 def test_retomar_ensayo_sigue_desde_casos_sin_repetir_lo_pagado(entorno):
@@ -799,7 +787,7 @@ def test_frases_cubren_cada_motivo_y_criterio():
 
 
 def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
-    resumen = ("{{veredicto}}\n{{que_hace}} Se probó: {{variantes}}. {{motivos}}. Rindió {{anual_compuesto}} al año; tener el "
+    resumen = ("{{veredicto}}\n{{que_hace}} En {{instrumento}}, {{marco}}. Se probó: {{variantes}}. {{motivos}}. Rindió {{anual_compuesto}} al año; tener el "
                "fondo, {{anual_referencia}}. Peor caída {{caida_maxima}} frente a {{caida_referencia}}. {{intentos_frase}}.")
     ia = IAFalsa(resumen=[resumen])
     c = entorno.hacer(ia)
@@ -814,6 +802,7 @@ def test_resumen_recibe_que_se_probo_y_marcadores_legibles(entorno):
     r = (entorno.tmp / "ideas" / iid / "resumen.md").read_text()
     assert "{{" not in r and "2 variantes: A, con dias = 3 (" in r and "B, con dias = 5" in r
     assert re.search(r"\. [A-ZÁÉÍÓÚ][^.]*\. Rindió", r)          # motivos: mayúscula y un solo punto
+    assert "En SPY, velas diarias." in r
     assert r.startswith("No pasa\n") or r.startswith("Más datos\n") or r.startswith("Pasa\n")
     assert "{\"dias\"" not in r and "DSR" not in r and "En este conjunto de datos van" in r and ".." not in r
     assert "Informe completo: datos/hipotesis/H0001/" in entorno.avisos[-1]
@@ -891,3 +880,107 @@ def test_cuenta_criticas_por_idea(entorno):
     out = cuenta_criticas(c.con, entorno.tmp / "ideas")
     assert out["reales"][iid]["openai"] == {"afecta": 1, "no_afecta": 0, "ilegible": False}
     assert out["total_reales"]["gemini"] == {"ideas": 1, "afecta": 0, "no_afecta": 0, "sin_hallazgos": 1, "ilegible": 0}
+
+
+# ------------------------------------------------------------------ casos diarios por tramos (PARA_CODE 2026-12-03 21:00)
+
+MOMENTUM = """import numpy as np
+
+
+def posiciones(barras, params):
+    f = [str(x)[:10] for x in barras.fecha]
+    c = np.asarray(barras.c, dtype=float)
+    w = np.zeros(len(c))
+    ultimo = {}                          # cierre de la última sesión de cada mes ya terminado
+    pos = 0.0
+    for i in range(len(c)):
+        mes = f[i][:7]
+        if i == 0 or f[i - 1][:7] != mes:
+            if i > 0:
+                ultimo[f[i - 1][:7]] = c[i - 1]
+            a, m = int(mes[:4]), int(mes[5:])
+            k = a * 12 + m - 1
+            fin = f"{(k - 2) // 12}-{(k - 2) % 12 + 1:02d}"
+            ini = f"{(k - 14) // 12}-{(k - 14) % 12 + 1:02d}"
+            pos = 1.0 if ini in ultimo and fin in ultimo and ultimo[fin] / ultimo[ini] - 1 > 0 else 0.0
+        w[i] = pos
+    return w
+"""
+SPEC_M = dict(SPEC, titulo="Momentum 12-2 mensual", indicadores=[],
+              reglas={"entrada": ["Al cierre de la primera sesión del mes, 1 si el retorno 12-2 es > 0."],
+                      "salida": ["Al cierre de la primera sesión del mes, 0 si el retorno 12-2 es <= 0."],
+                      "precisiones": []}, variantes=[{"meses": 12}])
+
+
+def _caso_m(**kw):
+    c = {"nombre": "sube en enero de 2020", "regla": "entrada:1", "variante": 0,
+         "desde": "2019-01-01", "hasta": "2020-04-30", "c": [["2019-01-01", 100], ["2020-01-02", 110]],
+         "esperado": [{"fecha": "2020-02-03", "posicion": 0}, {"fecha": "2020-03-02", "posicion": 1},
+                      {"fecha": "2020-03-31", "posicion": 1}, {"fecha": "2020-04-01", "posicion": 1}]}
+    c.update(kw)
+    return c
+
+
+def test_caso_diario_arma_barras_por_tramos():
+    b = esquemas.armar_diario(_caso_m())
+    assert b["fechas"][0] == "2019-01-01" and b["fechas"][-1] == "2020-04-30"
+    assert len(b["c"]) == 348 and all(x < "2020-05" for x in b["fechas"])
+    assert "2019-01-05" not in b["fechas"] and "2019-01-04" in b["fechas"]          # sin fines de semana
+    i = b["fechas"].index("2020-01-02")
+    assert b["c"][i - 1] == 100 and b["c"][i] == 110 and b["o"][i] == 100 and b["o"][0] == 100
+    assert b["h"] == b["c"] and b["l"] == b["c"] and set(b["v"]) == {1000.0}
+    assert b["inicio"][0] == "2019-01-01T00:00:00-05:00"
+    x, esp = comprobaciones.barras_de_caso(_caso_m(), "1Day")
+    assert set(x.cierre_min.tolist()) == {960} and [str(x.fecha[k]) for k, _, _ in esp][1] == "2020-03-02"
+
+
+def test_caso_de_retorno_de_12_meses_da_senal():
+    assert comprobaciones.correr_casos(MOMENTUM, SPEC_M, [_caso_m()], corrida.ejecutor_local) == []
+    mal = _caso_m(esperado=[{"fecha": "2020-03-02", "posicion": 0}])
+    f = comprobaciones.correr_casos(MOMENTUM, SPEC_M, [mal], corrida.ejecutor_local)
+    assert f and f[0]["fecha"] == "2020-03-02" and f[0]["obtenido"] == 1.0
+
+
+def _valida_m(*casos_, **kw):
+    cs = list(casos_) + [_caso_m(regla="salida:1"), _caso_m()]
+    cs += [_caso_m()] * (4 - len(cs))
+    return esquemas.casos(json.dumps({"casos": cs}), SPEC_M, **kw)
+
+
+@pytest.mark.parametrize("cambio, msg", [
+    ({"desde": "2015-12-01"}, "fuera de 2016 a 2027"),
+    ({"hasta": "2028-01-03"}, "fuera de 2016 a 2027"),
+    ({"desde": "2020-05-01"}, "anterior a hasta"),
+    ({"desde": "2019-01-01", "c": [["2019-02-01", 100]]}, "primer tramo"),
+    ({"c": [["2019-01-01", 100], ["2018-12-01", 110]]}, "en orden"),
+    ({"c": [["2019-01-01", 100], ["2020-06-01", 110]]}, "posterior a hasta"),
+    ({"c": [["2019-01-01", 0]]}, "> 0"),
+    ({"c": [["2019-01-01", 100, 3]]}, "fecha, cierre"),
+    ({"c": [[f"2019-{m:02d}-01", 100] for m in range(1, 13)] + [["2020-01-02", 110]]}, "lista de 1 a 12"),
+    ({"v": -1}, "v: un número"),
+    ({"esperado": [{"fecha": "2020-03-01", "posicion": 1}]},
+     "2020-03-01 es domingo; la primera sesión de ese mes es 2020-03-02"),
+    ({"esperado": [{"fecha": "2019-06-30", "posicion": 1}]},
+     "la última sesión de ese mes es 2019-06-28 y la primera del mes siguiente es 2019-07-01"),
+    ({"esperado": [{"fecha": "2020-05-04", "posicion": 1}]}, "fuera de desde..hasta"),
+    ({"esperado": [{"fecha": "2020-03-02", "posicion": 1}] * 2}, "repetida"),
+    ({"esperado": [{"sesion": 0, "barra": 1, "posicion": 1}]}, "fecha, posicion"),
+    ({"sesiones": []}, "claves"),
+])
+def test_caso_diario_validaciones(cambio, msg):
+    with pytest.raises(esquemas.FueraDeEsquema, match=re.escape(msg)):
+        _valida_m(_caso_m(**cambio))
+
+
+def test_caso_diario_topes_de_barras():
+    assert len(_valida_m()) == 4
+    largo = _caso_m(desde="2016-01-04", hasta="2018-12-31", c=[["2016-01-04", 100]],
+                    esperado=[{"fecha": "2018-12-31", "posicion": 0}])
+    with pytest.raises(esquemas.FueraDeEsquema, match="entre 10 y 600"):
+        _valida_m(largo)
+    with pytest.raises(esquemas.FueraDeEsquema, match="máximo es 1000"):
+        _valida_m(diario={"barras_max": 600, "barras_total": 1000, "tramos_max": 12})
+    corto = _caso_m(desde="2020-04-27", hasta="2020-04-30", c=[["2020-04-27", 100]],
+                    esperado=[{"fecha": "2020-04-28", "posicion": 0}])
+    with pytest.raises(esquemas.FueraDeEsquema, match="entre 10 y 600"):
+        _valida_m(corto)

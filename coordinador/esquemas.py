@@ -30,7 +30,7 @@ MARCADORES = {
     "que_hace": "qué hace la estrategia, en palabras llanas (el texto de que_se_probo; va como frase propia)",
     "entra": "cuándo entra, en palabras llanas (de que_se_probo)",
     "sale": "cuándo sale, en palabras llanas (de que_se_probo)",
-    "instrumento": "el instrumento", "marco": "el marco de las velas", "desde": "primera fecha", "hasta": "última fecha",
+    "instrumento": "el instrumento", "marco": "el marco, ya en palabras y con la palabra velas (p. ej. \"velas diarias\")", "desde": "primera fecha", "hasta": "última fecha",
     "anual_compuesto": "rendimiento anual de la estrategia después de costos, con signo",
     "caida_maxima": "peor caída de la estrategia, con signo",
     "total_neto": "resultado total de la estrategia en todo el periodo, después de costos, con signo",
@@ -107,6 +107,26 @@ Reglas del formato:
   puede apuntar a una barra de "faltan". "posicion" es la decidida al cierre de esa barra.
 - Por respuesta: de {casos_min} a {casos_max} casos; cada caso, de {barras_min} a {barras_max} barras (contando todas
   sus sesiones, sin las de "faltan"); y como mucho {barras_total} barras entre todos.""",
+    "casos_1Day": """FORMATO DE SALIDA (obligatorio): un único objeto JSON, sin nada más:
+{"casos": [{"nombre": "...", "regla": "entrada:1" | "salida:2" | "precision:1", "variante": 0,
+            "desde": "2019-01-01", "hasta": "2020-04-30",
+            "c": [["2019-01-01", 100], ["2020-02-03", 120]],
+            "v": 1000,
+            "esperado": [{"fecha": "2020-03-02", "posicion": 1}]}]}
+Reglas del formato (velas diarias):
+- "regla" dice qué regla de la spec prueba el caso (tipo:número, contando desde 1). Debe haber al menos un caso por
+  cada regla de entrada, de salida y de precisión. "variante" es el índice (desde 0) de la variante de la spec.
+- HQ arma una barra por día de lunes a viernes entre "desde" y "hasta" (los dos incluidos), con fechas de 2016 a
+  2027. En los casos NO hay feriados: todo día de lunes a viernes es una sesión, y "la primera sesión del mes" es
+  su primer día de lunes a viernes. La última barra de cada día cierra a las 16:00 (cierre_min = 960).
+- "c" son tramos [fecha, cierre]: el cierre vale eso desde esa fecha hasta el tramo siguiente. El primer tramo
+  empieza en "desde" o antes, los tramos van en orden de fecha, y como mucho hay {tramos_max} por caso.
+- La apertura de cada barra es el cierre anterior (la primera abre en su propio cierre); máximo y mínimo son
+  iguales al cierre. "v" (opcional; 1000 si no lo das) es un número para todas las barras.
+- "esperado" va por fecha: un día de lunes a viernes entre "desde" y "hasta", sin repetir. "posicion" es la
+  decidida al cierre de ese día.
+- Por respuesta: de {casos_min} a {casos_max} casos; cada caso, de {barras_min} a {barras_max} barras; y como mucho
+  {barras_total} barras entre todos.""",
     "codigo": """Para "última barra de la sesión" o "media jornada" usa barras.cierre_min (ver la plantilla); no
 escribas fechas en el código.
 FORMATO DE SALIDA (obligatorio): un único bloque ```python con el archivo completo de la estrategia,
@@ -276,7 +296,8 @@ def _numeros(v, nombre, k=None, minimo=0.0, estricto=False) -> list:
 
 
 def armar_barras(caso: dict, marco: str, cal: dict | None = None) -> dict:
-    """Barras completas de un caso en el formato compacto (F4-01, formato de Claude del 2026-12-02).
+    """Barras completas de un caso de 5 minutos en el formato compacto (F4-01, formato de Claude del
+    2026-12-02). Los casos diarios van por tramos: `armar_diario`.
 
     Valida cada sesión y devuelve {"inicio", "o", "h", "l", "c", "v", "indices"}, donde indices[s][i]
     es la posición en las barras armadas de la barra i (índice de reloj) de la sesión s, o None si
@@ -285,6 +306,8 @@ def armar_barras(caso: dict, marco: str, cal: dict | None = None) -> dict:
     from zoneinfo import ZoneInfo
 
     from motor import datos
+    if marco != "5Min":
+        raise FueraDeEsquema("el formato por sesiones es solo para 5Min; en 1Day los casos van por tramos")
     cal = cal or datos.leer_calendario()
     ny = ZoneInfo("America/New_York")
     ses = _lista(caso.get("sesiones"), "sesiones", 1, 20)
@@ -292,10 +315,9 @@ def armar_barras(caso: dict, marco: str, cal: dict | None = None) -> dict:
     ultimo = None                                           # último día usado (para el orden de las sesiones)
     for si, se in enumerate(ses):
         n = f"sesiones[{si}]"
-        oblig = {"fecha", "c", "v"} | ({"desde"} if marco == "5Min" else set())
+        oblig = {"fecha", "c", "v", "desde"}
         if not isinstance(se, dict) or not oblig <= set(se) or set(se) - oblig - {"h", "l", "faltan"}:
-            raise FueraDeEsquema(f"{n}: claves {sorted(oblig)} y opcionales h, l, faltan"
-                                 + (" (en 1Day no hay desde)" if marco == "1Day" else ""))
+            raise FueraDeEsquema(f"{n}: claves {sorted(oblig)} y opcionales h, l, faltan")
         try:
             d0 = date.fromisoformat(str(se["fecha"]))
         except ValueError:
@@ -316,32 +338,19 @@ def armar_barras(caso: dict, marco: str, cal: dict | None = None) -> dict:
         if not isinstance(faltan, list) or len(set(map(str, faltan))) != len(faltan) or len(faltan) >= k \
                 or not all(isinstance(i, int) and not isinstance(i, bool) and 0 <= i < k for i in faltan):
             raise FueraDeEsquema(f"{n}.faltan: índices distintos entre 0 y {k - 1}, menos que las barras")
-        if marco == "5Min":
-            m = re.fullmatch(r"(\d\d):(\d\d)", str(se["desde"]))
-            m0 = int(m.group(1)) * 60 + int(m.group(2)) if m else -1
-            if not m or m0 % 5 or m0 < 9 * 60 + 30:
-                raise FueraDeEsquema(f"{n}.desde: HH:MM, múltiplo de 5 minutos, desde las 09:30")
-            try:
-                cierre = int(datos.cierre_programado([str(d0)], cal)[0])
-            except ValueError:
-                raise FueraDeEsquema(f"{n}.fecha: {d0} fuera del calendario de HQ (2016 a 2027)") from None
-            if m0 + 5 * k > cierre:
-                raise FueraDeEsquema(f"{n}: {k} barras desde las {se['desde']} pasan del cierre programado de "
-                                     f"{d0} ({cierre // 60:02d}:{cierre % 60:02d})")
-            dias = [d0] * k
-            minutos = [m0 + 5 * i for i in range(k)]
-        else:
-            dias, d = [], d0
-            while len(dias) < k:
-                if d.weekday() < 5:
-                    dias.append(d)
-                d += timedelta(days=1)
-            try:
-                datos.cierre_programado([str(dias[0]), str(dias[-1])], cal)
-            except ValueError:
-                raise FueraDeEsquema(f"{n}: la racha {dias[0]}..{dias[-1]} sale del calendario de HQ "
-                                     "(2016 a 2027)") from None
-            minutos = [0] * k
+        m = re.fullmatch(r"(\d\d):(\d\d)", str(se["desde"]))
+        m0 = int(m.group(1)) * 60 + int(m.group(2)) if m else -1
+        if not m or m0 % 5 or m0 < 9 * 60 + 30:
+            raise FueraDeEsquema(f"{n}.desde: HH:MM, múltiplo de 5 minutos, desde las 09:30")
+        try:
+            cierre = int(datos.cierre_programado([str(d0)], cal)[0])
+        except ValueError:
+            raise FueraDeEsquema(f"{n}.fecha: {d0} fuera del calendario de HQ (2016 a 2027)") from None
+        if m0 + 5 * k > cierre:
+            raise FueraDeEsquema(f"{n}: {k} barras desde las {se['desde']} pasan del cierre programado de "
+                                 f"{d0} ({cierre // 60:02d}:{cierre % 60:02d})")
+        dias = [d0] * k
+        minutos = [m0 + 5 * i for i in range(k)]
         ultimo = dias[-1]
         idx = []
         for i in range(k):
@@ -363,8 +372,106 @@ def armar_barras(caso: dict, marco: str, cal: dict | None = None) -> dict:
     return {"inicio": inicio, "o": o, "h": h, "l": l, "c": c, "v": v, "indices": indices}
 
 
+DIAS_SEMANA = ("lunes", "martes", "miércoles", "jueves", "viernes", "sábado", "domingo")
+
+
+def _fecha_caso(v, nombre: str):
+    from datetime import date
+    try:
+        d = date.fromisoformat(str(v))
+    except ValueError:
+        raise FueraDeEsquema(f"{nombre}: fecha AAAA-MM-DD") from None
+    if not 2016 <= d.year <= 2027:
+        raise FueraDeEsquema(f"{nombre}: {d} fuera de 2016 a 2027")
+    return d
+
+
+def _de_lunes_a_viernes(d, nombre: str) -> None:
+    """Error claro para la vuelta cuando una fecha cae en fin de semana."""
+    from datetime import timedelta
+    if d.weekday() < 5:
+        return
+    sig = d + timedelta(days=7 - d.weekday())
+    ant = d - timedelta(days=d.weekday() - 4)
+    primera = d.replace(day=1)
+    while primera.weekday() >= 5:
+        primera += timedelta(days=1)
+    if sig == primera:
+        pista = f"la primera sesión de ese mes es {sig}"
+    elif sig.month != d.month:
+        pista = f"la última sesión de ese mes es {ant} y la primera del mes siguiente es {sig}"
+    else:
+        pista = f"la sesión anterior es {ant} y la siguiente es {sig}"
+    raise FueraDeEsquema(f"{nombre}: {d} es {DIAS_SEMANA[d.weekday()]}; {pista}")
+
+
+def armar_diario(caso: dict, tramos_max: int = 12) -> dict:
+    """Barras de un caso diario por tramos (formato de Claude del 2026-12-03 21:00).
+
+    Una barra por día de lunes a viernes entre "desde" y "hasta" (en los casos no hay feriados); el
+    cierre de cada día es el del último tramo que empezó ese día o antes; o = cierre anterior (la
+    primera abre en su cierre), h = l = c; "v" un número para todas. Devuelve {"inicio", "o", "h", "l",
+    "c", "v", "fechas"}. Lanza FueraDeEsquema si algo no cuadra."""
+    from datetime import datetime, timedelta
+    from zoneinfo import ZoneInfo
+    d0, d1 = _fecha_caso(caso.get("desde"), "desde"), _fecha_caso(caso.get("hasta"), "hasta")
+    if d0 >= d1:
+        raise FueraDeEsquema(f"desde ({d0}) tiene que ser anterior a hasta ({d1})")
+    tramos = []
+    for j, t in enumerate(_lista(caso.get("c"), "c", 1, tramos_max)):
+        if not isinstance(t, list) or len(t) != 2:
+            raise FueraDeEsquema(f"c[{j}]: [fecha, cierre]")
+        f = _fecha_caso(t[0], f"c[{j}]")
+        x = t[1]
+        if isinstance(x, bool) or not isinstance(x, (int, float)) or x != x or x <= 0:
+            raise FueraDeEsquema(f"c[{j}]: el cierre es un número > 0")
+        if tramos and f <= tramos[-1][0]:
+            raise FueraDeEsquema(f"c[{j}]: los tramos van en orden de fecha y sin repetir")
+        if f > d1:
+            raise FueraDeEsquema(f"c[{j}]: {f} es posterior a hasta ({d1})")
+        tramos.append((f, float(x)))
+    if tramos[0][0] > d0:
+        raise FueraDeEsquema(f"c: el primer tramo ({tramos[0][0]}) tiene que empezar en desde ({d0}) o antes")
+    v = caso.get("v", 1000)
+    if isinstance(v, bool) or not isinstance(v, (int, float)) or v != v or v < 0:
+        raise FueraDeEsquema("v: un número >= 0 para todas las barras")
+    ny = ZoneInfo("America/New_York")
+    fechas, c, d, k = [], [], d0, 0
+    while d <= d1:
+        if d.weekday() < 5:
+            while k + 1 < len(tramos) and tramos[k + 1][0] <= d:
+                k += 1
+            fechas.append(d)
+            c.append(tramos[k][1])
+        d += timedelta(days=1)
+    return {"inicio": [datetime(x.year, x.month, x.day, tzinfo=ny).isoformat() for x in fechas],
+            "o": [c[0]] + c[:-1], "h": list(c), "l": list(c), "c": c, "v": [float(v)] * len(c),
+            "fechas": [str(x) for x in fechas]}
+
+
+def esperados(caso: dict, marco: str, b: dict) -> list[tuple[int, dict, dict]]:
+    """(índice en las barras armadas, esperado, etiqueta para los fallos) de cada posición esperada."""
+    if marco == "1Day":
+        pos = {f: i for i, f in enumerate(b["fechas"])}
+        return [(pos[str(_fecha_caso(e["fecha"], "fecha"))], e, {"fecha": e["fecha"]}) for e in caso["esperado"]]
+    return [(b["indices"][e["sesion"]][e["barra"]], e, {"sesion": e["sesion"], "barra": e["barra"]})
+            for e in caso["esperado"]]
+
+
+def _posicion_ok(e) -> bool:
+    return isinstance(e.get("posicion"), (int, float)) and not isinstance(e["posicion"], bool) \
+        and 0 <= e["posicion"] <= 1
+
+
 def casos(texto: str, s: dict, minimo=4, maximo=8, barras_min=10, barras_max=80, barras_total=400,
-          cal: dict | None = None) -> list[dict]:
+          cal: dict | None = None, diario: dict | None = None) -> list[dict]:
+    """`diario`: topes de los casos en 1Day ({barras_max, barras_total, tramos_max}); en 5Min no se usa."""
+    dia = s["marco"] == "1Day"
+    if dia:
+        diario = diario or {"barras_max": 600, "barras_total": 3000, "tramos_max": 12}
+        barras_max, barras_total = int(diario["barras_max"]), int(diario["barras_total"])
+    claves = {"nombre", "regla", "variante", "desde", "hasta", "c", "esperado"} if dia \
+        else {"nombre", "regla", "variante", "sesiones", "esperado"}
     d = extraer_json(texto)
     if set(d) != {"casos"}:
         raise FueraDeEsquema("clave única: casos")
@@ -372,8 +479,8 @@ def casos(texto: str, s: dict, minimo=4, maximo=8, barras_min=10, barras_max=80,
     cubiertas, total = set(), 0
     for j, c in enumerate(cs):
         n = f"casos[{j}]"
-        if not isinstance(c, dict) or set(c) != {"nombre", "regla", "variante", "sesiones", "esperado"}:
-            raise FueraDeEsquema(f"{n}: {{nombre, regla, variante, sesiones, esperado}}")
+        if not isinstance(c, dict) or not claves <= set(c) or set(c) - claves - ({"v"} if dia else set()):
+            raise FueraDeEsquema(f"{n}: claves {{{', '.join(sorted(claves))}}}" + (" y opcional v" if dia else ""))
         _texto(c["nombre"], f"{n}.nombre", 200)
         m = re.fullmatch(r"(entrada|salida|precision):(\d+)", str(c["regla"]))
         clave = {"precision": "precisiones"}.get(m.group(1), m.group(1)) if m else None
@@ -383,13 +490,26 @@ def casos(texto: str, s: dict, minimo=4, maximo=8, barras_min=10, barras_max=80,
         if not isinstance(c["variante"], int) or not 0 <= c["variante"] < len(s["variantes"]):
             raise FueraDeEsquema(f"{n}.variante: índice de la spec")
         try:
-            b = armar_barras(c, s["marco"], cal)
+            b = armar_diario(c, int(diario["tramos_max"])) if dia else armar_barras(c, s["marco"], cal)
         except FueraDeEsquema as e:
             raise FueraDeEsquema(f"{n}.{e}") from None
         k = len(b["c"])
         if not barras_min <= k <= barras_max:
             raise FueraDeEsquema(f"{n}: {k} barras; cada caso lleva entre {barras_min} y {barras_max}")
         total += k
+        if dia:
+            vistas = set()
+            for e in _lista(c["esperado"], f"{n}.esperado", 1, 100):
+                if not isinstance(e, dict) or set(e) != {"fecha", "posicion"} or not _posicion_ok(e):
+                    raise FueraDeEsquema(f"{n}.esperado: [{{fecha, posicion (0..1)}}]")
+                f = _fecha_caso(e["fecha"], f"{n}.esperado")
+                if not _fecha_caso(c["desde"], "desde") <= f <= _fecha_caso(c["hasta"], "hasta"):
+                    raise FueraDeEsquema(f"{n}.esperado: {f} fuera de desde..hasta ({c['desde']}..{c['hasta']})")
+                _de_lunes_a_viernes(f, f"{n}.esperado")
+                if f in vistas:
+                    raise FueraDeEsquema(f"{n}.esperado: {f} repetida")
+                vistas.add(f)
+            continue
         for e in _lista(c["esperado"], f"{n}.esperado", 1, barras_max):
             ok = isinstance(e, dict) and set(e) == {"sesion", "barra", "posicion"} \
                 and all(isinstance(e[x], int) and not isinstance(e[x], bool) for x in ("sesion", "barra")) \

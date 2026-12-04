@@ -60,7 +60,8 @@ def datos(nombre: str, contenido) -> str:
     return f'<datos nombre="{nombre}">\n{contenido}\n</datos>'
 
 
-def armar(papel: str, bloques: list[tuple[str, object]], carpeta: Path = PROMPTS, extra: str = "") -> str:
+def armar(papel: str, bloques: list[tuple[str, object]], carpeta: Path = PROMPTS, extra: str = "",
+          marco: str | None = None) -> str:
     """Prompt de un papel: su texto, los datos permitidos y el formato de salida que fija el código."""
     nombre = "critica" if papel.startswith("critica") else papel
     if nombre not in PAPELES:
@@ -68,19 +69,26 @@ def armar(papel: str, bloques: list[tuple[str, object]], carpeta: Path = PROMPTS
     partes = [_prompt(nombre, carpeta)] + [datos(n, c) for n, c in bloques]
     if extra:
         partes.append(extra)
-    partes.append(formato(nombre))
+    partes.append(formato(nombre, marco=marco))
     return "\n\n".join(partes)
 
 
-def formato(nombre: str, ruta: Path = RAIZ / "config" / "coordinador.yaml") -> str:
-    """FORMATOS[nombre] con los topes de config/coordinador.yaml (los mismos que valida esquemas)."""
-    texto = esquemas.FORMATOS[nombre]
-    if nombre == "casos":
-        import yaml
-        c = yaml.safe_load(ruta.read_text(encoding="utf-8"))["casos"]
-        for k, v in {"casos_min": c["minimo"], "casos_max": c["maximo"], "barras_min": c["barras_min"],
-                     "barras_max": c["barras_max"], "barras_total": c["barras_total"]}.items():
-            texto = texto.replace("{" + k + "}", str(v))
+def formato(nombre: str, ruta: Path = RAIZ / "config" / "coordinador.yaml", marco: str | None = None) -> str:
+    """FORMATOS[nombre] con los topes de config/coordinador.yaml (los mismos que valida esquemas). Los casos
+    en velas diarias tienen su propio formato, por tramos."""
+    if nombre != "casos":
+        return esquemas.FORMATOS[nombre]
+    import yaml
+    c = yaml.safe_load(ruta.read_text(encoding="utf-8"))["casos"]
+    topes = {"casos_min": c["minimo"], "casos_max": c["maximo"], "barras_min": c["barras_min"],
+             "barras_max": c["barras_max"], "barras_total": c["barras_total"]}
+    texto = esquemas.FORMATOS["casos"]
+    if marco == "1Day":
+        texto = esquemas.FORMATOS["casos_1Day"]
+        topes.update(barras_max=c["diario"]["barras_max"], barras_total=c["diario"]["barras_total"],
+                     tramos_max=c["diario"]["tramos_max"])
+    for k, v in topes.items():
+        texto = texto.replace("{" + k + "}", str(v))
     return texto
 
 

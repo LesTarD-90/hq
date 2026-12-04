@@ -23,11 +23,14 @@ TOL = 1e-9
 
 
 def barras_de_caso(caso: dict, marco: str) -> tuple[datos.Barras, list]:
-    """Barras armadas por HQ desde el formato compacto, y el índice de cada barra de reloj."""
-    b = esquemas.armar_barras(caso, marco)
+    """Barras armadas por HQ desde el formato del caso, y [(índice, esperado, etiqueta)] de sus esperados.
+    En 1Day (por tramos) no hay feriados ni medias jornadas: cierre_min = 960 en todas."""
+    # El caso ya pasó por esquemas.casos con los topes de la config; aquí solo se arma.
+    b = esquemas.armar_diario(caso, 10 ** 6) if marco == "1Day" else esquemas.armar_barras(caso, marco)
     x = datos.Barras("CASO", marco, np.array(b["inicio"]), *(np.asarray(b[k], dtype=float) for k in "ohlcv"),
                      notas=("caso inventado",))
-    return replace(x, cierre_min=datos.cierre_programado(x.fecha), fuente="simulado"), b["indices"]
+    cierre = np.full(len(x), 960, dtype=np.int16) if marco == "1Day" else datos.cierre_programado(x.fecha)
+    return replace(x, cierre_min=cierre, fuente="simulado"), esquemas.esperados(caso, marco, b)
 
 
 def _correr(ejecutor, trabajo: dict, src: str, barras) -> tuple[dict | None, str | None]:
@@ -44,7 +47,7 @@ def correr_casos(src: str, spec: dict, casos: list[dict], ejecutor, avisar_traba
     """Un trabajo de la caja por caso. Devuelve los fallos (vacío si todo pasa)."""
     fallos = []
     for j, c in enumerate(casos):
-        b, indices = barras_de_caso(c, spec["marco"])
+        b, esperados = barras_de_caso(c, spec["marco"])
         t = {"parametros": [spec["variantes"][c["variante"]]], "cortes": [], "limite_segundos": 300,
              "simbolo": "CASO", "marco": spec["marco"]}
         dec, err = _correr(ejecutor, t, src, b)
@@ -54,13 +57,11 @@ def correr_casos(src: str, spec: dict, casos: list[dict], ejecutor, avisar_traba
             fallos.append({"caso": j, "nombre": c["nombre"], "regla": c["regla"], "error": err})
             continue
         d = dec["p0"]
-        for e in c["esperado"]:
-            k = indices[e["sesion"]][e["barra"]]
+        for k, e, etiqueta in esperados:
             obtenido = float(d[k])
             if not np.isfinite(obtenido) or abs(obtenido - e["posicion"]) > TOL:
-                fallos.append({"caso": j, "nombre": c["nombre"], "regla": c["regla"], "sesion": e["sesion"],
-                               "barra": e["barra"], "inicio": str(b.inicio[k]), "esperado": e["posicion"],
-                               "obtenido": obtenido})
+                fallos.append({"caso": j, "nombre": c["nombre"], "regla": c["regla"], **etiqueta,
+                               "inicio": str(b.inicio[k]), "esperado": e["posicion"], "obtenido": obtenido})
     return fallos
 
 

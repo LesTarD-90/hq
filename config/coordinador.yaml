@@ -53,6 +53,10 @@ casos:
   barras_min: 10
   barras_max: 80               # por caso
   barras_total: 400            # entre todos los casos de una respuesta
+  diario:                      # casos en velas diarias, por tramos (Claude, 2026-12-03 21:00)
+    barras_max: 600            # por caso
+    barras_total: 3000
+    tramos_max: 12             # por caso
 
 simulado:                      # datos simulados de las comprobaciones (no son datos reales)
   sesiones_1Day: 1000

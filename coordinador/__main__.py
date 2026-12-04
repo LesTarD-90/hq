@@ -2,6 +2,7 @@
 
     venv/bin/python -m coordinador ideas
     venv/bin/python -m coordinador ensayo --confirmo-gasto      # ensayo general (llama a las API de IA)
+    venv/bin/python -m coordinador ensayo --idea hipotesis/M002-idea.txt --confirmo-gasto   # otra idea, como ensayo
     venv/bin/python -m coordinador retomar-ensayo I0001 --tope-extra 0.25 --confirmo-gasto
     venv/bin/python -m coordinador comparar-ensayo I0001         # código de la IA contra el de la M001
     venv/bin/python -m coordinador comprobar-mensajes I0001 --confirmo-gasto   # fichas, críticas y resumen nuevos
@@ -51,7 +52,8 @@ def cmd_ensayo(a) -> int:
         return 2
     c = _coordinador()
     c.arrancar()
-    iid = estado.nueva_idea(c.con, texto_m001(), "lestard", ensayo=True)
+    texto = (RAIZ / a.idea).read_text(encoding="utf-8").strip() if a.idea else texto_m001()
+    iid = estado.nueva_idea(c.con, texto, "lestard", ensayo=True)
     print(f"Ensayo: {iid}")
     i = c.correr_idea(iid, maximo=80)
     print(json.dumps({k: i[k] for k in ("id", "paso", "estado", "hipotesis_id", "gasto_usd", "en_revision", "motivo")},
@@ -203,6 +205,7 @@ def main(argv=None) -> int:
     sub.add_parser("ideas").set_defaults(f=cmd_ideas)
     e = sub.add_parser("ensayo")
     e.add_argument("--confirmo-gasto", action="store_true")
+    e.add_argument("--idea", help="archivo con el texto de la idea, relativo a la raíz (por defecto, la M001)")
     e.set_defaults(f=cmd_ensayo)
     r = sub.add_parser("retomar-ensayo")
     r.add_argument("idea")

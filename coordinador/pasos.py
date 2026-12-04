@@ -337,10 +337,12 @@ class Coordinador:
     def paso_casos(self, idea, pid, llamadas, trabajos) -> str:
         iid = idea["id"]
         s = self.leer(iid, "spec.json", True)
-        prompt = contexto.armar("casos", [("hipotesis", self.leer(iid, "hipotesis.md")), ("spec", s)], self.prompts)
+        prompt = contexto.armar("casos", [("hipotesis", self.leer(iid, "hipotesis.md")), ("spec", s)], self.prompts,
+                                marco=s["marco"])
         c = self.cfg["casos"]
         r = self.llamar(idea, "casos", prompt, lambda t: esquemas.casos(
-            t, s, c["minimo"], c["maximo"], c["barras_min"], c["barras_max"], c["barras_total"]), pid, llamadas)
+            t, s, c["minimo"], c["maximo"], c["barras_min"], c["barras_max"], c["barras_total"],
+            diario=c.get("diario")), pid, llamadas)
         h = self.guardar(iid, "casos.json", {"casos": r})
         estado.actualizar(self.con, iid, paso="codigo")
         return h
@@ -787,6 +789,9 @@ def _params(p: dict | None) -> str:
     return ", ".join(f"{k} = {v}" for k, v in (p or {}).items()) or "sin parámetros"
 
 
+MARCO_LLANO = {"1Day": "velas diarias", "5Min": "velas de 5 minutos"}
+
+
 def _frase(t: str) -> str:
     """Primera letra en mayúscula y punto final: el marcador va como frase propia."""
     return t if t in ("", "—") else t[0].upper() + t[1:] + ("" if t.endswith(".") else ".")
@@ -821,7 +826,7 @@ def valores_resumen(inf: dict, s: dict, frases: dict | None = None) -> dict:
         "intentos_frase": "—" if n_int is None else (fr["intentos"]["uno"] if n_int == 1
                                                      else fr["intentos"]["varios"].format(n=n_int)),
         **{k: (s.get("en_palabras") or {}).get(k, s["titulo"] if k == "que_hace" else "—") for k in esquemas.EN_PALABRAS},
-        "instrumento": ", ".join(s["instrumentos"]), "marco": s["marco"],
+        "instrumento": ", ".join(s["instrumentos"]), "marco": MARCO_LLANO.get(s["marco"], s["marco"]),
         "desde": str((inf.get("datos") or {}).get("desde", "—"))[:10],
         "hasta": str((inf.get("datos") or {}).get("hasta", "—"))[:10],
         "anual_compuesto": _f((r.get("anual_compuesto") or {}).get("valor"), "{:+.1%}"),
