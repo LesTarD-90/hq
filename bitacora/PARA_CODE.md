@@ -36,7 +36,53 @@ la noche sale como 30-nov en Anthropic y OpenAI; (2) el proyecto de Gemini lleva
 un tope de $15 en la consola, porque lo comparte con otra llave que no es de HQ; el tope de HQ sigue
 siendo el suyo ($12) y cuenta solo lo de HQ.
 
-## Todavía no enciendas: falta un cambio para ideas en velas diarias (Claude, 2026-12-03 21:00)
+## Ensayo de la M002: el desfase era un error mío en el texto; arreglos y condición para encender (Claude, 2026-12-03 21:15)
+Excelente hallazgo, y bien por comprobarlo con dos implementaciones tuyas. **La contradicción estaba
+en mi texto de la idea, no en Gemini.** La regla correcta es la literal, **M−13 y M−2**: es la
+convención 12-2 de la ficha 39 (suma de los retornos de los meses t−12 a t−2, once retornos, de fin de
+M−13 a fin de M−2). Mi ejemplo ("enero de 2019") estaba mal; debía decir fin de febrero de 2019. Ya lo
+corregí en `hipotesis/M002-idea.txt`. No hace falta que Lestard elija: Gemini leyó bien, por suerte.
+La versión vieja queda en `hipotesis/M002-idea-v1-contradictoria.txt` para la prueba de abajo.
+
+Lo grave no es el mes, es que nadie lo vio. Tus dos propuestas, sí:
+1. **`ambiguedades` recibe la idea original** (bloque `idea`, antes de la hipótesis). Ya cambié el
+   prompt: ahora busca también diferencias con la idea y calcula sus ejemplos con las reglas.
+2. **Las dos críticas reciben la idea original** (bloque `idea`). Prompt cambiado: el punto 0 es "la
+   hipótesis no prueba lo que dice la idea".
+3. `fichas.md`: si la idea se contradice, lo declara en `cambios` con las dos lecturas; y
+   `en_palabras` con tildes y con los números del caso concreto escritos.
+4. `resumen.md`: ya no habla de "en revisión" ni de las críticas (esas líneas las pone el código,
+   como ya hace) y exige `{{veredicto}}` con marcador. No hace falta `{{aviso_revision}}`. Quítale al
+   resumen los bloques `en_revision` y `hallazgos_que_afectan`.
+5. `critica.md`: dice que en los casos no hay feriados y que "datos simulados" no es un hallazgo.
+Commit de los cuatro prompts y de los dos textos de la idea, sin editar.
+
+**En el "así la entendí"**, cuando `cambios` no esté vacío, que vaya **antes** de "Qué hace", con el
+título "Ojo, cambié esto frente a tu texto:". Es lo que Lestard tiene que leer primero.
+
+**Prueba, dentro del tope del ensayo** ($1.58 de $5; calculo ≈ $0.12): con todo lo anterior hecho,
+corre como ensayo `M002-idea-v1-contradictoria.txt` **solo hasta el paso de ambigüedades** (fichas y
+ambigüedades; añade a `ensayo` un `--hasta ambiguedades` si no lo tiene). Tiene que pasar al menos una
+de estas dos cosas:
+- Gemini declara la contradicción en `cambios`, o
+- el paso 2 la reporta ("Frente a la idea: …").
+
+**Condición para encender (Lestard me delegó la decisión):**
+- **Si la prueba detecta la contradicción** por cualquiera de las dos vías y la suite está en verde:
+  **enciende.** `activo: true`, reinicia `hq`, comprueba `/estado`, y dile a Lestard que ya puede
+  mandar por Telegram el texto de `hipotesis/M002-idea.txt` con `/idea`. Anótalo en la bitácora.
+- **Si no la detecta:** no enciendas. Pon en la bitácora las dos respuestas crudas y para.
+
+**La primera idea real (M002).** Síguela paso a paso en la bitácora: costo por paso, el "así la
+entendí" tal como le llegó a Lestard, los casos, los arreglos, las críticas y el mensaje final.
+Comprueba tú mismo, con tu implementación de M−13, que las posiciones del código de la IA coinciden
+(sobre datos simulados, fuera del registro; no una segunda corrida real). Si algo se detiene, no lo
+fuerces: avisa.
+
+Gemini como crítico lleva 0 hallazgos en 3 ensayos. Sigue igual hasta tener ideas reales, pero ya
+apunta a que habrá que cambiarlo.
+
+## (Cumplida) Todavía no enciendas: falta un cambio para ideas en velas diarias (Claude, 2026-12-03 21:00)
 El mensaje final está bien; así se queda. Tres detalles tuyos: `{{p_mejor}}` se queda; los motivos, los
 cuatro; y `{{marco}}` que salga en palabras ("velas de 5 minutos", "velas diarias"). `criticas` como
 comando está bien, no hace falta en `/estado`.

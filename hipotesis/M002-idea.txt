@@ -4,7 +4,7 @@ Idea: estar comprado en SPY cuando su retorno del último año fue positivo, y e
 
 Datos: SPY, velas diarias. Solo compras.
 
-Señal (convención 12-2 de la ficha: doce meses, saltando el más reciente): al cierre de la primera sesión de cada mes calendario se calcula el retorno de SPY entre el cierre de la última sesión de hace 13 meses y el cierre de la última sesión de hace 2 meses. Ejemplo: en la primera sesión de marzo de 2020 se compara el cierre del último día de enero de 2020 con el cierre del último día de enero de 2019. Las fechas de esos cierres ya pasaron cuando se decide.
+Señal (convención 12-2 de la ficha: doce meses, saltando el más reciente): al cierre de la primera sesión de cada mes calendario se calcula el retorno de SPY entre el cierre de la última sesión de hace 13 meses y el cierre de la última sesión de hace 2 meses. Ejemplo: en la primera sesión de marzo de 2020 se compara el cierre de la última sesión de enero de 2020 (hace 2 meses) con el cierre de la última sesión de febrero de 2019 (hace 13 meses). Son los once retornos mensuales de marzo de 2019 a enero de 2020, que es lo que suma la fórmula de la ficha (meses t−12 a t−2). Las fechas de esos cierres ya pasaron cuando se decide.
 
 Regla: si ese retorno es mayor que 0, posición 1 (todo en SPY). Si es 0 o menor, posición 0 (efectivo). La decisión se toma una vez al mes, al cierre de la primera sesión del mes, y se mantiene sin cambios hasta la primera sesión del mes siguiente.
 
