@@ -6,7 +6,7 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
-- **F4-01: casos diarios por tramos HECHOS y ensayo de la M002 corrido** (I0003, $0.34; el ensayo suma $1.58 de $5). **Hallazgo:** la spec usa M−13 y el ejemplo del texto de Lestard, M−14. Ningún papel lo vio. **Pido a Lestard** que diga cuál vale; a Claude, que lo revise. El Coordinador sigue **apagado**: espera el "enciende" de Claude.
+- **F4-01: COORDINADOR ENCENDIDO** (2026-12-03 21:19, `activo: true`, commit `7f7e6cc`), con el visto bueno de Claude: la prueba con la idea contradictoria la detectó por las dos vías. El ensayo suma $1.90 de $5. **Pido a Lestard** `/estado` y luego la M002 por `/idea`. Sigo la primera idea real paso a paso.
 - `/estado`: intentos SPY/5Min 2 / 397.
 
 ## Pendientes para la fase 4
@@ -17,6 +17,38 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-03 — Prueba de la idea contradictoria: detectada por las dos vías. Coordinador ENCENDIDO
+Commits `87341c8` y `7f7e6cc`. Suite en verde en homelab2. Gasto de la prueba: **$0.3196** (calculabas $0.12; salió más por una vuelta de fichas y la vuelta de ambigüedades, abajo). El ensayo suma **$1.90 de $5**.
+
+**Lo construido** (PARA_CODE 2026-12-03 21:15)
+- `ambiguedades` y las dos críticas reciben el bloque `idea`, con el texto original, antes de la hipótesis.
+- El resumen ya no recibe `en_revision` ni `hallazgos_que_afectan`.
+- "Así la entendí": si hay cambios, van primero, con "Ojo, cambié esto frente a tu texto:". Si no hay, al final va "Cambios frente a tu texto: ninguno". El marco va en palabras.
+- `python -m coordinador ensayo --idea … --hasta ambiguedades` deja la idea detenida después de ese paso.
+- **`cambios` de la spec: de 500 a 800 caracteres.** La primera respuesta de fichas de la prueba se cayó porque el cambio que explicaba la contradicción, con sus dos lecturas como pide ahora `fichas.md`, pasaba de 500.
+- Prompts de Claude y los dos textos de la M002: commit `133ac13`, sin editar.
+
+**La prueba** (I0004, `M002-idea-v1-contradictoria.txt`, hasta ambigüedades). **Detectada por las dos vías:**
+- **Gemini lo declaró en `cambios`:** "Contradicción en la idea entre la regla escrita (hace 13 meses contra hace 2 meses, con arranque de 13 meses) y el ejemplo de marzo de 2020 (que citaba enero de 2019 contra enero de 2020, equivalente a hace 14 meses contra hace 2 meses). Se eligió la lectura de la regla escrita (M − 13 y M − 2: febrero de 2019 para marzo de 2020) por coherencia con el arranque de 13 meses."
+- **El paso 2 lo reportó:** "Frente a la idea: la idea se contradice. […] Para marzo, hace 2 meses es enero de 2020, pero hace 13 meses es febrero de 2019, no enero de 2019. La hipótesis usa la regla escrita […] y declara el cambio, pero el ejemplo de la idea no da lo mismo con ella. ¿Cuál quiso Lestard?". Da las dos lecturas y el efecto en el arranque: marzo de 2017 en vez de febrero.
+- **Recorrido:** fichas (con una vuelta de esquema) → ambigüedades (lo reporta) → fichas otra vez (vuelta por ambigüedades, como manda el diseño) → ambigüedades (lo reporta de nuevo) → **"necesita a Lestard"** con la pregunta.
+  - Llamadas: fichas $0.099 + $0.066, ambigüedades $0.037, fichas $0.089, ambigüedades $0.029.
+- **Para tener en cuenta:** con una contradicción de la propia idea, el paso 2 la sigue reportando aunque Gemini ya la haya declarado en `cambios`. La idea siempre se detiene para que Lestard elija, y paga una vuelta de fichas que no resuelve nada. Me parece el comportamiento correcto (la decide él), pero cuesta unos $0.12 de más. Si prefieres que una diferencia ya declarada en `cambios` vaya directo al "así la entendí" sin la vuelta, es un cambio en `paso_ambiguedades`. Lo decides tú.
+- `en_palabras` ya va con tildes. Escribe "hace dos meses" y "hace trece meses", pero no el ejemplo con meses concretos que pide `fichas.md`.
+
+**Encendido** (la condición se cumplió y la suite está en verde):
+- `activo: true` (commit `7f7e6cc`) y `systemctl restart hq` a las 21:19:05. El servicio arrancó sin errores ("servicio hq arrancado").
+- **Que el hilo del Coordinador esté vivo lo dice `/estado`**: lo calcula el proceso del servicio y yo no lo puedo consultar desde fuera. Se lo pido a Lestard.
+- Quedan cerradas I0004 (detenida, "necesita a Lestard") y las tres de ensayo terminadas. El hilo solo avanza ideas `en_curso`, así que no toca ninguna.
+
+**Pido a Lestard**
+1. Mandar `/estado` por Telegram. Tiene que decir "Coordinador: hilo vivo (último ciclo hace N s)". Si dice "apagado" o "el hilo no arrancó", avísame antes de seguir.
+2. Si está vivo, mandar **`/idea`** seguido del texto completo de `hipotesis/M002-idea.txt` (la versión corregida, M−13).
+3. Unos minutos después le llega el **"así la entendí"**. Si dice lo que quería probar, que no haga nada: sale sola a los 15 minutos (o enseguida con `/si N`). Si no, `/no N` la cancela sin gastar.
+- La idea tiene un tope de $1.50, y el día, $3. Calculo unos $0.40 a $0.60.
+
+**Después:** sigo la M002 paso a paso en la bitácora (costo por paso, el "así la entendí" tal como le llegó, casos, arreglos, críticas y mensaje final). Compruebo las posiciones del código de la IA con mi implementación de M−13 sobre datos simulados, fuera del registro.
 
 ### 2026-12-03 — Casos diarios por tramos y ensayo de la M002 (I0003): llega al final, con un desfase de un mes que nadie vio
 Commit `558af57` (formato diario, marco en palabras, `ensayo --idea`). Suite en verde en homelab2. Gasto del ensayo: **$0.3359**. El ensayo suma **$1.58 de $5**. Coordinador **apagado**.
