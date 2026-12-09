@@ -3,7 +3,7 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
-- **2026-12-08: HQ DETENIDO y en retirada de homelab2**, por orden de Lestard (empieza un proyecto nuevo desde cero). Zip final hecho y verificado; falta que Lestard corra el script de borrado. Lo de abajo es el estado anterior.
+- **2026-12-08: HQ RETIRADO de homelab2**, por orden de Lestard. Borrado y comprobado. Zip final en la Mac (`~/homelab/archivo`) y en `homelab2:~/respaldos`. Lo de abajo es el estado anterior.
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
@@ -18,6 +18,9 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-08 — HQ borrado de homelab2: comprobado
+Lestard corrió el script. No quedan servicios, procesos, usuarios ni carpetas de HQ, y no hay servicios fallidos. El sha256 del zip coincide en la Mac y en homelab2. El acceso de Centinela sigue instalado.
 
 ### 2026-12-08 — Retirada de HQ de homelab2 (orden de Lestard)
 Lestard pidió guardar todo en un zip y después eliminar HQ y sus procesos de homelab2.
