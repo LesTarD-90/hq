@@ -3,6 +3,7 @@
 Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contraseñas).
 
 ## Estado actual
+- **2026-12-08: HQ DETENIDO y en retirada de homelab2**, por orden de Lestard (empieza un proyecto nuevo desde cero). Zip final hecho y verificado; falta que Lestard corra el script de borrado. Lo de abajo es el estado anterior.
 - Fases 1, 2 y 3 cerradas. Manda `BIBLIA.md` (**1.2**, con commit y sin editarla). M001-01 cerrada (H0002 "no pasa"). **F3-09 hecha** (entrada de abajo): el PBO es informativo.
 - **F4-01:** Claude dio el visto bueno con 12 ajustes (PARA_CODE, 2026-12-02 22:10) y **Lestard dijo "sí" a las tres cosas**: el plan con ≈ $1 para el ensayo, "la noche" = día de Nueva York, y topes de $1 por idea y $3 por día. Se construye **después de la F3-10**, como pide Claude.
 - **F3-10 (Schwab): HECHA** (entrada del 2026-12-03). Login hecho, prueba de rechazo bien (cuentas: **401**), 6 símbolos bajados y la base anotada con su sha256. **No precios ajustados por dividendos.** Todavía no se usa en corridas. Token: 7 días desde el 2026-12-03. Sigo con los arreglos del ensayo de la F4-01.
@@ -17,6 +18,15 @@ Este archivo lo escribe solo Claude Code. Sin secretos (claves, tokens, contrase
 - Retención en homelab1: hoy el respaldo solo agrega archivos y allí no se borra nada.
 
 ## Entradas (la más nueva arriba)
+
+### 2026-12-08 — Retirada de HQ de homelab2 (orden de Lestard)
+Lestard pidió guardar todo en un zip y después eliminar HQ y sus procesos de homelab2.
+- **Hecho:** `hq.service` detenido. Zip en la Mac, `~/homelab/archivo/hq-final-2026-12-08.zip` (90 MB, 5 348 archivos), con los sha256 comprobados uno a uno y las bases con `integrity_check` ok.
+- **Fuera del zip:** `secrets/`, `.ssh`, los logins de las CLIs, los `venv` y los programas reinstalables.
+- **Falló:** el primer intento del zip, al comprobar una base de solo lectura. Corregido y repetido.
+- **Se pide a Lestard:** correr `sudo bash ~/borrar_hq.sh` en homelab2. Borra servicios, usuarios `hq` y `hq-caja` y sus carpetas.
+- **No se toca:** Centinela, homelab1, la copia de la Mac ni GitHub.
+- **Se recomienda:** revocar las llaves de API de HQ y pausar su check en healthchecks.io.
 
 ### 2026-12-03 — Primera idea real: M002 (I0006 → H0003) terminada, "no pasa"
 Coordinador encendido desde las 21:19. Lestard mandó `/estado` y `/idea`. Gasto de la idea: **$0.3665**, con un tope de $1.50. Sin vueltas de esquema y **0 arreglos**.
